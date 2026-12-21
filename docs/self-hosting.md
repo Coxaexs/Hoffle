@@ -62,7 +62,7 @@ If `docker compose` says "not a docker command", you have an old Docker. Update 
 ## 2. Download Hoffle
 
 ```bash
-git clone https://github.com/Coxaexs/huddle.git hoffle
+git clone https://github.com/Coxaexs/Hoffle.git hoffle
 ```
 
 ```bash
@@ -654,7 +654,7 @@ Run `docker compose up -d` again. Docker only applies new settings when it recre
 Free up Docker space with `docker system prune`, then try again.
 
 **Still stuck?**
-Collect the output of `docker compose ps` and `docker compose logs --tail 100 hoffle` and [open an issue](https://github.com/Coxaexs/huddle/issues).
+Collect the output of `docker compose ps` and `docker compose logs --tail 100 hoffle` and [open an issue](https://github.com/Coxaexs/Hoffle/issues).
 
 ## Uninstalling
 

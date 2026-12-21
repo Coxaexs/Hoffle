@@ -484,6 +484,10 @@ const en: LandingCopy = {
         a: "Anyone can make a free account on chat.hoffle.online: open it, pick a name and a password, and you're in. If a friend sent you an invite link, open that instead and you'll land in their server.",
       },
       {
+        q: "Can I host it myself?",
+        a: "Yes. With Docker it's one command, docker compose up -d, on Linux, macOS, Windows or a Raspberry Pi. 1 GB of RAM works and 2 GB is comfortable. The self-hosting guide covers HTTPS, backups and updates.",
+      },
+      {
         q: "Do my friends have to install anything?",
         a: "No, it works in the browser. The desktop app adds push-to-talk that works in games, a screen-share picker with your computer's sound, and taskbar or dock notifications.",
       },
@@ -1011,6 +1015,10 @@ const tr: LandingCopy = {
       {
         q: "Nasıl katılırım?",
         a: "chat.hoffle.online'da herkes ücretsiz hesap açabilir: aç, bir isim ve şifre seç, içeridesin. Bir arkadaşın sana davet bağlantısı gönderdiyse onu aç, doğrudan onun sunucusuna düşersin.",
+      },
+      {
+        q: "Kendim barındırabilir miyim?",
+        a: "Evet. Docker ile tek komut: docker compose up -d. Linux, macOS, Windows ya da Raspberry Pi'de çalışır. 1 GB RAM yeter, 2 GB rahat eder. Kurulum rehberi HTTPS, yedekleme ve güncellemeyi anlatıyor.",
       },
       {
         q: "Arkadaşlarımın bir şey kurması gerekiyor mu?",

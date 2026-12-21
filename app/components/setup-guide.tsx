@@ -10,7 +10,7 @@ import type { SetupCopy, SetupOs, SetupReach } from "./setup-copy";
  * Domains typed here only go into the text shown on the page.
  */
 
-const REPO = "https://github.com/Coxaexs/huddle.git";
+const REPO = "https://github.com/Coxaexs/Hoffle.git";
 const STORE = "hoffle-setup-v1";
 const OS_LIST: SetupOs[] = ["linux", "pi", "mac", "windows", "nas"];
 const REACH_LIST: SetupReach[] = ["quick", "tunnel", "caddy", "lan"];

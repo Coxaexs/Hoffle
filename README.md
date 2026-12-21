@@ -40,6 +40,18 @@ Questions, ideas, or a screenshot of your server? Post in [Discussions](https://
 - **End-to-end encrypted DMs**: 1-on-1, self, and group direct messages encrypted on-device with WebCrypto (`ECDH P-256` + `HKDF-SHA256` + `AES-256-GCM`), per-device keys, and verifiable 30-digit safety numbers
 - **Full chat suite**: text, announcement, forum & stage channels, encrypted DMs, threads, replies, reactions, polls, custom emoji/stickers, automod, and filtered search
 
+## How it compares
+
+| | Hoffle | Discord (free) |
+| --- | --- | --- |
+| Screen sharing | 1080p at 60 fps, with sound | 720p at 30 fps |
+| Host it yourself | Yes, with Docker | No |
+| Source code | Open (AGPL-3.0) | Closed |
+| Direct messages | End-to-end encrypted | Not end-to-end encrypted |
+| Phone apps | Not yet; runs in the browser | iOS and Android |
+
+The rest is in [Discord vs Hoffle](https://hoffle.online/vs-discord). For Stoat, Fluxer, Haven, Matrix, Mattermost, Mumble and others, see [self-hosted Discord alternatives compared](docs/alternatives.md).
+
 ## Quick start
 
 You need [Docker](https://docs.docker.com/get-docker/). Then:

@@ -77,6 +77,7 @@ export function helpMetadata(chapter?: HelpChapter, lang: HelpLang = "tr"): Meta
     description,
     alternates: {
       canonical: url,
+      types: { "text/markdown": `${url}.md` },
       languages: {
         tr: trUrl,
         en: enUrl,

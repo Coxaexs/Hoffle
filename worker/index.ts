@@ -417,6 +417,10 @@ async function handleRequest(
       } else if (url.pathname === "/.well-known/hoffle") {
         // Federation: this instance's public key (docs/federation.md).
         target.pathname = `${effectiveBasePath}/api/federation/instance`;
+      } else if (/^\/(docs|help|en\/help)(\/[\w-]+)?\.md$/.test(url.pathname)) {
+        // The markdown behind a docs or manual page, for AI assistants (app/lib/llms.ts).
+        target.pathname = `${effectiveBasePath}/markdown`;
+        target.search = `?page=${url.pathname.slice(0, -3)}`;
       } else {
         const sub = url.pathname.startsWith("/") ? url.pathname : `/${url.pathname}`;
         target.pathname = `${effectiveBasePath}${sub}`;

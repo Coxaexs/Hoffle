@@ -1,5 +1,6 @@
 import { Marked, Renderer, type Token, type Tokens } from "marked";
 import readme from "../../README.md?raw";
+import alternatives from "../../docs/alternatives.md?raw";
 import bots from "../../docs/bots.md?raw";
 import configuration from "../../docs/configuration.md?raw";
 import selfHosting from "../../docs/self-hosting.md?raw";
@@ -16,7 +17,7 @@ import privacy from "../../docs/legal/privacy.md?raw";
  * GitHub; links to them are pointed there.
  */
 
-const REPO = "https://github.com/Coxaexs/huddle";
+const REPO = "https://github.com/Coxaexs/Hoffle";
 
 export interface Doc {
   /** URL segment under /docs; "" is /docs itself. */
@@ -69,6 +70,15 @@ export const DOCS: Doc[] = [
     description:
       "Run unmodified discord.js and discord.py bots on Hoffle, switch on the built-in music and D&D bots, or post messages with a simple HTTP API.",
     source: bots,
+  },
+  {
+    slug: "self-hosted-discord-alternatives",
+    path: "docs/alternatives.md",
+    title: "Self-hosted Discord alternatives compared",
+    navTitle: "Alternatives compared",
+    description:
+      "Hoffle, Stoat, Fluxer, Haven, Matrix, Mattermost, Rocket.Chat, Mumble and TeamSpeak side by side: voice, screen sharing, licence and what it takes to host each.",
+    source: alternatives,
   },
   {
     slug: "code-signing",
@@ -174,6 +184,14 @@ function rewriteImageSrc(src: string, from: string): string {
   const path = resolveRepoPath(from, src);
   if (path.startsWith("public/")) return `/${path.slice("public/".length)}`;
   return `${REPO}/raw/main/${path}`;
+}
+
+/** The markdown with its relative links and images made absolute, for readers off the site. */
+export function absoluteDocMarkdown(doc: Doc): string {
+  return doc.source.replace(/(!?)\[((?:[^\[\]]|\[[^\]]*\](?:\([^)]*\))?)*)\]\(([^)\s]+)/g, (_match, bang: string, text: string, href: string) => {
+    const target = bang ? rewriteImageSrc(href, doc.path) : rewriteHref(href, doc.path);
+    return `${bang}[${text}](${target.startsWith("/") ? `https://hoffle.online${target}` : target}`;
+  });
 }
 
 export function renderDoc(doc: Doc): RenderedDoc {
