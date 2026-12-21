@@ -555,7 +555,7 @@
   position: fixed;
   inset: 0;
   overflow-y: auto;
-  background: radial-gradient(circle at top, #1b1f33 0%, #0f1117 55%);
+  background: #0f1117;
   color: #e6e8f0;
   font-family: Inter, system-ui, -apple-system, sans-serif;
   padding: 36px 20px 80px;

@@ -364,7 +364,7 @@ export function OnboardingDirectoryDialog({
                 {t("template.pickerLabel")}
               </label>
               <div
-                className={`grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-40 overflow-y-auto pr-1 ${
+                className={`grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1 ${
                   nameIsDiscordLink ? "opacity-40 pointer-events-none" : ""
                 }`}
                 aria-disabled={nameIsDiscordLink}
@@ -372,13 +372,13 @@ export function OnboardingDirectoryDialog({
                 <button
                   type="button"
                   onClick={() => setNewServerTemplateId("")}
-                  className={`p-2 rounded-lg border text-left text-xs transition-colors ${
+                  className={`p-2 rounded-lg border text-left text-xs transition-colors self-start ${
                     !newServerTemplateId
                       ? "bg-[var(--lavender-soft)] border-[var(--lavender)] text-[var(--ink)] font-semibold"
                       : "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
                   }`}
                 >
-                  ✨ {t("template.blank")}
+                  <span className="block font-semibold">{t("template.blank")}</span>
                 </button>
                 {SERVER_TEMPLATES.map((tpl) => (
                   <button
@@ -391,9 +391,8 @@ export function OnboardingDirectoryDialog({
                         : "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    <span className="block truncate">
-                      {tpl.icon} {t(tpl.titleKey)}
-                    </span>
+                    <span className="block font-semibold text-[var(--ink)]">{t(tpl.titleKey)}</span>
+                    <span className="mt-0.5 block leading-snug">{t(tpl.descKey)}</span>
                   </button>
                 ))}
               </div>
@@ -418,7 +417,7 @@ export function OnboardingDirectoryDialog({
               onClick={() => void handleCreateServer()}
               className="w-full py-2.5 rounded-lg bg-[var(--lavender)] text-[var(--on-accent)] font-semibold text-sm disabled:opacity-50"
             >
-              {creating ? t("onboarding.creating") : t("onboarding.tab.create")}
+              {creating ? t("onboarding.creating") : t("onboarding.createButton")}
             </button>
           </div>
         )}

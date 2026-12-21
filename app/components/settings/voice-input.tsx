@@ -380,45 +380,18 @@ export function VoiceInput({
 
   return (
     <>
-      <section className="vs-section" data-settings-anchor="devices" data-settings-label={t("settings.voice.devices")}>
-        <h3 className="field-label">{t("settings.voice.devices")}</h3>
-        <div className="vs-device-grid">
-          <div>
-            <label htmlFor="settings-mic">{t("settings.voice.inputDevice")}</label>
-            <select id="settings-mic" value={micId} onChange={(event) => onMicId(event.target.value)}>
-              <option value="">{t("settings.voice.systemDefault")}</option>
-              {microphones.map((device) => (
-                <option key={device.deviceId} value={device.deviceId}>{device.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="settings-speaker">{t("settings.voice.outputDevice")}</label>
-            {supportsOutputSelection() ? (
-              <select
-                id="settings-speaker"
-                value={speakerId}
-                onChange={(event) => {
-                  onSpeakerId(event.target.value);
-                  saveDevice("speaker", event.target.value);
-                }}
-              >
-                <option value="">{t("settings.voice.systemDefault")}</option>
-                {speakers.map((device) => (
-                  <option key={device.deviceId} value={device.deviceId}>{device.label}</option>
-                ))}
-              </select>
-            ) : (
-              <p className="modal-hint vs-device-note">
-                {t("settings.voice.browserOutputNote")}
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="vs-section" data-settings-anchor="mic-test" data-settings-label={t("settings.voice.micTest")}>
-        <h3 className="field-label">{t("settings.voice.micTest")}</h3>
+      {/* Grouped by device: the mic with its test right under it, then what you
+          hear through. It used to be both devices side by side, then a separate
+          mic test, so the test sat away from the mic it tests. */}
+      <section className="vs-section" data-settings-anchor="devices" data-settings-label={t("settings.voice.microphone")}>
+        <h3 className="field-label">{t("settings.voice.microphone")}</h3>
+        <label htmlFor="settings-mic" className="sr-only">{t("settings.voice.inputDevice")}</label>
+        <select id="settings-mic" value={micId} onChange={(event) => onMicId(event.target.value)}>
+          <option value="">{t("settings.voice.systemDefault")}</option>
+          {microphones.map((device) => (
+            <option key={device.deviceId} value={device.deviceId}>{device.label}</option>
+          ))}
+        </select>
         <div className="vs-mic-check">
           <button
             type="button"
@@ -444,6 +417,30 @@ export function VoiceInput({
         </p>
         {checkError && <small className="mic-record-error">{checkError}</small>}
         <audio ref={loopbackRef} hidden />
+      </section>
+
+      <section className="vs-section" data-settings-anchor="speakers" data-settings-label={t("settings.voice.speakers")}>
+        <h3 className="field-label">{t("settings.voice.speakers")}</h3>
+        <label htmlFor="settings-speaker" className="sr-only">{t("settings.voice.outputDevice")}</label>
+        {supportsOutputSelection() ? (
+          <select
+            id="settings-speaker"
+            value={speakerId}
+            onChange={(event) => {
+              onSpeakerId(event.target.value);
+              saveDevice("speaker", event.target.value);
+            }}
+          >
+            <option value="">{t("settings.voice.systemDefault")}</option>
+            {speakers.map((device) => (
+              <option key={device.deviceId} value={device.deviceId}>{device.label}</option>
+            ))}
+          </select>
+        ) : (
+          <p className="modal-hint vs-device-note">
+            {t("settings.voice.browserOutputNote")}
+          </p>
+        )}
       </section>
 
       <section className="vs-section" data-settings-anchor="input-mode" data-settings-label={t("settings.voice.inputMode")}>
@@ -515,7 +512,7 @@ export function VoiceInput({
         )}
       </section>
 
-      <section className="vs-section">
+      <section className="vs-section" data-settings-anchor="noise" data-settings-label={t("settings.voice.noiseSuppression")}>
         <label htmlFor="settings-suppression" className="field-label">{t("settings.voice.noiseSuppression")}</label>
         <select
           id="settings-suppression"

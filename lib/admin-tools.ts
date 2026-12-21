@@ -83,6 +83,7 @@ export async function deleteInvites(db: D1Database, codes: string[], actor: User
 
 export const VOICE_REGIONS = {
   auto: "Automatic",
+  tr: "VDS (Turkey)",
   nl: "Home (Netherlands)",
   de: "Oracle (Germany)",
 } as const;

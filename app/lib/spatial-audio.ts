@@ -58,18 +58,53 @@ export function tableLayout(ids: string[], hostId?: string | null): Map<string, 
 export const IMPORTANT_VOLUME_BOOST = 1.08;
 export const MAX_TABLE_PAN = 0.65;
 
-/** Listener overrides apply after automatic seating; a designated DM stays centred. */
+/** A spot on the table map: +x right, +y towards you (down the screen), in map units. */
+export interface MapPoint { x: number; y: number }
+
+/** The map is this far either side of its centre, and equally scaled on both axes. */
+export const MAP_BOUNDS: MapPoint = { x: 1.5, y: 1 };
+/** Where you start: a little below the centre, facing up the map. */
+export const MAP_SELF: MapPoint = { x: 0, y: 0.3 };
+/** How far from you a seat starts, which is also where a voice plays at its normal level. */
+export const MAP_SEAT_DISTANCE = 0.95;
+export const MIN_SEAT_GAIN = 0.3;
+export const MAX_SEAT_GAIN = 1.6;
+
+export interface MapSeat extends TableSeat {
+  /** Where the seat is drawn. */
+  at: MapPoint;
+  /** Volume from distance alone: 1 at the starting distance, louder closer. */
+  gain: number;
+}
+
+export function clampToMap({ x, y }: MapPoint): MapPoint {
+  const within = (value: number, limit: number) => Number.isFinite(value) ? Math.max(-limit, Math.min(limit, value)) : 0;
+  return { x: within(x, MAP_BOUNDS.x), y: within(y, MAP_BOUNDS.y) };
+}
+
+/**
+ * The table as you arranged it: automatic seats until someone is dragged. Each
+ * voice is heard from its direction relative to you. The seat stays at one
+ * radius for the panner, and `gain` alone carries the distance, so headphones
+ * and speakers get louder and quieter by the same amount.
+ */
 export function personalTableLayout(
-  ids: string[], hostId: string, overrides: Record<string, number>, width = 1,
-): Map<string, TableSeat> {
-  const seats = tableLayout(ids, hostId);
-  const spread = Number.isFinite(width) ? Math.max(0, Math.min(1, width)) : 1;
-  for (const [id, seat] of seats) {
-    const custom = overrides[id];
-    const pan = id === hostId ? 0 : Number.isFinite(custom) ? Math.max(-MAX_TABLE_PAN, Math.min(MAX_TABLE_PAN, custom)) : seat.pan;
-    // Width narrows the real seats too, so it still gathers voices under HRTF.
-    const angle = Math.asin(pan / MAX_TABLE_PAN) * spread;
-    seats.set(id, { pan: pan * spread, x: TABLE_RADIUS * Math.sin(angle), y: 0, z: -TABLE_RADIUS * Math.cos(angle) });
+  ids: string[], hostId: string, moved: Record<string, MapPoint>, self: MapPoint = MAP_SELF,
+): Map<string, MapSeat> {
+  const me = clampToMap(self);
+  const seats = new Map<string, MapSeat>();
+  for (const [id, auto] of tableLayout(ids, hostId)) {
+    const at = clampToMap(moved[id] ?? {
+      x: MAP_SELF.x + auto.x / TABLE_RADIUS * MAP_SEAT_DISTANCE,
+      y: MAP_SELF.y + auto.z / TABLE_RADIUS * MAP_SEAT_DISTANCE,
+    });
+    const dx = at.x - me.x;
+    const dy = at.y - me.y;
+    const distance = Math.hypot(dx, dy);
+    // Right on top of you has no direction: play it from straight ahead.
+    const [sin, cos] = distance > 0.001 ? [dx / distance, -dy / distance] : [0, 1];
+    const gain = Math.max(MIN_SEAT_GAIN, Math.min(MAX_SEAT_GAIN, (MAP_SEAT_DISTANCE / Math.max(distance, 0.001)) ** 0.8));
+    seats.set(id, { at, gain, pan: MAX_TABLE_PAN * sin, x: TABLE_RADIUS * sin, y: 0, z: -TABLE_RADIUS * cos });
   }
   return seats;
 }

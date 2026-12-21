@@ -6,6 +6,7 @@ export const userSettings: Record<keyof typeof en, string> = {
   "userSettings.tab.profile": "Profiller",
   "userSettings.tab.activities": "Aktiviteler",
   "userSettings.tab.voice": "Ses ve Görüntü",
+  "userSettings.tab.sounds": "Sesler",
   "userSettings.tab.tts": "Metin Okuma (TTS)",
   "userSettings.tab.ttsDesc": "/tts ve /say sesin, /tts mesajlarını duyma ve canlı altyazı",
   "tts.intro": "Türkçe, sunucuda varsa Alania ile, yoksa cihazındaki EMA Lightning ile okunur. İngilizce cihazında Paradee (veya erkek ses için Piper) ile üretilir; ilk kullanımda ses bir kez indirilir. Bunlar /tts on|off ve /ttsvoice ile aynı ayarlardır.",
@@ -71,7 +72,7 @@ export const userSettings: Record<keyof typeof en, string> = {
   "profileEditor.presets": "Hazır Şablonlar",
   "profileEditor.snippets": "Parçacıklar",
 
-  "userSettings.tab.password": "Şifre ve Güvenlik",
+  "userSettings.tab.password": "Hesabım",
   "userSettings.tab.invites": "Davetler",
   "userSettings.tab.appearance": "Görünüm",
   "userSettings.tab.notifications": "Bildirimler",

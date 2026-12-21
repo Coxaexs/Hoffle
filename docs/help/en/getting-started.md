@@ -32,7 +32,7 @@ If you don't have an invite link, you can also create an account at [chat.hoffle
 - **Email:** Optional. Only used to send a reset link if you forget your password.
 - **Password:** At least 8 characters.
 
-If you already have an account, enter your username and password on the sign-in screen and click **Sign in**. To use your device's fingerprint or face unlock instead of a password, choose **Sign in with passkey** (you'll need to set this up first under Settings → Password & Security). The **Forgot password** link sends a reset link if you added an email to your account.
+If you already have an account, enter your username and password on the sign-in screen and click **Sign in**. To use your device's fingerprint or face unlock instead of a password, choose **Sign in with passkey** (you'll need to set this up first under Settings → My account). The **Forgot password** link sends a reset link if you added an email to your account.
 
 ## Welcome tour
 

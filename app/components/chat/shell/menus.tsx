@@ -641,7 +641,11 @@ export function ChannelMenuLayer({
   editChannelRegion,
   changeChannelKind,
   deleteChannel,
+  canCreateInvites,
+  inviteToChannel,
 }: {
+  canCreateInvites?: boolean;
+  inviteToChannel?: (channel: PublicChannel) => void;
   channelMenu: { channel: PublicChannel; x: number; y: number; } | null;
   setChannelMenu: Dispatch<SetStateAction<{ channel: PublicChannel; x: number; y: number; } | null>>;
   channelPrefs: Record<string, string>;
@@ -739,6 +743,22 @@ export function ChannelMenuLayer({
                 </div>
               );
             })}
+            {canCreateInvites && inviteToChannel && (
+              <>
+                <div className="user-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const channel = channelMenu.channel;
+                    setChannelMenu(null);
+                    inviteToChannel(channel);
+                  }}
+                >
+                  {t("channelMenu.invite")}
+                </button>
+              </>
+            )}
             {canManageChannels && (
               <>
                 <div className="user-menu-divider" />
@@ -845,7 +865,9 @@ export function ChannelMenuLayer({
                           ? t("channelMenu.region.de")
                           : channelMenu.channel.rtcRegion === "nl"
                             ? t("channelMenu.region.nl")
-                            : t("channelMenu.region.auto"),
+                            : channelMenu.channel.rtcRegion === "tr"
+                              ? t("channelMenu.region.tr")
+                              : t("channelMenu.region.auto"),
                     })}
                   </button>
                 )}

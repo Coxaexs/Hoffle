@@ -236,7 +236,7 @@ export function withShellRenderers(s: ChatShellViewState) {
             <span className={isConnectedVoice ? "font-semibold text-[var(--accent-hi)]" : ""}>{channel.name}</span>
             {isConnectedVoice ? (
               <span className="voice-active-pill">
-                {people.length > 0 ? tNow("chat.renderer.activeCount", { count: people.length }) : tNow("chat.renderer.connected")}
+                {people.length > 0 ? people.length : tNow("chat.renderer.connected")}
               </span>
             ) : people.length > 0 ? (
               <span className="live-pill">{tNow("chat.renderer.live")}</span>
@@ -294,8 +294,8 @@ export function withShellRenderers(s: ChatShellViewState) {
                     }}
                     onContextMenu={(event) => {
                       if (person.bot) {
-                        // Only the music bot has a menu; other bot seats have none.
                         if (person.id === "bot:music") openBotMenu(event, "music");
+                        else if (person.id === "bot:bard") openBotMenu(event, "bard");
                         return;
                       }
                       const member = membersById.get(person.id);
@@ -304,8 +304,8 @@ export function withShellRenderers(s: ChatShellViewState) {
                     onClick={(event) => {
                       if (!touchInput) return;
                       if (person.bot) {
-                        // Only the music bot has a menu; other bot seats have none.
                         if (person.id === "bot:music") openBotMenu(event, "music");
+                        else if (person.id === "bot:bard") openBotMenu(event, "bard");
                         return;
                       }
                       const member = membersById.get(person.id);
@@ -624,11 +624,17 @@ export function withShellRenderers(s: ChatShellViewState) {
       : []),
   ];
 
+  const bardBotActions: BotMenuAction[] = [
+    ...(dndUrl
+      ? [{ label: tNow("chat.renderer.dndBard"), onSelect: () => void openDndCompanion("/bard", activeServer?.id ?? activeServerId ?? null) }]
+      : []),
+  ];
+
   return {
     ...s,
     rawDisplayedMembers, filterQ, displayedMembers, onlineMembers, offlineMembers,
     currentVoiceChannel, stageDm, stageChannel, openVoiceChannel, openMentionedChannel, watchStream,
     renderRailServer, renderRailFolder, renderChannel, renderTalkRoom, currentPlayer, musicBotActions,
-    dndBotActions, appBotActions,
+    dndBotActions, bardBotActions, appBotActions,
   };
 }

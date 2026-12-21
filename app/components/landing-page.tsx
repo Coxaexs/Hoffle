@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Bot, Chat, Check, Coffee, Heart, Palette } from "./site-icons";
+import { Check, Coffee, Heart } from "./site-icons";
 import { Hoffy } from "./hoffy";
 import { VS_DISCORD_PATH } from "./vs-discord-page";
 import { DND_LANDING_PATH } from "./dnd-landing-page";
@@ -396,7 +396,6 @@ const sectionTitle = "fx-display fx-h2";
 const link = "font-semibold text-(--violet) underline decoration-dotted underline-offset-2";
 
 /** Small icons for the "on the side" plates, in the order of features.groups 3–5. */
-const SIDE_ICONS = [Chat, Bot, Palette];
 
 /** A headline with one phrase poured over in syrup, drips and all. */
 function Syrupy({ parts, className = "" }: { parts: readonly [string, string, string]; className?: string }) {
@@ -565,8 +564,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         <section className="fx-waffle px-4 pb-6 pt-12 sm:px-6 sm:pt-16">
           <div className="mx-auto grid max-w-6xl items-center gap-6 lg:grid-cols-[1.08fr_1fr] lg:gap-4">
             <div>
-              <Tag>{fun.kicker}</Tag>
-              <h1 className="fx-display fx-h1 mt-6">
+              <h1 className="fx-display fx-h1">
                 <Syrupy parts={fun.title} />
               </h1>
               <p className="mt-7 max-w-[56ch] text-lg leading-relaxed text-(--ink-2)">{fun.sub}</p>
@@ -617,34 +615,25 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         {/* ── Tonight's menu (the features) ───────────────────────── */}
         <section id="features" className="scroll-mt-4 border-y-2 border-(--edge) bg-(--paper-2) px-4 py-20 sm:px-6 sm:py-24">
           <div className="mx-auto max-w-6xl">
-            <Tag>{fun.tags.menu}</Tag>
-            <h2 className={`${sectionTitle} mt-5`}>{fun.menu.title}</h2>
+            <h2 className={sectionTitle}>{fun.menu.title}</h2>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-(--ink-2)">{fun.menu.lead}</p>
             <div className="mt-10">
               <TonightMenu copy={fun.menu} plates={plates} extra={{ music: musicBotLine }} />
             </div>
 
             <h3 className="fx-display fx-h3 mt-16">{fun.menu.sides}</h3>
-            <div className="mt-6 grid gap-5 md:grid-cols-3">
-              {sides.map((group, i) => {
-                const Icon = SIDE_ICONS[i % SIDE_ICONS.length];
-                return (
-                  <div key={group.title} className="fx-card p-6">
-                    <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-(--edge) bg-(--butter) text-[#1f1533]">
-                        <Icon className="h-5 w-5" strokeWidth={2} />
-                      </span>
-                      <h4 className="text-lg font-extrabold">{group.title}</h4>
-                    </div>
-                    <ul className="fx-plate-points !mt-4">
-                      {group.lead === "themes" && <li>{themesLine}</li>}
-                      {group.items.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
+            <div className="mt-6 grid gap-8 md:grid-cols-3">
+              {sides.map((group) => (
+                <div key={group.title} className="border-t-2 border-(--edge) pt-5">
+                  <h4 className="text-lg font-extrabold">{group.title}</h4>
+                  <ul className="fx-plate-points !mt-3">
+                    {group.lead === "themes" && <li>{themesLine}</li>}
+                    {group.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -652,8 +641,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         {/* ── 3D Rooms ─────────────────────────────────────────────── */}
         <section id="rooms" className="scroll-mt-4 px-4 py-20 sm:px-6 sm:py-28">
           <div className="mx-auto max-w-6xl">
-            <Tag tone="fx-tag-violet">{fun.tags.rooms}</Tag>
-            <h2 className={`${sectionTitle} mt-5`}>{copy.rooms.title}</h2>
+            <h2 className={sectionTitle}>{copy.rooms.title}</h2>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-(--ink-2)">{copy.rooms.lead}</p>
             <div className="mt-12 grid gap-8 sm:grid-cols-2 sm:gap-10">
               {copy.rooms.items.map((room) => (
@@ -689,8 +677,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         <section id="move" className="scroll-mt-4 px-4 py-20 sm:px-6 sm:py-28">
           <div className="mx-auto grid max-w-6xl gap-14 lg:grid-cols-[1fr_1.1fr] lg:items-start">
             <div>
-              <Tag tone="fx-tag-berry">{fun.tags.move}</Tag>
-              <h2 className={`${sectionTitle} mt-5`}>{copy.moving.title}</h2>
+              <h2 className={sectionTitle}>{copy.moving.title}</h2>
               <p className="mt-4 max-w-md text-lg leading-relaxed text-(--ink-2)">{copy.moving.lead}</p>
               <ol className="mt-10 grid gap-7">
                 {copy.moving.steps.map((step, i) => (
@@ -704,8 +691,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
             </div>
 
             <div id="compare" className="scroll-mt-4">
-              <Tag>{fun.tags.bill}</Tag>
-              <h2 className="fx-display fx-h3 mt-5">{copy.compare.title}</h2>
+              <h2 className="fx-display fx-h3">{copy.compare.title}</h2>
               <p className="mt-3 leading-relaxed text-(--ink-2)">{copy.compare.lead}</p>
               <div className="fx-receipt mt-8">
                 <p className="fx-receipt-head">{fun.bill.head}</p>
@@ -749,8 +735,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         <section id="download" className="scroll-mt-4 border-y-2 border-(--edge) bg-(--paper-2) px-4 py-20 sm:px-6 sm:py-24">
           <div className="mx-auto grid max-w-6xl items-start gap-14 lg:grid-cols-[7fr_5fr]">
             <div>
-              <Tag tone="fx-tag-mint">{fun.tags.download}</Tag>
-              <h2 className={`${sectionTitle} mt-5`}>{copy.download.title}</h2>
+              <h2 className={sectionTitle}>{copy.download.title}</h2>
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-(--ink-2)">{copy.download.lead}</p>
 
               <div className="fx-card mt-8 p-6">
@@ -809,8 +794,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         <section id="staying" className="scroll-mt-4 px-4 py-20 sm:px-6 sm:py-24">
           <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[2fr_3fr]">
             <div>
-              <Tag tone="fx-tag-violet">{fun.tags.serious}</Tag>
-              <h2 className={`${sectionTitle} mt-5`}>{copy.staying.title}</h2>
+              <h2 className={sectionTitle}>{copy.staying.title}</h2>
               <p className="mt-4 max-w-md text-lg leading-relaxed text-(--ink-2)">{copy.staying.lead}</p>
               <a href={STATUS_URL} className="fx-key fx-key-ghost fx-key-sm mt-7">
                 <span aria-hidden className="fx-live-dot" />
@@ -819,7 +803,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
             </div>
             <dl className="fx-points-grid">
               {copy.staying.points.map((point) => (
-                <div key={point.title} className="fx-card fx-point">
+                <div key={point.title} className="fx-point">
                   <dt>{point.title}</dt>
                   <dd>{point.body}</dd>
                 </div>
@@ -832,13 +816,12 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         <section id="voice" className="scroll-mt-4 border-t-2 border-(--edge) bg-(--paper-2) px-4 py-20 sm:px-6 sm:py-24">
           <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[2fr_3fr]">
             <div>
-              <Tag tone="fx-tag-mint">{fun.tags.voice}</Tag>
-              <h2 className={`${sectionTitle} mt-5`}>{copy.voice.title}</h2>
+              <h2 className={sectionTitle}>{copy.voice.title}</h2>
               <p className="mt-4 max-w-md text-lg leading-relaxed text-(--ink-2)">{copy.voice.lead}</p>
             </div>
             <dl className="fx-points-grid">
               {copy.voice.points.map((point) => (
-                <div key={point.title} className="fx-card fx-point">
+                <div key={point.title} className="fx-point">
                   <dt>{point.title}</dt>
                   <dd>{point.body}</dd>
                 </div>
@@ -851,8 +834,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         <section id="self-host" className="scroll-mt-4 border-y-2 border-(--edge) bg-(--slab) px-4 py-20 text-white sm:px-6 sm:py-24">
           <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
             <div>
-              <Tag tone="fx-tag-violet">{fun.tags.selfHost}</Tag>
-              <h2 className={`${sectionTitle} mt-5`}>{copy.selfHost.title}</h2>
+              <h2 className={sectionTitle}>{copy.selfHost.title}</h2>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-white/75">{copy.selfHost.body}</p>
               <ul className="fx-plate-points">
                 {copy.selfHost.points.map((point) => (
@@ -892,8 +874,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
         <section id="faq" className="scroll-mt-4 px-4 py-20 sm:px-6 sm:py-28">
           <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_2fr]">
             <div>
-              <Tag tone="fx-tag-berry">{fun.tags.faq}</Tag>
-              <h2 className={`${sectionTitle} mt-5`}>{copy.faq.title}</h2>
+              <h2 className={sectionTitle}>{copy.faq.title}</h2>
             </div>
             <div className="fx-faq">
               {copy.faq.items.map((item, i) => (

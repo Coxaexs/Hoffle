@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SpatialAudioPlayback, TABLE_RADIUS, listenerOrientation, tableLayout, tableSeat,
-  personalTableLayout, IMPORTANT_VOLUME_BOOST, MAX_TABLE_PAN, ROOM_SEND, roomImpulse,
+  personalTableLayout, MAP_BOUNDS, MAP_SELF, MAX_SEAT_GAIN, MIN_SEAT_GAIN, IMPORTANT_VOLUME_BOOST, MAX_TABLE_PAN, ROOM_SEND, roomImpulse,
 } from "../app/lib/spatial-audio";
 
 vi.mock("../app/lib/devices", () => ({
@@ -95,15 +95,38 @@ it("plays normally when Web Audio construction fails, and bypasses non-voice str
   playback.dispose();
 });
 
-it("applies personal positions and width while keeping the DM centred", () => {
-  const seats = personalTableLayout(["a", "b", "dm"], "dm", { a: -0.5, b: 0.3, dm: 0.6 }, 0.5);
-  expect(seats.get("a")?.pan).toBe(-0.25);
-  expect(seats.get("b")?.pan).toBe(0.15);
-  expect(seats.get("dm")?.pan).toBe(0);
-  const bounded = personalTableLayout(["a", "b"], "", { a: -20, b: NaN }, 2);
-  expect(bounded.get("a")?.pan).toBe(-0.65);
-  expect(Number.isFinite(bounded.get("b")?.pan)).toBe(true);
-  expect(personalTableLayout(["a"], "", { a: 0.5 }, 0).get("a")?.pan).toBe(0);
+it("starts everyone at the automatic seats at their normal level", () => {
+  const seats = personalTableLayout(["a", "b", "dm"], "dm", {});
+  for (const [id, auto] of tableLayout(["a", "b", "dm"], "dm")) {
+    const seat = seats.get(id)!;
+    expect(seat.x).toBeCloseTo(auto.x);
+    expect(seat.z).toBeCloseTo(auto.z);
+    expect(seat.gain).toBeCloseTo(1);
+  }
+});
+
+it("hears a dragged voice from where it sits, louder when closer", () => {
+  const near = personalTableLayout(["a"], "", { a: { x: MAP_SELF.x - 0.3, y: MAP_SELF.y } }).get("a")!;
+  expect(near.x).toBeCloseTo(-TABLE_RADIUS);
+  expect(near.pan).toBeCloseTo(-MAX_TABLE_PAN);
+  expect(near.gain).toBeGreaterThan(1);
+  const behind = personalTableLayout(["a"], "", { a: { x: MAP_SELF.x, y: 1 } }, { x: 0, y: -1 }).get("a")!;
+  expect(behind.z).toBeCloseTo(TABLE_RADIUS);
+  expect(behind.gain).toBeLessThan(1);
+});
+
+it("turns the room around you when you move yourself", () => {
+  const moved = { a: { x: 0, y: 0 } };
+  expect(personalTableLayout(["a"], "", moved, { x: -0.5, y: 0 }).get("a")!.pan).toBeGreaterThan(0);
+  expect(personalTableLayout(["a"], "", moved, { x: 0.5, y: 0 }).get("a")!.pan).toBeLessThan(0);
+});
+
+it("keeps bad or stacked positions usable", () => {
+  const seats = personalTableLayout(["a", "b"], "", { a: { x: -20, y: NaN }, b: MAP_SELF });
+  expect(seats.get("a")!.at).toEqual({ x: -MAP_BOUNDS.x, y: 0 });
+  expect(seats.get("a")!.gain).toBeGreaterThanOrEqual(MIN_SEAT_GAIN);
+  expect(seats.get("b")!.pan).toBe(0);
+  expect(seats.get("b")!.gain).toBe(MAX_SEAT_GAIN);
 });
 
 it("centres and boosts important voices even with table mode off, then restores their seat", () => {
@@ -301,12 +324,4 @@ it("builds a decaying, decorrelated room impulse", () => {
   const energy = (from: number, to: number) => data[0].slice(from, to).reduce((sum, v) => sum + v * v, 0);
   expect(energy(100, 600)).toBeGreaterThan(energy(3000, 3500) * 100);
   expect(data[0].some((v, i) => v !== data[1][i])).toBe(true);
-});
-
-it("narrows the real seat angle with width so HRTF gathers voices too", () => {
-  const wide = personalTableLayout(["a"], "", { a: -MAX_TABLE_PAN }, 1).get("a")!;
-  const narrow = personalTableLayout(["a"], "", { a: -MAX_TABLE_PAN }, 0.5).get("a")!;
-  expect(wide.x).toBeCloseTo(-TABLE_RADIUS);
-  expect(narrow.x).toBeCloseTo(-TABLE_RADIUS * Math.sin(Math.PI / 4));
-  expect(Math.hypot(narrow.x, narrow.z)).toBeCloseTo(TABLE_RADIUS);
 });

@@ -587,7 +587,7 @@ export function RecordingDirector({
             className="record-session-button"
             onClick={() => setSetupOpen(true)}
           >
-            <Circle size={15} /> {tNow("rec.recordSession")}
+            <Circle size={9} fill="currentColor" className="record-dot" /> {tNow("rec.recordSession")}
           </button>
         ) : (
           <span>{tNow("rec.noneActive")}</span>

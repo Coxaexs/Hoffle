@@ -33,14 +33,14 @@ export const DICE_STYLES: DiceStyle[] = [
   {
     // A bag of ordinary dice: every die its own colour.
     id: "classic",
-    label: "Dice Bag 🎲",
+    label: "Dice Bag",
     body: ["#c81d25", "#1d4ed8", "#15803d", "#f5f5f4", "#18181b", "#facc15", "#7e22ce", "#ea580c", "#0d9488"],
     ink: ["#ffffff", "#ffffff", "#ffffff", "#18181b", "#ffffff", "#18181b", "#ffffff", "#ffffff", "#ffffff"],
     material: "plastic",
   },
   {
     id: "amber-resin",
-    label: "Amber Resin 🍯",
+    label: "Amber Resin",
     body: ["#b45309", "#c2410c", "#92400e", "#d97706"],
     ink: "#fde68a",
     outline: "#3b1702",
@@ -49,7 +49,7 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "shadowflame",
-    label: "Shadowflame 🔮",
+    label: "Shadowflame",
     body: ["#2e1065", "#3b0764", "#1e1b4b", "#4c1d95"],
     ink: "#f5e8ff",
     outline: "#12021f",
@@ -58,7 +58,7 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "ocean-epoxy",
-    label: "Ocean Epoxy 🌊",
+    label: "Ocean Epoxy",
     body: ["#0c4a6e", "#075985", "#0e7490", "#1e3a8a"],
     ink: "#fcd34d",
     outline: "#06182e",
@@ -67,7 +67,7 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "matrix",
-    label: "Matrix 📟",
+    label: "Matrix",
     body: ["#020b05", "#041a0b", "#083c18", "#0d6027", "#128537"],
     ink: "#00ff66",
     outline: "#00ff66",
@@ -75,7 +75,7 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "cyberpunk",
-    label: "Cyberpunk ⚡",
+    label: "Cyberpunk",
     body: ["#050814", "#1b0933", "#7a0c6d", "#fcee0a", "#ff003c"],
     ink: "#00f0ff",
     outline: "#ffe600",
@@ -85,7 +85,7 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "vampire",
-    label: "Vampire 🧛",
+    label: "Vampire",
     body: ["#140508", "#2c070d", "#5c0816", "#8a0e1e", "#c8102e"],
     ink: "#f3e7e7",
     outline: "#1a0206",
@@ -95,7 +95,7 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "dark-academia",
-    label: "Dark Academia 📜",
+    label: "Dark Academia",
     body: ["#131a14", "#231810", "#3a2a1c", "#4d3826", "#c9a45c"],
     ink: "#f5ecd5",
     outline: "#0e130f",
@@ -106,7 +106,7 @@ export const DICE_STYLES: DiceStyle[] = [
   {
     // MSN buddy green and Messenger blue, TeamSpeak navy: glossy like a 2005 window.
     id: "msn",
-    label: "Y2K · TeamSpeak 💬",
+    label: "Y2K · TeamSpeak",
     body: ["#2f6fd6", "#4fae35", "#2580c3", "#1c3b6e", "#78c043"],
     ink: "#ffffff",
     outline: ["#123a7a", "#1f5c12", "#0f3f66", "#0a1a33", "#2f5c12"],
@@ -115,7 +115,7 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "zombie",
-    label: "Zombie 🧟",
+    label: "Zombie",
     body: ["#4d5e2a", "#5f6f33", "#3e4a22", "#6e7b45", "#55524a"],
     ink: "#ece6c8",
     outline: "#3a0b0b",
@@ -125,7 +125,7 @@ export const DICE_STYLES: DiceStyle[] = [
   {
     // Kyber crystals in the four blade colours.
     id: "kyber",
-    label: "Kyber Crystal ✨",
+    label: "Kyber Crystal",
     body: ["#1f7ae0", "#1fae4a", "#c81d25", "#7c3aed", "#e0b100"],
     ink: "#f2f8ff",
     outline: ["#0a2c5c", "#0a3d1a", "#4a070b", "#2a0f5c", "#4a3b00"],
@@ -134,7 +134,7 @@ export const DICE_STYLES: DiceStyle[] = [
   {
     // Every die a block: grass, dirt, stone, planks, diamond ore, gold ore, netherrack, obsidian.
     id: "minecraft",
-    label: "Blocks ⛏️",
+    label: "Blocks",
     body: ["#5d9c3a", "#866043", "#7d7d7d", "#a5834f", "#7d7d7d", "#7d7d7d", "#6f2b2b", "#140f1f"],
     ink: "#ffffff",
     outline: "#2b2b2b",
@@ -152,19 +152,19 @@ export const DICE_STYLES: DiceStyle[] = [
   },
   {
     id: "pride",
-    label: "Pride 🏳️‍🌈",
+    label: "Pride",
     body: ["#E40303", "#FF8C00", "#FFED00", "#008026", "#24408E", "#732982"],
     ink: "#ffffff",
   },
   {
     id: "trans",
-    label: "Trans 🏳️‍⚧️",
+    label: "Trans",
     body: ["#5BCEFA", "#F5A9B8", "#FFFFFF", "#F5A9B8", "#5BCEFA"],
     ink: "#ffffff",
   },
   {
     id: "nonbinary",
-    label: "Nonbinary 💛",
+    label: "Nonbinary",
     body: ["#FFF433", "#FFFFFF", "#9B59D0", "#2C2C2C"],
     ink: "#ffffff",
   },

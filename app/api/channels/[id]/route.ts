@@ -1,3 +1,4 @@
+import { isRtcRegionSetting, type RtcRegionSetting } from "@/lib/voice-regions";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { MAX_SLOWMODE_SECONDS } from "@/lib/slowmode";
 import { normalizeForumTags } from "@/lib/forum-tags";
@@ -54,7 +55,7 @@ export async function PATCH(
     /** Voice rooms: turn the soundboard on or off. */
     soundboard?: boolean;
     /** Voice rooms: preferred RTC region ("auto", "nl", "de"). */
-    rtcRegion?: "auto" | "nl" | "de";
+    rtcRegion?: RtcRegionSetting;
     /** Age-restricted: members confirm they are 18+ before it opens. */
     nsfw?: boolean;
     /** Forum channels: the tags posts there can wear. */
@@ -92,7 +93,7 @@ export async function PATCH(
       ? normalizeChannelName(kind, channel.name)
       : "";
 
-  const rtcRegion = ["auto", "nl", "de"].includes(body.rtcRegion || "")
+  const rtcRegion = isRtcRegionSetting(body.rtcRegion)
     ? body.rtcRegion
     : (channel as { rtc_region?: string }).rtc_region || "auto";
 

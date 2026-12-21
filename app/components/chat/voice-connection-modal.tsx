@@ -1,8 +1,12 @@
 "use client";
 
+import { nextRegion, type RtcRegion } from "@/lib/voice-regions";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Activity, Bug, Check, Copy, Radio, ShieldCheck, Upload, Volume2, X } from "lucide-react";
 import { useI18n } from "../../lib/i18n-context";
+
+const REGION_TAG: Record<RtcRegion, string> = { tr: "🇹🇷 TR", nl: "🇳🇱 NL", de: "🇩🇪 DE" };
+const REGION_NAME_KEY = { tr: "voice.conn.turkey", nl: "voice.conn.netherlands", de: "voice.conn.germany" } as const;
 
 export interface VoiceConnectionModalProps {
   onClose: () => void;
@@ -26,8 +30,8 @@ export interface VoiceConnectionModalProps {
   isSfu?: boolean;
   className?: string;
   defaultTab?: "voice" | "stream";
-  voiceRegion?: "nl" | "de" | null;
-  onSwitchRegion?: (region?: "nl" | "de") => void | Promise<void>;
+  voiceRegion?: RtcRegion | null;
+  onSwitchRegion?: (region?: RtcRegion) => void | Promise<void>;
 }
 
 export function VoiceConnectionModal({
@@ -277,9 +281,9 @@ export function VoiceConnectionModal({
             <div className="flex items-center justify-between gap-2 mb-2 pb-1 border-b border-white/5">
               <div>
                 <h4 className="connection-node-title font-bold text-[14px] text-white flex items-center gap-1.5">
-                  <span>{voiceRegion === "de" ? t("voice.conn.regionDe") : voiceRegion === "nl" ? t("voice.conn.regionNl") : serverNodeName}</span>
+                  <span>{voiceRegion === "de" ? t("voice.conn.regionDe") : voiceRegion === "nl" ? t("voice.conn.regionNl") : voiceRegion === "tr" ? t("voice.conn.regionTr") : serverNodeName}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70">
-                    {voiceRegion === "de" ? t("voice.conn.oracleCloud") : voiceRegion === "nl" ? t("voice.conn.homeServer") : isSfu ? "SFU" : "P2P"}
+                    {voiceRegion === "de" ? t("voice.conn.oracleCloud") : voiceRegion === "nl" ? t("voice.conn.homeServer") : voiceRegion === "tr" ? t("voice.conn.vds") : isSfu ? "SFU" : "P2P"}
                   </span>
                 </h4>
                 <div className="text-[11px] text-white/40 font-mono">
@@ -291,7 +295,7 @@ export function VoiceConnectionModal({
                   type="button"
                   disabled={switching}
                   onClick={async () => {
-                    const next = voiceRegion === "de" ? "nl" : "de";
+                    const next = nextRegion(voiceRegion);
                     setSwitching(true);
                     try {
                       await onSwitchRegion(next);
@@ -300,9 +304,9 @@ export function VoiceConnectionModal({
                     }
                   }}
                   className="px-2.5 py-1 text-xs font-semibold rounded bg-[#5865f2] hover:bg-[#4752c4] disabled:opacity-50 text-white transition-colors cursor-pointer flex items-center gap-1 shadow-sm"
-                  title={t("voice.conn.switchTitle", { region: voiceRegion === "de" ? t("voice.conn.netherlands") : t("voice.conn.germany") })}
+                  title={t("voice.conn.switchTitle", { region: t(REGION_NAME_KEY[nextRegion(voiceRegion)]) })}
                 >
-                  {switching ? t("voice.conn.switching") : t("voice.conn.switchTo", { target: voiceRegion === "de" ? "🇳🇱 NL" : "🇩🇪 DE" })}
+                  {switching ? t("voice.conn.switching") : t("voice.conn.switchTo", { target: REGION_TAG[nextRegion(voiceRegion)] })}
                 </button>
               )}
             </div>

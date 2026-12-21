@@ -74,6 +74,7 @@ export const menus: Record<keyof typeof en, string> = {
   "folderMenu.ungroup": "Sunucuları gruptan çıkar",
 
   // Channel Menu
+  "channelMenu.invite": "Davet et",
   "channelMenu.rename": "Yeniden adlandır",
   "channelMenu.editTopic": "Konuyu düzenle",
   "channelMenu.setSlowmode": "Yavaş Mod Ayarla",
@@ -83,6 +84,7 @@ export const menus: Record<keyof typeof en, string> = {
   "channelMenu.regionOverride": "Bölge Geçersiz Kılma ({region})",
   "channelMenu.region.de": "Almanya",
   "channelMenu.region.nl": "Hollanda",
+  "channelMenu.region.tr": "Türkiye",
   "channelMenu.region.auto": "Otomatik",
   "channelMenu.makeKind": "{kind} kanalına dönüştür",
   "channelMenu.makeKind.text": "Metin kanalına dönüştür",

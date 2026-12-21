@@ -281,8 +281,8 @@ export function renderChatMain(v: ShellRenderState) {
               onRollCommand={(command) => void runCommand(command)}
               onOpenParticipantMenu={(event, person) => {
                 if (person.bot) {
-                  // Only the music bot has a menu; other bot seats have none.
                   if (person.id === "bot:music") openBotMenu(event, "music");
+                  else if (person.id === "bot:bard") openBotMenu(event, "bard");
                   return;
                 }
                 const member = membersById.get(person.id);

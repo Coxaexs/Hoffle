@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Crown, Headphones, RotateCcw, Compass, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { AudioLines, Compass, Crown, Headphones, RotateCcw, Settings2, Volume2, VolumeX, X } from "lucide-react";
 import type { VoiceParticipant } from "@/lib/protocol";
-import { MAX_TABLE_PAN, personalTableLayout } from "../lib/spatial-audio";
+import { clampToMap, MAP_BOUNDS, MAP_SELF, personalTableLayout, type MapPoint } from "../lib/spatial-audio";
+import { useSpeaking, type SpeakingStore } from "../lib/speaking-store";
 import type { HeadTrackingStatus } from "../lib/head-tracking";
 import { Avatar } from "./avatar";
 import { tNow } from "../lib/i18n-context";
@@ -14,10 +15,11 @@ export interface TableControls {
   tableHostId: string;
   setTableHostId: (id: string) => void;
   tableSeatOrder: string[];
-  tableSeatPans: Record<string, number>;
-  setTableSeatPans: (pans: Record<string, number>) => void;
-  tableWidth: number;
-  setTableWidth: (width: number) => void;
+  tableSeatPositions: Record<string, MapPoint>;
+  setTableSeatPositions: (positions: Record<string, MapPoint>) => void;
+  tableSelfPosition: MapPoint;
+  setTableSelfPosition: (position: MapPoint) => void;
+  speakingStore: SpeakingStore;
   headTracking: boolean;
   setHeadTracking: (enabled: boolean) => void;
   headTrackingOffered: boolean;
@@ -47,6 +49,12 @@ export function headTrackingHint({ headTracking, headTrackingStatus, headTrackin
   return tNow("tableAudio.ht.live");
 }
 
+/** One arrow press on a focused person, in map units. */
+const NUDGE = 0.08;
+
+const place = ({ x, y }: MapPoint) => ({ left: `${50 + x / MAP_BOUNDS.x * 50}%`, top: `${50 + y / MAP_BOUNDS.y * 50}%` });
+const percent = ({ x, y }: MapPoint) => ({ x: 50 + x / MAP_BOUNDS.x * 50, y: 50 + y / MAP_BOUNDS.y * 50 });
+
 export function TableAudioMenu({ participants, listenerId, controls, onClose }: {
   participants: VoiceParticipant[];
   listenerId: string | null;
@@ -54,14 +62,24 @@ export function TableAudioMenu({ participants, listenerId, controls, onClose }: 
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [selectedId, setSelectedId] = useState("");
+  const map = useRef<HTMLDivElement>(null);
+  /** The pointer's offset from the dragged person's centre, so a grab doesn't jump. */
+  const drag = useRef<{ id: string; pointer: number; offset: MapPoint } | null>(null);
+  const [dragging, setDragging] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const speaking = useSpeaking(controls.speakingStore);
   const people = participants.filter((p) => !p.bot && !p.recorder);
+  const me = people.find((p) => p.connectionId === listenerId);
   const remotes = people.filter((p) => p.connectionId !== listenerId);
-  const selected = remotes.find((p) => p.connectionId === selectedId) ?? remotes[0];
-  const ids = controls.tableSeatOrder;
-  const seats = personalTableLayout(ids, controls.tableHostId, controls.tableSeatPans);
-  const isDM = selected?.connectionId === controls.tableHostId;
-  const selectedPan = selected ? seats.get(selected.connectionId)?.pan ?? 0 : 0;
+  const self = controls.tableSelfPosition;
+  const seats = personalTableLayout(controls.tableSeatOrder, controls.tableHostId, controls.tableSeatPositions, self);
+  const nodes = [
+    ...remotes.flatMap((person) => {
+      const seat = seats.get(person.connectionId);
+      return seat ? [{ id: person.connectionId, person, at: seat.at, gain: seat.gain as number | null }] : [];
+    }),
+    { id: "self", person: me, at: self, gain: null },
+  ];
 
   useEffect(() => {
     const element = dialog.current;
@@ -69,9 +87,46 @@ export function TableAudioMenu({ participants, listenerId, controls, onClose }: 
     return () => element?.close();
   }, []);
 
-  const move = (id: string, pan: number) => {
-    controls.setTableSeatPans({ ...controls.tableSeatPans, [id]: pan });
+  const move = (id: string, to: MapPoint) => {
+    const at = clampToMap(to);
+    if (id === "self") controls.setTableSelfPosition(at);
+    else controls.setTableSeatPositions({ ...controls.tableSeatPositions, [id]: at });
+    // Moving someone means you want to hear it.
+    if (!controls.tableMode) controls.setTableMode(true);
   };
+
+  const pointerAt = (event: PointerEvent): MapPoint | null => {
+    const rect = map.current?.getBoundingClientRect();
+    if (!rect?.width || !rect.height) return null;
+    return {
+      x: ((event.clientX - rect.left) / rect.width * 2 - 1) * MAP_BOUNDS.x,
+      y: ((event.clientY - rect.top) / rect.height * 2 - 1) * MAP_BOUNDS.y,
+    };
+  };
+
+  const grab = (id: string, at: MapPoint) => (event: PointerEvent<HTMLButtonElement>) => {
+    const pointer = pointerAt(event);
+    if (!pointer || event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { id, pointer: event.pointerId, offset: { x: pointer.x - at.x, y: pointer.y - at.y } };
+    setDragging(id);
+  };
+  const dragTo = (event: PointerEvent) => {
+    const held = drag.current;
+    const pointer = held?.pointer === event.pointerId ? pointerAt(event) : null;
+    if (held && pointer) move(held.id, { x: pointer.x - held.offset.x, y: pointer.y - held.offset.y });
+  };
+  const release = () => { drag.current = null; setDragging(""); };
+
+  const nudge = (id: string, at: MapPoint) => (event: KeyboardEvent) => {
+    const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[event.key];
+    if (!step) return;
+    event.preventDefault();
+    move(id, { x: at.x + step[0] * NUDGE, y: at.y + step[1] * NUDGE });
+  };
+
+  const reset = () => { controls.setTableSeatPositions({}); controls.setTableSelfPosition(MAP_SELF); };
+  const mine = percent(self);
 
   return (
     <dialog ref={dialog} className="table-audio-dialog" aria-labelledby="table-audio-title"
@@ -81,76 +136,23 @@ export function TableAudioMenu({ participants, listenerId, controls, onClose }: 
         if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
       }}>
       <header className="table-audio-header">
-        <div className="table-audio-icon"><Headphones size={22} /></div>
-        <div><span className="table-eyebrow">{tNow("tableAudio.eyebrow")}</span><h2 id="table-audio-title">{tNow("tableAudio.title")}</h2></div>
-        <button type="button" className="table-icon-button" onClick={onClose} aria-label={tNow("tableAudio.closeAria")}><X size={20} /></button>
-      </header>
-      <p className="table-intro">{tNow("tableAudio.intro")}</p>
-      <div className="table-mode-row">
-        <div><strong>{tNow("tableAudio.spatialAudio")}</strong><small>{controls.tableMode ? tNow("tableAudio.spatialLive") : tNow("tableAudio.spatialOff")}</small></div>
-        <button type="button" className={`table-switch ${controls.tableMode ? "active" : ""}`}
+        <div className="table-audio-icon"><AudioLines size={22} /></div>
+        <div className="table-heading">
+          <h2 id="table-audio-title">{tNow("tableAudio.spatialAudio")}</h2>
+          <small>{people.length === 1 ? tNow("tableAudio.onePerson") : tNow("tableAudio.people", { count: people.length })}</small>
+        </div>
+        <button type="button" className={`table-power ${controls.tableMode ? "active" : ""}`}
           role="switch" aria-checked={controls.tableMode} aria-label={tNow("tableAudio.spatialAudio")}
-          onClick={() => controls.setTableMode(!controls.tableMode)}><span /></button>
-      </div>
+          onClick={() => controls.setTableMode(!controls.tableMode)}>
+          {controls.tableMode ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          <span>{controls.tableMode ? tNow("tableAudio.turnOff") : tNow("tableAudio.turnOn")}</span>
+        </button>
+        <button type="button" className="table-icon-button" onClick={() => setSettingsOpen(!settingsOpen)}
+          aria-expanded={settingsOpen} aria-label={tNow("tableAudio.settingsAria")} title={tNow("tableAudio.settingsAria")}><Settings2 size={18} /></button>
+        <button type="button" className="table-icon-button" onClick={onClose} aria-label={tNow("tableAudio.closeAria")}><X size={18} /></button>
+      </header>
 
-      <div className="table-preview" aria-label={tNow("tableAudio.previewAria")}>
-        <div className="table-surface"><Headphones size={24} /><span>{controls.tableMode ? tNow("tableAudio.inRoom") : tNow("tableAudio.previewTable")}</span></div>
-        {remotes.map((person) => {
-          const pan = seats.get(person.connectionId)?.pan ?? 0;
-          const ratio = pan / MAX_TABLE_PAN;
-          return (
-            <button type="button" key={person.connectionId}
-              className={`table-seat ${selected?.connectionId === person.connectionId ? "selected" : ""}`}
-              style={{ left: `${50 + ratio * 40}%`, top: `${17 + Math.abs(ratio) * 34}%` }}
-              onClick={() => setSelectedId(person.connectionId)}
-              aria-label={`${tNow("tableAudio.adjustAria", { name: person.displayName })}${person.connectionId === controls.tableHostId ? ", DM" : ""}`}
-              aria-pressed={selected?.connectionId === person.connectionId}>
-              <Avatar className="table-avatar" avatar={person.avatar} avatarUrl={person.avatarUrl} color={person.color} />
-              <span className="table-seat-name">{person.displayName}</span>
-              {person.connectionId === controls.tableHostId && <span className="table-dm-badge"><Crown size={10} /> DM</span>}
-            </button>
-          );
-        })}
-        {!remotes.length && <span className="table-empty">{tNow("tableAudio.emptySeats")}</span>}
-        <div className="table-listener"><span><Headphones size={18} /></span><strong>{tNow("chat.overlay.you")}{controls.tableHostId === listenerId ? " · DM" : ""}</strong></div>
-      </div>
-
-      <div className="table-editor">
-        <label className="table-field" htmlFor="table-dm"><span><Crown size={16} /> {tNow("tableAudio.dm")}</span>
-          <select id="table-dm" value={people.some((p) => p.connectionId === controls.tableHostId) ? controls.tableHostId : ""}
-            onChange={(event) => controls.setTableHostId(event.target.value)}>
-            <option value="">{tNow("tableAudio.noDm")}</option>
-            {people.map((p) => <option key={p.connectionId} value={p.connectionId}>{p.displayName}{p.connectionId === listenerId ? tNow("tableAudio.youSuffix") : ""}</option>)}
-          </select>
-          <small>{tNow("tableAudio.dmHint")}</small>
-        </label>
-
-        {!!remotes.length && <section className="table-seat-editor" aria-label={tNow("tableAudio.seatAdjustAria")}>
-          <label className="table-field" htmlFor="table-person"><span><SlidersHorizontal size={16} /> {tNow("tableAudio.adjustSeat")}</span>
-            <select id="table-person" value={selected?.connectionId ?? ""} onChange={(event) => setSelectedId(event.target.value)}>
-              {remotes.map((p) => <option key={p.connectionId} value={p.connectionId}>{p.displayName}</option>)}
-            </select>
-          </label>
-          <label className="table-range" htmlFor="table-position"><span>{tNow("tableAudio.position")} <output>{isDM ? tNow("tableAudio.dmCentre") : Math.abs(selectedPan) < 0.01 ? tNow("tableAudio.centre") : selectedPan < 0 ? tNow("tableAudio.pctLeft", { pct: Math.round(Math.abs(selectedPan) / MAX_TABLE_PAN * 100) }) : tNow("tableAudio.pctRight", { pct: Math.round(Math.abs(selectedPan) / MAX_TABLE_PAN * 100) })}</output></span>
-            <input id="table-position" type="range" min={-MAX_TABLE_PAN} max={MAX_TABLE_PAN} step="0.01" value={selectedPan}
-              disabled={isDM} onChange={(event) => selected && move(selected.connectionId, Number(event.target.value))} />
-            <small><span>{tNow("tableAudio.left")}</span><span>{tNow("tableAudio.centre")}</span><span>{tNow("tableAudio.right")}</span></small>
-          </label>
-          {isDM ? <p className="table-field-hint">{tNow("tableAudio.dmStaysCentred")}</p> : (
-            <label className="table-field table-swap" htmlFor="table-swap"><span><ArrowLeftRight size={15} /> {tNow("tableAudio.swapSeats")}</span>
-              <select id="table-swap" value="" onChange={(event) => {
-                const target = event.target.value;
-                if (!selected || !seats.has(target)) return;
-                controls.setTableSeatPans({ ...controls.tableSeatPans, [selected.connectionId]: seats.get(target)!.pan, [target]: selectedPan });
-              }}>
-                <option value="">{tNow("tableAudio.swapWith")}</option>
-                {remotes.filter((p) => p.connectionId !== selected?.connectionId && p.connectionId !== controls.tableHostId)
-                  .map((p) => <option key={p.connectionId} value={p.connectionId}>{p.displayName}</option>)}
-              </select>
-            </label>
-          )}
-        </section>}
-
+      {settingsOpen && <div className="table-editor">
         <label className="table-field" htmlFor="table-output"><span><Headphones size={16} /> {tNow("tableAudio.listeningOn")}</span>
           <select id="table-output" value={controls.spatialOutput}
             onChange={(event) => controls.setSpatialOutput(event.target.value === "speakers" ? "speakers" : "headphones")}>
@@ -158,6 +160,21 @@ export function TableAudioMenu({ participants, listenerId, controls, onClose }: 
             <option value="speakers">{tNow("tableAudio.speakers")}</option>
           </select>
           <small>{tNow("tableAudio.outputHint")}</small>
+        </label>
+
+        <label className="table-field" htmlFor="table-dm"><span><Crown size={16} /> {tNow("tableAudio.dm")}</span>
+          <select id="table-dm" value={people.some((p) => p.connectionId === controls.tableHostId) ? controls.tableHostId : ""}
+            onChange={(event) => {
+              // A new DM takes the seat across from you, wherever they had been dragged.
+              const rest = { ...controls.tableSeatPositions };
+              delete rest[event.target.value];
+              controls.setTableSeatPositions(rest);
+              controls.setTableHostId(event.target.value);
+            }}>
+            <option value="">{tNow("tableAudio.noDm")}</option>
+            {people.map((p) => <option key={p.connectionId} value={p.connectionId}>{p.displayName}{p.connectionId === listenerId ? tNow("tableAudio.youSuffix") : ""}</option>)}
+          </select>
+          <small>{tNow("tableAudio.dmHint")}</small>
         </label>
 
         {controls.headTrackingOffered && <section className="table-head-tracking">
@@ -178,15 +195,43 @@ export function TableAudioMenu({ participants, listenerId, controls, onClose }: 
             </button>
           )}
         </section>}
+      </div>}
 
-        <label className="table-range" htmlFor="table-width"><span>{tNow("tableAudio.stereoWidth")} <output>{Math.round(controls.tableWidth * 100)}%</output></span>
-          <input id="table-width" type="range" min="0" max="1" step="0.05" value={controls.tableWidth} onChange={(event) => controls.setTableWidth(Number(event.target.value))} />
-          <small><span>{tNow("tableAudio.gatherClose")}</span><span>{tNow("tableAudio.spreadOut")}</span></small>
-        </label>
+      <div ref={map} className={`table-map ${controls.tableMode ? "" : "off"}`} role="group" aria-label={tNow("tableAudio.previewAria")}>
+        <svg className="table-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {nodes.filter((node) => node.id !== "self").map((node) => {
+            const to = percent(node.at);
+            return <line key={node.id} x1={mine.x} y1={mine.y} x2={to.x} y2={to.y} vectorEffect="non-scaling-stroke" />;
+          })}
+        </svg>
+        <span className="table-centre" aria-hidden="true">{tNow("tableAudio.centre")}</span>
+        {nodes.map(({ id, person, at, gain }) => {
+          const name = id === "self" ? tNow("chat.overlay.you") : person!.displayName;
+          const level = gain === null ? "" : `${Math.round(gain * 100)}%`;
+          const isDM = controls.tableHostId === (id === "self" ? listenerId : id);
+          return (
+            <button type="button" key={id}
+              className={`table-node${id === "self" ? " self" : ""}${dragging === id ? " dragging" : ""}${person && speaking.has(person.connectionId) ? " speaking" : ""}`}
+              style={place(at)}
+              onPointerDown={grab(id, at)} onPointerMove={dragTo} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+              onKeyDown={nudge(id, at)}
+              aria-label={id === "self" ? tNow("tableAudio.moveSelfAria") : tNow("tableAudio.moveAria", { name, level })}>
+              <span className="table-node-face">
+                {person ? <Avatar className="table-avatar" avatar={person.avatar} avatarUrl={person.avatarUrl} color={person.color} />
+                  : <span className="table-avatar"><Headphones size={20} /></span>}
+                {level && <span className="table-level">{level}</span>}
+              </span>
+              <span className="table-node-name">{isDM && <Crown size={10} />}{name}</span>
+            </button>
+          );
+        })}
+        {!remotes.length && <span className="table-empty">{tNow("tableAudio.emptySeats")}</span>}
       </div>
+
       <footer className="table-audio-footer">
-        <button type="button" className="table-reset" onClick={() => { controls.setTableSeatPans({}); controls.setTableWidth(1); }}><RotateCcw size={15} /> {tNow("tableAudio.resetSeating")}</button>
-        <button type="button" className="table-done" onClick={onClose}>{tNow("tableAudio.done")}</button>
+        <span className={`table-status ${controls.tableMode ? "on" : ""}`} role="status">{controls.tableMode ? tNow("tableAudio.statusOn") : tNow("tableAudio.statusOff")}</span>
+        <span className="table-hint">{tNow("tableAudio.dragHint")}</span>
+        <button type="button" className="table-reset" onClick={reset}><RotateCcw size={14} /> {tNow("tableAudio.resetSeating")}</button>
       </footer>
     </dialog>
   );

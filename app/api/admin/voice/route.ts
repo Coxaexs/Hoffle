@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   return Response.json({ rooms: await adminVoiceRooms(gate.db), regions: VOICE_REGIONS });
 }
 
-/** `{ channelId, region: "auto" | "nl" | "de" }` */
+/** `{ channelId, region: "auto" | "tr" | "nl" | "de" }` */
 export async function PATCH(request: Request) {
   const gate = await requireInstanceAdmin(request);
   if ("response" in gate) return gate.response;

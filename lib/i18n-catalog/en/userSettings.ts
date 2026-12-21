@@ -5,6 +5,7 @@ export const userSettings = {
   "userSettings.tab.profile": "Profiles",
   "userSettings.tab.activities": "Activities",
   "userSettings.tab.voice": "Voice & Video",
+  "userSettings.tab.sounds": "Sounds",
   "userSettings.tab.tts": "Text-to-Speech",
   "userSettings.tab.ttsDesc": "Your /tts and /say voice, hearing /tts messages, and live captions",
   "tts.intro": "Turkish is spoken by Alania (on the server) when it is available, else EMA Lightning on your device. English is made on your device with Paradee (or Piper for the male voice); the first use downloads the voice once. These are the same settings as /tts on|off and /ttsvoice.",
@@ -70,7 +71,7 @@ export const userSettings = {
   "profileEditor.presets": "Presets",
   "profileEditor.snippets": "Snippets",
 
-  "userSettings.tab.password": "Password & Security",
+  "userSettings.tab.password": "My account",
   "userSettings.tab.invites": "Invites",
   "userSettings.tab.appearance": "Appearance",
   "userSettings.tab.notifications": "Notifications",

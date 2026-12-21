@@ -64,6 +64,8 @@ export interface HuddleBindings {
   LIVEKIT_URL?: string;
   /** LiveKit SFU Germany server WebSocket URL (e.g. wss://livekit-de.hoffle.online) */
   LIVEKIT_URL_DE?: string;
+  /** The Istanbul VDS's LiveKit (voice region "tr"). */
+  LIVEKIT_URL_TR?: string;
   /** LiveKit API Key for minting room tokens */
   LIVEKIT_API_KEY?: string;
   /** LiveKit API Secret for minting room tokens */

@@ -51,7 +51,7 @@ describe("MiniVoiceBar", () => {
   it("names the room and says it is connected", () => {
     bar();
     expect(screen.getByText("Kitchen Table")).toBeTruthy();
-    expect(screen.getByText("voice connected")).toBeTruthy();
+    expect(screen.getByText("Connected")).toBeTruthy();
   });
 
   it("opens the room's stage when its name is clicked", () => {

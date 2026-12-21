@@ -6,9 +6,9 @@ Sol alttaki adının yanındaki dişli simgesine (**Kullanıcı ayarları**) bas
 
 Ayarlar penceresinin sol üstündeki **Ayarlarda ara…** kutusuna bir kelime yazarak (örneğin "bildirim" ya da "şifre") istediğin ayara doğrudan gidebilirsin.
 
-## Şifre ve Güvenlik
+## Hesabım
 
-![Şifre ve Güvenlik](/help-media/img/ayar-guvenlik-hesap.webp)
+![Hesabım](/help-media/img/ayar-guvenlik-hesap.webp)
 
 - **Kullanıcı adı:** Giriş yaparken kullandığın ad. **Kullanıcı adını değiştir** ile değiştirebilirsin.
 - **E-posta:** E-posta eklemek isteğe bağlıdır ve yalnızca şifreni unutursan sıfırlama bağlantısı için kullanılır. Adresini yazıp **E-posta eklemek için kod gönder**'e bas, gelen kodu gir.

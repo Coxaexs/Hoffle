@@ -144,9 +144,9 @@ export function ServerSafetyTab({
   return (
     <div className="tab-pane space-y-6">
       <div>
-        <h1 className="pane-title">Safety Setup &amp; Moderation Center</h1>
+        <h1 className="pane-title">Safety</h1>
         <p className="pane-subtitle">
-          Raid protection, bulk message cleanup, and member-submitted message reports for {server.name}.
+          Lock the doors during a raid, choose who can post, clean up spam, and read what members reported in {server.name}.
         </p>
       </div>
 
@@ -154,10 +154,10 @@ export function ServerSafetyTab({
       <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start justify-between gap-4">
         <div>
           <h3 className="text-sm font-semibold flex items-center gap-2 text-rose-300">
-            <ShieldAlert size={16} /> Raid Lockdown Mode
+            <ShieldAlert size={16} /> Raid lockdown
           </h3>
           <p className="text-xs opacity-80 mt-1">
-            Immediately pauses all invite links and public directory joins for {server.name}. Turn this on if your server is experiencing a raid or spam wave.
+            Stops every invite link and Public servers join for {server.name} until you turn it off. Use it when a wave of spam accounts is coming in.
           </p>
         </div>
         <input
@@ -172,7 +172,7 @@ export function ServerSafetyTab({
       <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
         <div>
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            <ShieldCheck size={16} className="text-emerald-400" /> {t("serverSafety.verification")}
+            <ShieldCheck size={16} /> {t("serverSafety.verification")}
           </h3>
           <p className="text-xs opacity-75 mt-1">{t("verification.desc")}</p>
         </div>
@@ -199,7 +199,7 @@ export function ServerSafetyTab({
       {/* Bulk Message Purge */}
       <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
-          <Trash2 size={16} className="text-amber-400" /> Bulk Message Purge
+          <Trash2 size={16} /> Delete spam in bulk
         </h3>
         <p className="text-xs opacity-75">
           Quickly clean up recent spam in a channel (you can also run <code>/purge 25 @username</code> directly in any channel).
@@ -249,7 +249,7 @@ export function ServerSafetyTab({
             disabled={purging || !purgeChannelId}
             onClick={() => void handleBulkPurge()}
           >
-            {purging ? "Purging…" : "Purge Messages"}
+            {purging ? "Deleting…" : "Delete messages"}
           </button>
         </div>
       </div>
@@ -259,7 +259,7 @@ export function ServerSafetyTab({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Flag size={16} className="text-indigo-400" /> Member Message Reports
+              <Flag size={16} /> Reported messages
             </h3>
             <p className="text-xs opacity-75">
               Messages flagged by members via &ldquo;Report message&rdquo; in the message menu.

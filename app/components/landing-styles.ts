@@ -329,7 +329,6 @@ html[data-lp-theme="dark"] body:has(.lp-fun) { background: #130f1f; }
 .fx-polaroid:nth-child(4n+2) { rotate: 1.4deg; }
 .fx-polaroid:nth-child(4n+3) { rotate: 1.1deg; }
 .fx-polaroid:nth-child(4n+4) { rotate: -1.3deg; }
-.fx-polaroid:hover { rotate: 0deg; scale: 1.015; }
 .fx-polaroid img { border-radius: 4px; border: 2px solid #1f1533; }
 .fx-polaroid a { color: #6a4ddb; }
 
@@ -362,9 +361,9 @@ html[data-lp-theme="dark"] body:has(.lp-fun) { background: #130f1f; }
 @media (max-width: 640px) { .fx-receipt { padding: 22px 12px 22px; font-size: 12px; rotate: 0deg; } .fx-receipt th, .fx-receipt td { padding: 6px 4px; } }
 
 /* ── Little bits ─────────────────────────────────────────────────────── */
-.fx-points-grid { display: grid; gap: 16px; }
+.fx-points-grid { display: grid; column-gap: 40px; }
 @media (min-width: 640px) { .fx-points-grid { grid-template-columns: 1fr 1fr; } }
-.fx-point { padding: 18px 20px; }
+.fx-point { padding: 20px 0; border-top: 2px solid var(--edge); }
 .fx-point dt { font-weight: 800; }
 .fx-point dd { margin-top: 6px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
 .fx-phone { rotate: 3deg; border-radius: 44px; border: 10px solid #1f1533; background: #1f1533; box-shadow: 0 8px 0 var(--edge), 0 30px 60px -30px rgba(31,21,51,.5); }

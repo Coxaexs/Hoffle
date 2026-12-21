@@ -5,12 +5,14 @@
  * skipped, and the next sweep tries again.
  */
 
+import { livekitRegionUrls } from "@/lib/voice-regions";
 import { RoomServiceClient, type ParticipantPermission } from "livekit-server-sdk";
 import type { LiveKitRoomView } from "./livekit-sweep";
 
 type LiveKitEnv = {
   LIVEKIT_URL?: string;
   LIVEKIT_URL_DE?: string;
+  LIVEKIT_URL_TR?: string;
   LIVEKIT_API_KEY?: string;
   LIVEKIT_API_SECRET?: string;
 };
@@ -26,7 +28,7 @@ export function liveKitClients(env: LiveKitEnv): RoomServiceClient[] {
   const secret = env.LIVEKIT_API_SECRET?.trim();
   if (!key || !secret) return [];
   // Same default as the token route, which hands this region out.
-  const urls = [env.LIVEKIT_URL?.trim(), env.LIVEKIT_URL_DE?.trim() || "wss://livekit-de.hoffle.online"];
+  const urls = Object.values(livekitRegionUrls(env));
   const hosts = new Set(
     urls.filter((url): url is string => Boolean(url)).map((url) => url.replace(/^ws(s?):\/\//i, "http$1://")),
   );

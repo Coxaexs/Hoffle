@@ -59,6 +59,7 @@ export function useChannelServerActions({
   leaveVoice,
   showCustomPrompt,
   showCustomConfirm,
+  openVoiceInvite,
 }: {
   activeServer: PublicServer | null;
   activeServerId: string | null;
@@ -94,6 +95,8 @@ export function useChannelServerActions({
     maxLength?: number;
     onConfirm: (val?: string) => void;
   }) => void;
+  /** An invite that names a voice room: open it and join it. */
+  openVoiceInvite?: (channelId: string, kind: string) => void;
   showCustomConfirm: (options: {
     title: string;
     message?: string;
@@ -161,7 +164,12 @@ export function useChannelServerActions({
       setServers(data.servers);
       setActiveServerId(data.serverId);
       // The invite's channel, when it names one; otherwise the server's usual first channel.
-      if (data.channelId) setActiveChannelId(data.channelId);
+      const invitedChannel = data.channelId
+        ? data.servers.find((s) => s.id === data.serverId)?.channels.find((c) => c.id === data.channelId)
+        : undefined;
+      if (invitedChannel && channelKindInfo(invitedChannel.kind).appearsAsVoice) {
+        openVoiceInvite?.(invitedChannel.id, invitedChannel.kind);
+      } else if (data.channelId) setActiveChannelId(data.channelId);
       setResolvedInvites((prev) => {
         const existing = prev[code];
         if (!existing) return prev;
@@ -385,18 +393,20 @@ export function useChannelServerActions({
       message:
         `Select the primary voice server region for this channel.
 ` +
-        `• "auto" - Netherlands normally, automatically routes to Germany when 40+ people join
+        `• "auto" - Turkey (Istanbul VDS), the Netherlands if Turkey is not set up
+` +
+        `• "tr" - Turkey (Istanbul VDS)
 ` +
         `• "nl" - Netherlands (Home Server)
 ` +
         `• "de" - Germany (Oracle Cloud)`,
       defaultValue: current,
-      placeholder: "auto, nl, or de",
+      placeholder: "auto, tr, nl, or de",
       confirmText: "Set Region",
       onConfirm: async (value) => {
         const val = (value || "").trim().toLowerCase();
-        if (val !== "auto" && val !== "nl" && val !== "de") {
-          setNotice("Invalid region. Choose 'auto', 'nl', or 'de'.");
+        if (val !== "auto" && val !== "tr" && val !== "nl" && val !== "de") {
+          setNotice("Invalid region. Choose 'auto', 'tr', 'nl', or 'de'.");
           return;
         }
         try {
@@ -405,7 +415,7 @@ export function useChannelServerActions({
             { method: "PATCH", body: JSON.stringify({ rtcRegion: val }) },
           );
           setServers(data.servers);
-          const label = val === "de" ? "Germany" : val === "nl" ? "Netherlands" : "Automatic";
+          const label = val === "de" ? "Germany" : val === "nl" ? "Netherlands" : val === "tr" ? "Turkey" : "Automatic";
           setNotice(`Voice region set to ${label} for #${channel.name}.`);
         } catch (error) {
           setNotice(error instanceof Error ? error.message : "Could not set region.");

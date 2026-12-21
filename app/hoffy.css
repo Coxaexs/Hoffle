@@ -56,15 +56,15 @@
 /* 404. */
 .hoffy-404 {
   min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; padding: 32px 20px; text-align: center; color: #fff;
-  background: radial-gradient(120% 80% at 30% 20%, #3a2a8f 0%, #1d1550 45%, #0b081f 100%);
-  font-family: Inter, system-ui, sans-serif;
+  gap: 6px; padding: 32px 20px; text-align: center; color: #1f1533;
+  background: #fdf3e1;
+  font-family: "Instrument Sans", system-ui, sans-serif;
 }
-.hoffy-404 .hoffy-404-code { margin: 0; font: 800 15px/1 ui-monospace, monospace; letter-spacing: .3em; color: #ffae42; }
-.hoffy-404 h1 { margin: 6px 0 0; font-size: clamp(26px, 5vw, 40px); line-height: 1.1; letter-spacing: -.02em; }
-.hoffy-404 p { margin: 4px 0 0; max-width: 420px; color: rgba(255, 255, 255, .78); font-size: 16px; line-height: 1.45; }
+.hoffy-404 .hoffy-404-code { margin: 0; font: 800 15px/1 ui-monospace, monospace; letter-spacing: .3em; color: #b8620f; }
+.hoffy-404 h1 { margin: 6px 0 0; font: 600 clamp(28px, 5vw, 44px)/1.1 Fraunces, Georgia, serif; letter-spacing: -.02em; }
+.hoffy-404 p { margin: 4px 0 0; max-width: 420px; color: #4b4063; font-size: 16px; line-height: 1.45; }
 .hoffy-404 .hoffy-404-home {
-  margin-top: 18px; padding: 12px 22px; border-radius: 999px; background: #fff; color: #1a1147;
-  font-weight: 800; text-decoration: none;
+  margin-top: 18px; padding: 12px 22px; border-radius: 14px; background: #6a4ddb; color: #fff;
+  border: 2px solid #1f1533; box-shadow: 0 4px 0 #1f1533; font-weight: 800; text-decoration: none;
 }
-.hoffy-404 .hoffy-404-home:hover { background: #ffae42; }
+.hoffy-404 .hoffy-404-home:hover { background: #5a3fc8; }

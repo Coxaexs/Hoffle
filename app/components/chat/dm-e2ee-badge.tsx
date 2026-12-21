@@ -176,17 +176,18 @@ export function DmE2eeBadge({ channelId, userId }: DmE2eeBadgeProps) {
         onClick={openModal}
         className={
           bundle.ready
-            ? "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/25 transition-colors flex-shrink-0 whitespace-nowrap cursor-pointer"
-            : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--line)]/60 text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex-shrink-0 whitespace-nowrap cursor-pointer"
+            ? "dm-e2ee-state inline-flex items-center gap-1 px-1 text-[12px] font-medium normal-case tracking-normal text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex-shrink-0 whitespace-nowrap cursor-pointer"
+            : "dm-e2ee-state inline-flex items-center gap-1 px-1 text-[12px] font-medium normal-case tracking-normal text-[var(--muted)] opacity-70 hover:text-[var(--ink)] transition-colors flex-shrink-0 whitespace-nowrap cursor-pointer"
         }
         title={bundle.ready ? t("header.e2eeActiveTitle") : t("header.e2eePendingTitle")}
+        style={{ textTransform: "none", letterSpacing: 0 }}
       >
         {bundle.ready ? (
           <Lock size={11} className="flex-shrink-0" />
         ) : (
           <LockOpen size={11} className="flex-shrink-0" />
         )}
-        <span className="hidden sm:inline">
+        <span className="hidden sm:inline" style={{ textTransform: "none", letterSpacing: 0 }}>
           {bundle.ready ? t("header.e2eeActive") : t("header.e2eePending")}
         </span>
         {needsRestore && (

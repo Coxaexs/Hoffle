@@ -1,5 +1,6 @@
 "use client";
 
+import { REGION_NAME, REGION_NODE } from "@/lib/voice-regions";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Monitor, PhoneOff, Radio, Video, VideoOff, Volume2 } from "lucide-react";
 import { screenQualityLabel, type useVoice } from "../../hooks/use-voice";
@@ -82,7 +83,7 @@ export function MiniVoiceBar({
               <span className="mini-voice-dot animate-pulse" aria-hidden="true" />
               <span className="mini-voice-status-text">
                 {voice.isSfu && voice.voiceRegion
-                  ? t("voiceStage.connectedRegion", { region: voice.voiceRegion === "de" ? "Germany" : "Netherlands" })
+                  ? t("voiceStage.connectedRegion", { region: REGION_NAME[voice.voiceRegion] })
                   : t("voiceStage.connected")}
               </span>
             </span>
@@ -175,9 +176,7 @@ export function MiniVoiceBar({
           onMicSettingsChange={voice.setMicSettings}
           serverNodeName={
             voice.isSfu
-              ? voice.voiceRegion === "de"
-                ? "c-fra02-de-oracle (130.61.25.137)"
-                : "c-ams08-nl-optiplex (livekit.hoffle.online)"
+              ? REGION_NODE[voice.voiceRegion ?? "tr"]
               : "p2p-mesh-node"
           }
           isSfu={voice.isSfu ?? true}

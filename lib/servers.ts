@@ -5,6 +5,7 @@
  * decides whether the channel takes messages, holds a voice call, or restricts
  * posting. See `lib/channel-kinds.ts` for those rules.
  */
+import type { RtcRegionSetting } from "@/lib/voice-regions";
 import { normalizeLoungeLayout, type LoungeLayout } from "./lounge-layouts";
 import type { RolePickInfo } from "./role-picker";
 import { DM_SERVER_ID } from "./schema";
@@ -33,7 +34,7 @@ export interface ChannelRow {
   /** Voice rooms: 0 switches the soundboard off. */
   soundboard?: number;
   /** Voice rooms: preferred voice server region ("auto", "nl", "de"). */
-  rtc_region?: "auto" | "nl" | "de";
+  rtc_region?: RtcRegionSetting;
   /** 1 when the channel is age-restricted. */
   nsfw?: number;
   /** Forum channels: their tags, as JSON (lib/forum-tags.ts). */
@@ -97,7 +98,7 @@ export interface PublicChannel {
   /** Voice channels: false when moderators switched the soundboard off. */
   soundboard?: boolean;
   /** Voice channels: preferred voice server region ("auto", "nl", "de"). */
-  rtcRegion?: "auto" | "nl" | "de";
+  rtcRegion?: RtcRegionSetting;
   /** Age-restricted: members confirm they are 18+ before it opens. */
   nsfw?: boolean;
   /** Forum channels: the tags posts there can wear. */
@@ -192,7 +193,7 @@ export function publicChannel(channel: ChannelRow): PublicChannel {
       ? {
           bitrate: clampVoiceBitrate((channel as { bitrate?: number }).bitrate),
           soundboard: (channel as { soundboard?: number }).soundboard !== 0,
-          rtcRegion: ((channel as { rtc_region?: string }).rtc_region as "auto" | "nl" | "de") || "auto",
+          rtcRegion: ((channel as { rtc_region?: string }).rtc_region as RtcRegionSetting) || "auto",
         }
       : {}),
     position: channel.position,

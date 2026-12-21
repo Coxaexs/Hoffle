@@ -73,6 +73,7 @@ export const menus = {
   "folderMenu.ungroup": "Ungroup servers",
 
   // Channel Menu
+  "channelMenu.invite": "Invite",
   "channelMenu.rename": "Rename",
   "channelMenu.editTopic": "Edit Topic",
   "channelMenu.setSlowmode": "Set Slowmode",
@@ -82,6 +83,7 @@ export const menus = {
   "channelMenu.regionOverride": "Region Override ({region})",
   "channelMenu.region.de": "Germany",
   "channelMenu.region.nl": "Netherlands",
+  "channelMenu.region.tr": "Turkey",
   "channelMenu.region.auto": "Automatic",
   "channelMenu.makeKind": "Make it {kind}",
   "channelMenu.makeKind.text": "Turn into a text channel",

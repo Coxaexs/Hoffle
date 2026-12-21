@@ -8,7 +8,6 @@ import { saveDevice, type DeviceLists } from "../../lib/devices";
 import { type MicSettings, type MicTelemetry } from "../../lib/mic-chain";
 import { useI18n } from "../../lib/i18n-context";
 import { VoiceInput } from "./voice-input";
-import { VoiceSounds } from "./voice-sounds";
 import { ComboButton } from "./roles-tab";
 import { Tab } from "./types";
 
@@ -165,8 +164,6 @@ export function VoiceTab({
               />
             </label>
           </section>
-
-          <VoiceSounds />
 
           <details className="vs-more" data-settings-anchor="keybinds" data-settings-label={t("settings.voice.keybinds")}>
             <summary>{t("settings.voice.keybinds")}</summary>
