@@ -181,9 +181,9 @@ describe("admin tools", () => {
 
   it("moves a voice room to another voice server", async () => {
     await db.prepare("INSERT INTO channels (id, server_id, name, kind, created_at) VALUES ('v1', 's1', 'Lounge', 'voice', ?)").bind(NOW).run();
-    expect(await setVoiceRegion(db, "v1", "de", kiwi)).toBe(true);
+    expect(await setVoiceRegion(db, "v1", { id: "de", name: "Germany" }, kiwi)).toBe(true);
     expect(await db.prepare("SELECT rtc_region FROM channels WHERE id = 'v1'").first()).toEqual({ rtc_region: "de" });
-    expect(await setVoiceRegion(db, "c1", "de", kiwi)).toBe(false); // a text channel
+    expect(await setVoiceRegion(db, "c1", null, kiwi)).toBe(false); // a text channel
   });
 
   it("deletes a server only with its exact name, never the home server", async () => {

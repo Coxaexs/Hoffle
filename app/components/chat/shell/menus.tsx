@@ -1,5 +1,7 @@
 "use client";
 
+import { useVoiceRegions } from "../../../lib/use-voice-regions";
+import { regionLabel, type PublicVoiceRegion } from "@/lib/voice-regions";
 import type { PlayerState } from "@/lib/protocol";
 import type { PublicChannel, PublicServer } from "@/lib/servers";
 import { channelKindInfo, convertibleKinds, type ChannelKind } from "@/lib/channel-kinds";
@@ -18,6 +20,17 @@ import type { Dispatch, SetStateAction } from "react";
 import type { ClientEvent, VoiceParticipant, RecordingState } from "@/lib/protocol";
 import { useI18n } from "@/app/lib/i18n-context";
 import { openChannelPermissions } from "../../channel-permissions-dialog";
+
+/** The channel menu's "which voice server": the region's name, its id while names are loading. */
+function regionSettingLabel(
+  setting: string | undefined,
+  regions: PublicVoiceRegion[] | null,
+  t: ReturnType<typeof useI18n>["t"],
+): string {
+  if (!setting || setting === "auto") return t("channelMenu.region.auto");
+  const region = regions?.find((one) => one.id === setting);
+  return region ? regionLabel(region, t) : regions ? t("channelMenu.region.auto") : setting;
+}
 
 // Keeps a fixed-position menu fully on screen: flips upward near the bottom edge.
 function clampToViewport(el: HTMLDivElement | null) {
@@ -662,6 +675,9 @@ export function ChannelMenuLayer({
   deleteChannel: (channel: PublicChannel) => Promise<void>;
 }) {
   const { t } = useI18n();
+  const voiceRegions = useVoiceRegions(
+    canManageChannels && channelMenu !== null && channelKindInfo(channelMenu.channel.kind).voice === true,
+  );
   return (
     <>
       {channelMenu && (
@@ -849,7 +865,7 @@ export function ChannelMenuLayer({
                       : t("channelMenu.soundboardOff")}
                   </button>
                 )}
-                {channelKindInfo(channelMenu.channel.kind).voice && (
+                {channelKindInfo(channelMenu.channel.kind).voice && (voiceRegions?.length ?? 2) > 1 && (
                   <button
                     type="button"
                     role="menuitem"
@@ -860,14 +876,7 @@ export function ChannelMenuLayer({
                     }}
                   >
                     {t("channelMenu.regionOverride", {
-                      region:
-                        channelMenu.channel.rtcRegion === "de"
-                          ? t("channelMenu.region.de")
-                          : channelMenu.channel.rtcRegion === "nl"
-                            ? t("channelMenu.region.nl")
-                            : channelMenu.channel.rtcRegion === "tr"
-                              ? t("channelMenu.region.tr")
-                              : t("channelMenu.region.auto"),
+                      region: regionSettingLabel(channelMenu.channel.rtcRegion, voiceRegions, t),
                     })}
                   </button>
                 )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { REGION_NAME, REGION_NODE } from "@/lib/voice-regions";
+import { regionLabel } from "@/lib/voice-regions";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Monitor, PhoneOff, Radio, Video, VideoOff, Volume2 } from "lucide-react";
 import { screenQualityLabel, type useVoice } from "../../hooks/use-voice";
@@ -45,6 +45,7 @@ export function MiniVoiceBar({
   stageOpen?: boolean;
 }) {
   const { t } = useI18n();
+  const region = voice.voiceRegions?.find((one) => one.id === voice.voiceRegion);
   const [connectionModalOpen, setConnectionModalOpen] = useState(false);
   const simpleUi = useUiMode() === "simple";
   // The same three steps the stage shows, so a bad link is visible without
@@ -82,8 +83,8 @@ export function MiniVoiceBar({
             <span className="mini-voice-status">
               <span className="mini-voice-dot animate-pulse" aria-hidden="true" />
               <span className="mini-voice-status-text">
-                {voice.isSfu && voice.voiceRegion
-                  ? t("voiceStage.connectedRegion", { region: REGION_NAME[voice.voiceRegion] })
+                {voice.isSfu && region
+                  ? t("voiceStage.connectedRegion", { region: regionLabel(region, t) })
                   : t("voiceStage.connected")}
               </span>
             </span>
@@ -176,11 +177,12 @@ export function MiniVoiceBar({
           onMicSettingsChange={voice.setMicSettings}
           serverNodeName={
             voice.isSfu
-              ? REGION_NODE[voice.voiceRegion ?? "tr"]
+              ? voice.voiceServerHost
               : "p2p-mesh-node"
           }
           isSfu={voice.isSfu ?? true}
           voiceRegion={voice.voiceRegion}
+          voiceRegions={voice.voiceRegions}
           onSwitchRegion={voice.switchRegion}
           className="absolute bottom-[calc(100%+8px)] left-0 z-50 shadow-2xl"
         />

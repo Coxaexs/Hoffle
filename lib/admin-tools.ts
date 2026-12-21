@@ -14,6 +14,8 @@ import { publishMemberUpdate, publishMessageEvent, publishStructureChange } from
 import { DEFAULT_SERVER_ID } from "./schema";
 import { deleteServerData } from "./servers";
 import { afterResponse } from "./after-response";
+import { loadVoiceRegions, saveVoiceRegions, type VoiceRegionList } from "./voice-region-store";
+import type { PublicVoiceRegion, RegionEnv, VoiceRegion } from "./voice-regions";
 
 // ---- Invites ----
 
@@ -81,23 +83,59 @@ export async function deleteInvites(db: D1Database, codes: string[], actor: User
 
 // ---- Voice rooms ----
 
-export const VOICE_REGIONS = {
-  auto: "Automatic",
-  tr: "VDS (Turkey)",
-  nl: "Home (Netherlands)",
-  de: "Oracle (Germany)",
-} as const;
-export type VoiceRegion = keyof typeof VOICE_REGIONS;
-
 export interface AdminVoiceRoom {
   id: string;
   name: string;
   serverId: string;
   server: string;
-  region: VoiceRegion;
+  /** A region's id, or "auto". */
+  region: string;
 }
 
-export async function adminVoiceRooms(db: D1Database): Promise<AdminVoiceRoom[]> {
+/** Everything Admin → Voice rooms shows. */
+export interface AdminVoiceState extends VoiceRegionList {
+  rooms: AdminVoiceRoom[];
+  /** Whether this Hoffle has the LiveKit key pair, without which no region is used. */
+  keys: boolean;
+}
+
+type VoiceEnv = RegionEnv & { LIVEKIT_API_KEY?: string; LIVEKIT_API_SECRET?: string };
+
+export async function adminVoiceState(db: D1Database, env: VoiceEnv): Promise<AdminVoiceState> {
+  const list = await loadVoiceRegions(db, env);
+  return {
+    ...list,
+    rooms: await adminVoiceRooms(db, list.regions),
+    keys: Boolean(env.LIVEKIT_API_KEY?.trim() && env.LIVEKIT_API_SECRET?.trim()),
+  };
+}
+
+/** Replaces the voice servers (null: back to the environment's). Rooms on one that is gone go back to "auto". */
+export async function adminSetVoiceRegions(
+  db: D1Database,
+  env: RegionEnv,
+  regions: VoiceRegion[] | null,
+  actor: User,
+): Promise<void> {
+  await saveVoiceRegions(db, regions);
+  const now = (await loadVoiceRegions(db, env)).regions;
+  const known = new Set(now.map((region) => region.id));
+  const lost = (await adminVoiceRooms(db)).filter((room) => room.region !== "auto" && !known.has(room.region));
+  for (const room of lost) {
+    await db.prepare("UPDATE channels SET rtc_region = 'auto' WHERE id = ?").bind(room.id).run();
+  }
+  await recordAudit(db, {
+    serverId: INSTANCE_AUDIT,
+    actor,
+    action: "voice.regions",
+    targetName: regions ? "Voice servers" : "Voice servers (from .env)",
+    detail: now.map((region) => region.name).join(", ").slice(0, 200) || "none",
+  });
+  for (const serverId of new Set(lost.map((room) => room.serverId))) await publishStructureChange(serverId);
+}
+
+/** Every voice room. With `regions`, a room set to one that is not in the list reads as "auto". */
+export async function adminVoiceRooms(db: D1Database, regions?: VoiceRegion[]): Promise<AdminVoiceRoom[]> {
   const rows = await db
     .prepare(
       `SELECT c.id, c.name, c.server_id, c.rtc_region, s.name AS server
@@ -111,7 +149,7 @@ export async function adminVoiceRooms(db: D1Database): Promise<AdminVoiceRoom[]>
     name: row.name,
     serverId: row.server_id,
     server: row.server ?? "—",
-    region: (Object.hasOwn(VOICE_REGIONS, row.rtc_region ?? "") ? row.rtc_region : "auto") as VoiceRegion,
+    region: !row.rtc_region || (regions && !regions.some((region) => region.id === row.rtc_region)) ? "auto" : row.rtc_region,
   }));
 }
 
@@ -119,7 +157,8 @@ export async function adminVoiceRooms(db: D1Database): Promise<AdminVoiceRoom[]>
 export async function setVoiceRegion(
   db: D1Database,
   channelId: string,
-  region: VoiceRegion,
+  /** null: "auto" */
+  region: PublicVoiceRegion | null,
   actor: User,
 ): Promise<boolean> {
   const channel = await db
@@ -127,14 +166,14 @@ export async function setVoiceRegion(
     .bind(channelId)
     .first<{ id: string; name: string; server_id: string }>();
   if (!channel) return false;
-  await db.prepare("UPDATE channels SET rtc_region = ? WHERE id = ?").bind(region, channelId).run();
+  await db.prepare("UPDATE channels SET rtc_region = ? WHERE id = ?").bind(region?.id ?? "auto", channelId).run();
   await recordAudit(db, {
     serverId: channel.server_id,
     actor,
     action: "channel.voice_region",
     targetId: channel.id,
     targetName: channel.name,
-    detail: VOICE_REGIONS[region],
+    detail: region?.name ?? "Automatic",
   });
   await publishStructureChange(channel.server_id);
   return true;

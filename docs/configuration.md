@@ -98,6 +98,7 @@ make sure your proxy sets one of those headers.
 | -------------------- | ------- | ------------ |
 | `HUDDLE_ICE_SERVERS` | Cloudflare public STUN | JSON array of [`RTCIceServer`](https://developer.mozilla.org/docs/Web/API/RTCIceServer) objects. Add your TURN server here, then verify it with `npm run check:turn -- --ice-servers "$HUDDLE_ICE_SERVERS"`. See [Voice](self-hosting.md#voice-when-calls-do-not-connect). |
 | `LIVEKIT_URL`        | unset   | `wss://` address of a LiveKit server. When set with the two keys below, voice goes through LiveKit instead of peer-to-peer. |
+| `LIVEKIT_URL_TR`, `LIVEKIT_URL_DE` | unset | More LiveKit servers, shown as Turkey and Germany. For your own names and any number of servers, use the admin panel's **Voice rooms** tab instead; what you save there replaces all three addresses. |
 | `LIVEKIT_API_KEY`    | unset   | Key name from `livekit.yaml`. |
 | `LIVEKIT_API_SECRET` | unset   | Secret from `livekit.yaml`. |
 

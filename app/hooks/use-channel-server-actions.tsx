@@ -30,6 +30,8 @@ import { DM_HOME } from "../lib/chat/constants";
 import { withArticle } from "../lib/chat/format";
 import { apiFetch } from "../lib/client";
 import { tNow } from "../lib/i18n-context";
+import { fetchVoiceRegions } from "../lib/use-voice-regions";
+import { regionLabel, type PublicVoiceRegion } from "@/lib/voice-regions";
 
 export function useChannelServerActions({
   activeServer,
@@ -387,38 +389,43 @@ export function useChannelServerActions({
   }
 
   async function editChannelRegion(channel: PublicChannel) {
-    const current = channel.rtcRegion || "auto";
+    let regions: PublicVoiceRegion[];
+    try {
+      regions = await fetchVoiceRegions();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : tNow("channelRegion.failed"));
+      return;
+    }
+    if (!regions.length) {
+      setNotice(tNow("channelRegion.none"));
+      return;
+    }
+    const name = (region: PublicVoiceRegion) => regionLabel(region, tNow);
+    const plain = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLocaleLowerCase();
+    const auto = tNow("channelMenu.region.auto");
+    const current = regions.find((region) => region.id === channel.rtcRegion);
     showCustomPrompt({
-      title: `Region Override for #${channel.name}`,
-      message:
-        `Select the primary voice server region for this channel.
-` +
-        `• "auto" - Turkey (Istanbul VDS), the Netherlands if Turkey is not set up
-` +
-        `• "tr" - Turkey (Istanbul VDS)
-` +
-        `• "nl" - Netherlands (Home Server)
-` +
-        `• "de" - Germany (Oracle Cloud)`,
-      defaultValue: current,
-      placeholder: "auto, tr, nl, or de",
-      confirmText: "Set Region",
+      title: tNow("channelRegion.title", { channel: channel.name }),
+      message: `${tNow("channelRegion.message", { first: name(regions[0]) })}\n${[auto, ...regions.map(name)].map((one) => `• ${one}`).join("\n")}`,
+      defaultValue: current ? name(current) : auto,
+      placeholder: auto,
+      confirmText: tNow("channelRegion.confirm"),
       onConfirm: async (value) => {
-        const val = (value || "").trim().toLowerCase();
-        if (val !== "auto" && val !== "tr" && val !== "nl" && val !== "de") {
-          setNotice("Invalid region. Choose 'auto', 'tr', 'nl', or 'de'.");
+        const typed = plain(value || "");
+        const picked = regions.find((region) => plain(name(region)) === typed || region.id === typed);
+        if (!picked && typed !== plain(auto) && typed !== "auto") {
+          setNotice(tNow("channelRegion.unknown"));
           return;
         }
         try {
           const data = await apiFetch<{ servers: PublicServer[] }>(
             `/api/channels/${channel.id}`,
-            { method: "PATCH", body: JSON.stringify({ rtcRegion: val }) },
+            { method: "PATCH", body: JSON.stringify({ rtcRegion: picked?.id ?? "auto" }) },
           );
           setServers(data.servers);
-          const label = val === "de" ? "Germany" : val === "nl" ? "Netherlands" : val === "tr" ? "Turkey" : "Automatic";
-          setNotice(`Voice region set to ${label} for #${channel.name}.`);
+          setNotice(tNow("channelRegion.set", { channel: channel.name, region: picked ? name(picked) : auto }));
         } catch (error) {
-          setNotice(error instanceof Error ? error.message : "Could not set region.");
+          setNotice(error instanceof Error ? error.message : tNow("channelRegion.failed"));
         }
       },
     });

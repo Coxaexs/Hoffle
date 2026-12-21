@@ -468,8 +468,10 @@ export function StageBody({
                     latency={voice.latency}
                     micSettings={voice.micSettings}
                     onMicSettingsChange={voice.setMicSettings}
-                    serverNodeName={voice.isSfu ? "c-ams08-f0224067" : "p2p-mesh-node"}
+                    serverNodeName={voice.isSfu ? voice.voiceServerHost : "p2p-mesh-node"}
                     isSfu={voice.isSfu}
+                    voiceRegion={voice.voiceRegion}
+                    voiceRegions={voice.voiceRegions}
                     streamStats={
                       focused.videoKind === "screen"
                         ? {

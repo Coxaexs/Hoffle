@@ -1,12 +1,9 @@
 "use client";
 
-import { nextRegion, type RtcRegion } from "@/lib/voice-regions";
+import { nextRegion, regionLabel, type PublicVoiceRegion, type RtcRegion } from "@/lib/voice-regions";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Activity, Bug, Check, Copy, Radio, ShieldCheck, Upload, Volume2, X } from "lucide-react";
 import { useI18n } from "../../lib/i18n-context";
-
-const REGION_TAG: Record<RtcRegion, string> = { tr: "🇹🇷 TR", nl: "🇳🇱 NL", de: "🇩🇪 DE" };
-const REGION_NAME_KEY = { tr: "voice.conn.turkey", nl: "voice.conn.netherlands", de: "voice.conn.germany" } as const;
 
 export interface VoiceConnectionModalProps {
   onClose: () => void;
@@ -31,6 +28,8 @@ export interface VoiceConnectionModalProps {
   className?: string;
   defaultTab?: "voice" | "stream";
   voiceRegion?: RtcRegion | null;
+  /** Every voice server, for the name and the switch button. */
+  voiceRegions?: PublicVoiceRegion[];
   onSwitchRegion?: (region?: RtcRegion) => void | Promise<void>;
 }
 
@@ -40,14 +39,17 @@ export function VoiceConnectionModal({
   micSettings,
   onMicSettingsChange,
   streamStats,
-  serverNodeName = "c-ams08-f0224067",
+  serverNodeName = "",
   isSfu = true,
   className = "",
   defaultTab = "voice",
   voiceRegion,
+  voiceRegions = [],
   onSwitchRegion,
 }: VoiceConnectionModalProps) {
   const { t } = useI18n();
+  const region = voiceRegions.find((one) => one.id === voiceRegion);
+  const next = nextRegion(voiceRegions, voiceRegion);
   const [activeTab, setActiveTab] = useState<"voice" | "stream">(defaultTab);
   // 0 until the first WebRTC stats sample comes in.
   const currentPing = Math.max(0, Math.round(latency?.rttMs || 0));
@@ -281,32 +283,31 @@ export function VoiceConnectionModal({
             <div className="flex items-center justify-between gap-2 mb-2 pb-1 border-b border-white/5">
               <div>
                 <h4 className="connection-node-title font-bold text-[14px] text-white flex items-center gap-1.5">
-                  <span>{voiceRegion === "de" ? t("voice.conn.regionDe") : voiceRegion === "nl" ? t("voice.conn.regionNl") : voiceRegion === "tr" ? t("voice.conn.regionTr") : serverNodeName}</span>
+                  <span>{region ? regionLabel(region, t) : serverNodeName}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70">
-                    {voiceRegion === "de" ? t("voice.conn.oracleCloud") : voiceRegion === "nl" ? t("voice.conn.homeServer") : voiceRegion === "tr" ? t("voice.conn.vds") : isSfu ? "SFU" : "P2P"}
+                    {isSfu ? "SFU" : "P2P"}
                   </span>
                 </h4>
                 <div className="text-[11px] text-white/40 font-mono">
                   {serverNodeName}
                 </div>
               </div>
-              {onSwitchRegion && isSfu && (
+              {onSwitchRegion && isSfu && next && (
                 <button
                   type="button"
                   disabled={switching}
                   onClick={async () => {
-                    const next = nextRegion(voiceRegion);
                     setSwitching(true);
                     try {
-                      await onSwitchRegion(next);
+                      await onSwitchRegion(next.id);
                     } finally {
                       setSwitching(false);
                     }
                   }}
                   className="px-2.5 py-1 text-xs font-semibold rounded bg-[#5865f2] hover:bg-[#4752c4] disabled:opacity-50 text-white transition-colors cursor-pointer flex items-center gap-1 shadow-sm"
-                  title={t("voice.conn.switchTitle", { region: t(REGION_NAME_KEY[nextRegion(voiceRegion)]) })}
+                  title={t("voice.conn.switchTitle", { region: regionLabel(next, t) })}
                 >
-                  {switching ? t("voice.conn.switching") : t("voice.conn.switchTo", { target: REGION_TAG[nextRegion(voiceRegion)] })}
+                  {switching ? t("voice.conn.switching") : t("voice.conn.switchTo", { target: regionLabel(next, t) })}
                 </button>
               )}
             </div>

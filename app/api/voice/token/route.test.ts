@@ -50,6 +50,14 @@ it("returns enabled: false when LiveKit is not configured", async () => {
   expect(data.enabled).toBe(false);
 });
 
+it("stays peer-to-peer with only the key pair a Docker install generates", async () => {
+  setBindings({ LIVEKIT_API_KEY: "hoffle", LIVEKIT_API_SECRET: "testsecret1234567890123456789012" });
+  const res = await GET(new Request("http://localhost/api/voice/token?channelId=v1"));
+  const data = (await res.json()) as { enabled?: boolean; url?: string };
+  expect(data.enabled).toBe(false);
+  expect(data.url).toBeUndefined();
+});
+
 it("rejects unauthenticated requests", async () => {
   vi.mocked(currentUser).mockResolvedValue(null);
   const res = await GET(new Request("http://localhost/hangout/api/voice/token?channelId=v1"));

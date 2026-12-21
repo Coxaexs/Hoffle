@@ -1,6 +1,6 @@
 "use client";
 
-import { regionFromUrl, type RtcRegion } from "@/lib/voice-regions";
+import { regionHost, type PublicVoiceRegion, type RtcRegion } from "@/lib/voice-regions";
 import { MAP_SELF, type MapPoint } from "../lib/spatial-audio";
 import { createSpeakingStore } from "../lib/speaking-store";
 import { setStreamerSharing } from "../lib/streamer-mode";
@@ -237,6 +237,14 @@ interface IceList {
 /** Fetch new relay logins when the old ones have less than this left (and on joining). */
 const ICE_REFRESH_MARGIN_MS = 2 * 60 * 60_000;
 
+interface SfuGrant {
+  url: string;
+  token: string;
+  region?: RtcRegion;
+  /** Every voice server here, for the names and the switch button. */
+  regions?: PublicVoiceRegion[];
+}
+
 /** LiveKit's address and a token for one room, or null when this instance has none. */
 async function sfuGrant(
   channelId: string,
@@ -244,7 +252,7 @@ async function sfuGrant(
   regionOverride?: RtcRegion,
   /** Ask the server to give the live connection its publish rights back in place. */
   restore?: boolean,
-): Promise<{ url: string; token: string; region?: RtcRegion; restored?: boolean } | null> {
+): Promise<(SfuGrant & { restored?: boolean }) | null> {
   void loadSfu().catch(() => undefined);
   try {
     const params = new URLSearchParams({
@@ -253,11 +261,11 @@ async function sfuGrant(
     });
     if (regionOverride) params.set("region", regionOverride);
     if (restore) params.set("restore", "1");
-    const data = await apiFetch<{ enabled?: boolean; url?: string; token?: string; region?: RtcRegion; restored?: boolean }>(
+    const data = await apiFetch<Partial<SfuGrant> & { enabled?: boolean; restored?: boolean }>(
       `/api/voice/token?${params.toString()}`,
     );
     return data.enabled && data.url && data.token
-      ? { url: data.url, token: data.token, region: data.region, restored: data.restored === true }
+      ? { url: data.url, token: data.token, region: data.region, regions: data.regions, restored: data.restored === true }
       : null;
   } catch {
     return null;
@@ -527,6 +535,8 @@ export function useVoice({
   const sfuModeRef = useRef(false);
   const [voiceRegion, setVoiceRegion] = useState<RtcRegion | null>(null);
   const voiceRegionRef = useRef<RtcRegion | null>(null);
+  const [voiceRegions, setVoiceRegions] = useState<PublicVoiceRegion[]>([]);
+  const [voiceServerHost, setVoiceServerHost] = useState("");
   const sfuRef = useRef<SfuVoice | null>(null);
   /** Pending retry of a lost LiveKit connection in a room too big to mesh. */
   const sfuRetryTimerRef = useRef<number | undefined>(undefined);
@@ -2142,10 +2152,12 @@ export function useVoice({
 
   /** Joins the LiveKit room and puts everything this tab is sending into it. */
   const connectSfu = useCallback(
-    async (grant: { url: string; token: string; region?: RtcRegion }) => {
-      const activeRegion = grant.region || regionFromUrl(grant.url);
+    async (grant: SfuGrant) => {
+      const activeRegion = grant.region || null;
       voiceRegionRef.current = activeRegion;
       setVoiceRegion(activeRegion);
+      setVoiceRegions(grant.regions ?? []);
+      setVoiceServerHost(regionHost(grant.url));
       const room = channelIdRef.current;
       let SfuVoiceClass: typeof SfuVoice;
       try {
@@ -3359,8 +3371,11 @@ export function useVoice({
     signalStreamWatch,
     latency,
     isSfu: sfuMode,
-    /** Active LiveKit SFU server region ("nl" or "de"), or null if meshed. */
+    /** The voice server this call is on (its id), or null if meshed. */
     voiceRegion,
+    /** Every voice server this Hoffle has, by name. */
+    voiceRegions,
+    voiceServerHost,
     /** Seamlessly switch between voice server regions without leaving the room. */
     switchRegion,
     screenShareAudio,

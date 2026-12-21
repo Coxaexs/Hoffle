@@ -62,9 +62,8 @@ export interface HuddleBindings {
   LASTFM_SECRET?: string;
   /** LiveKit SFU server WebSocket URL (e.g. wss://host/livekit or ws://host:7880) */
   LIVEKIT_URL?: string;
-  /** LiveKit SFU Germany server WebSocket URL (e.g. wss://livekit-de.hoffle.online) */
+  /** More voice servers by env; Admin → Voice rooms is the easier way (lib/voice-regions.ts). */
   LIVEKIT_URL_DE?: string;
-  /** The Istanbul VDS's LiveKit (voice region "tr"). */
   LIVEKIT_URL_TR?: string;
   /** LiveKit API Key for minting room tokens */
   LIVEKIT_API_KEY?: string;
