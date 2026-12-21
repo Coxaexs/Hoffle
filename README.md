@@ -1,6 +1,8 @@
 # Hoffle
 
-Hoffle is a free, open-source (AGPL-3.0) Discord alternative built for friend groups. It brings LiveKit voice chat, free 1080p60 screen sharing with sound, end-to-end encrypted DMs, six shared 3D hangout spaces (Living Room, Club, Tabletop, Cinema, Board Hall, Meadow), built-in D&D battlemaps and 3D physics dice, a synced music bot & Watch Together, a full Y2K / Windows Live Messenger mode, unmodified `discord.js` / `discord.py` bot compatibility, and zero-config Docker self-hosting.
+**A cozy place for your friend group to hang out.** Hoffle is a free, open-source Discord alternative with voice that sounds good, 1080p60 screen sharing with sound, a music bot everyone hears in sync, and D&D night, all built in. No Nitro.
+
+Use it in your browser, or run your own with Docker.
 
 Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothing to install) · [Website](https://hoffle.online) ([Türkçe](https://hoffle.online/tr)) · [Docs](https://hoffle.online/docs) · [Download apps](https://hoffle.online/download).
 
@@ -8,6 +10,7 @@ Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothi
 [![Website](https://img.shields.io/badge/Website-hoffle.online-7c3aed)](https://hoffle.online)
 [![Verify CI](https://github.com/Coxaexs/huddle/actions/workflows/verify.yml/badge.svg)](https://github.com/Coxaexs/huddle/actions/workflows/verify.yml)
 [![Docker Image](https://github.com/Coxaexs/huddle/actions/workflows/docker.yml/badge.svg)](https://github.com/Coxaexs/huddle/pkgs/container/huddle)
+[![Discussions](https://img.shields.io/github/discussions/Coxaexs/huddle?label=Discussions&color=f39b2f)](https://github.com/Coxaexs/huddle/discussions)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Hoffle | AlternativeTo](https://alternativeto.net/static/badges/badge-compact-color.svg)](https://alternativeto.net/software/hoffle/about/?utm_source=badge&utm_medium=referral)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Coxaexs/badge.svg)](https://hub.xerj.org/contributors/Coxaexs)
@@ -20,6 +23,10 @@ Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothi
 | :---: | :---: |
 | ![Hoffle in the Y2K / Windows Live Messenger theme with "says:" messages, emoticons, winks, handwriting, and nudge button](public/shots/hoffle-msn-messenger-theme-1280.webp)<br>**Y2K / Windows Live Messenger mode** — full alternate layout with working nudges that shake the window, winks, handwriting & sign-in sounds (plus 17+ themes & custom CSS) | ![Hoffle's 3D Living Room with fireplace, couch seating, and shared screen TV](public/help-media/img/oda-gozunden.webp)<br>**3D Living Room & Spaces** — sit on the couch by the fire and share screens onto the TV, plus Cinema, Meadow & Board Hall with 3D spatial audio |
 | ![Hoffle's 3D Tabletop room with battlemap, chairs around the table, and 3D dice tray](public/help-media/img/oda-masa.webp)<br>**Built-in D&D & Tabletop** — 3D tabletop room, 2D battlemaps with tokens & fog of war, 3D physics dice & 5e spell/monster compendium | ![Hoffle's 3D Club room with beat-synced lights, dance floor, and DJ decks](public/help-media/img/oda-kulup.webp)<br>**3D Club, Music Bot & Watch Together** — beat-synced nightclub lights, shared queue, two-deck DJ booth, lyrics & synced YouTube/Reels |
+
+## Come say hi
+
+Questions, ideas, or a screenshot of your server? Post in [Discussions](https://github.com/Coxaexs/huddle/discussions). Setup help goes in [Q&A](https://github.com/Coxaexs/huddle/discussions/categories/q-a), feature ideas in [Ideas](https://github.com/Coxaexs/huddle/discussions/categories/ideas). Found a bug? [Open an issue](https://github.com/Coxaexs/huddle/issues/new/choose).
 
 ## Highlights
 
