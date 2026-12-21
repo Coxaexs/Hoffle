@@ -8,11 +8,11 @@ Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothi
 
 [![Open Web App](https://img.shields.io/badge/Live-chat.hoffle.online-10b981)](https://chat.hoffle.online)
 [![Website](https://img.shields.io/badge/Website-hoffle.online-7c3aed)](https://hoffle.online)
-[![Verify CI](https://img.shields.io/github/actions/workflow/status/Coxaexs/huddle/verify.yml?branch=main&label=Tests)](https://github.com/Coxaexs/huddle/actions/workflows/verify.yml)
-[![Docker Image](https://img.shields.io/github/actions/workflow/status/Coxaexs/huddle/docker.yml?branch=main&label=Docker)](https://github.com/Coxaexs/huddle/pkgs/container/huddle)
-[![Discussions](https://img.shields.io/badge/Discussions-say_hi-f39b2f)](https://github.com/Coxaexs/huddle/discussions)
+[![Discussions](https://img.shields.io/badge/Discussions-say_hi-f39b2f)](https://github.com/Coxaexs/Hoffle/discussions)
+[![Hoffle | AlternativeTo](https://img.shields.io/badge/AlternativeTo-listed-4a9eea)](https://alternativeto.net/software/hoffle/about/?utm_source=badge&utm_medium=referral)<br>
+[![Verify CI](https://img.shields.io/github/actions/workflow/status/Coxaexs/Hoffle/verify.yml?branch=main&label=Tests)](https://github.com/Coxaexs/Hoffle/actions/workflows/verify.yml)
+[![Docker Image](https://img.shields.io/github/actions/workflow/status/Coxaexs/Hoffle/docker.yml?branch=main&label=Docker)](https://github.com/Coxaexs/Hoffle/pkgs/container/hoffle)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
-[![Hoffle | AlternativeTo](https://img.shields.io/badge/AlternativeTo-listed-4a9eea)](https://alternativeto.net/software/hoffle/about/?utm_source=badge&utm_medium=referral)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Coxaexs/badge.svg)](https://hub.xerj.org/contributors/Coxaexs)
 
 ![A Hoffle server in the Cozy theme: channels on the left, a friend group's chat in the middle, who's online on the right](public/shots/hoffle-cozy-theme-1280.webp)
@@ -26,7 +26,7 @@ Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothi
 
 ## Come say hi
 
-Questions, ideas, or a screenshot of your server? Post in [Discussions](https://github.com/Coxaexs/huddle/discussions). Setup help goes in [Q&A](https://github.com/Coxaexs/huddle/discussions/categories/q-a), feature ideas in [Ideas](https://github.com/Coxaexs/huddle/discussions/categories/ideas). Found a bug? [Open an issue](https://github.com/Coxaexs/huddle/issues/new/choose).
+Questions, ideas, or a screenshot of your server? Post in [Discussions](https://github.com/Coxaexs/Hoffle/discussions). Setup help goes in [Q&A](https://github.com/Coxaexs/Hoffle/discussions/categories/q-a), feature ideas in [Ideas](https://github.com/Coxaexs/Hoffle/discussions/categories/ideas). Found a bug? [Open an issue](https://github.com/Coxaexs/Hoffle/issues/new/choose).
 
 ## Highlights
 
@@ -45,7 +45,7 @@ Questions, ideas, or a screenshot of your server? Post in [Discussions](https://
 You need [Docker](https://docs.docker.com/get-docker/). Then:
 
 ```bash
-git clone https://github.com/Coxaexs/huddle.git hoffle
+git clone https://github.com/Coxaexs/Hoffle.git hoffle
 cd hoffle
 docker compose up -d
 ```
