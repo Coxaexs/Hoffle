@@ -100,6 +100,7 @@ impl Shell {
         if text.is_empty() {
             return;
         }
+        crate::haptics::sent();
         thread.composer.update(cx, |c, cx| c.set_value("", cx));
         let root = thread.root.id.clone();
         let composer = thread.composer.clone();

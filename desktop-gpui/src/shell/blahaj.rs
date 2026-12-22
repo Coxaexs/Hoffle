@@ -174,7 +174,7 @@ impl Default for Buddy {
 // ---------- persistence: huddle-blahaj (extras.json "buddy"), huddle-buddy-sound / -boops / -memo / -pos (buddy.json) ----------
 
 fn config(file: &str) -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join(file))
+    Some(crate::config_dir()?.join(file))
 }
 
 fn read_json(file: &str) -> Value {

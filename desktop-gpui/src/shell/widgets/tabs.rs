@@ -437,12 +437,13 @@ impl Shell {
                     .cursor_pointer()
                     .hover(move |s| s.border_color(mix(lav, 0.6, Theme::line())))
                     .tooltip(ui::tooltip(tip))
-                    .on_drag(payload, |p, _, _, cx| cx.new(|_| Ghost(p.name.clone())))
+                    .on_drag(payload, |p, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| Ghost(p.name.clone())) })
                     .drag_over::<DragButton>(move |s, d, _, _| if d.toolbar == toolbar { s.border_color(lav) } else { s })
                     .on_drop(cx.listener(move |this, d: &DragButton, _, cx| {
                         if d.toolbar != toolbar {
                             return;
                         }
+                        crate::haptics::dropped();
                         let from = order_c.iter().position(|o| *o == d.item);
                         let to = order_c.iter().position(|o| *o == it_drop);
                         let after = matches!((from, to), (Some(f), Some(t)) if f < t);

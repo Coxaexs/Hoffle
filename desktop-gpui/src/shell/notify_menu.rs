@@ -162,6 +162,17 @@ impl Shell {
                 card = card.child(strip);
             }
         }
+        // menus.tsx: "Invite" opens the invite dialog for this channel (a voice room's pulls people in).
+        if let NotifyTarget::Channel(cid) = &menu.target
+            && !self.home
+            && self.can_invite()
+        {
+            let cid = cid.clone();
+            card = card.child(div().my(px(6.)).h(px(1.)).bg(rgb(0x41434f))).child(item("nm-invite".into(), t("channelMenu.invite"), false).on_click(cx.listener(move |this, _, window, cx| {
+                this.notify_menu = None;
+                this.open_invite(Some(cid.clone()), window, cx);
+            })));
+        }
         if let NotifyTarget::Channel(cid) = &menu.target
             && self.my_permissions() & (1 << 1) != 0
             && let Some(channel) = self.channel_by_id(cid).cloned()

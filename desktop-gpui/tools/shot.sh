@@ -13,6 +13,8 @@ if [ -z "$HOFFLE_SESSION" ]; then
 fi
 # The web references are Cozy; the theme saved on this Mac (the owner's app shares it) is left alone.
 export HOFFLE_THEME="${HOFFLE_THEME:-cozy}"
+# Settings the app writes go to a throwaway folder, never the owner's "Hoffle Lite" one.
+export HOFFLE_CONFIG_DIR="${HOFFLE_CONFIG_DIR:-$(mktemp -d -t hoffle-test-config)}"
 pkill -x $name 2>/dev/null; rm -f "$out"
 (GPUI_SNAPSHOT="$out" "$bin" >"${out%.png}.log" 2>&1 &)
 # A kept run (KEEP=1, quitting by itself after a call) still ends after KEEP_MAX seconds, in case

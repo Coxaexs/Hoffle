@@ -11,8 +11,9 @@ use crate::input::{InputEvent, Look, TextInput};
 use crate::theme::Theme;
 use crate::ui;
 
-/// SERVER_TEMPLATES (lib/server-templates.ts): id and icon; the title is `template.<id>.title`.
-const TEMPLATES: [(&str, &str); 8] = [("gaming", "🎮"), ("dnd", "🐉"), ("community", "🌐"), ("study", "📚"), ("friends", "☕"), ("creator", "🎬"), ("devteam", "💻"), ("bookclub", "📖")];
+/// SERVER_TEMPLATES (lib/server-templates.ts): the name and what it sets up are
+/// `template.<id>.title` / `.desc`.
+const TEMPLATES: [&str; 8] = ["gaming", "dnd", "community", "study", "friends", "creator", "devteam", "bookclub"];
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum DirTab {
@@ -435,10 +436,11 @@ impl Shell {
             DirTab::Create => {
                 let name_text = d.name.read(cx).text();
                 let link = discord_template(name_text.trim());
-                let cols = if vw >= 640. { 3. } else { 2. };
+                let cols = 2.;
                 let inner = card_w - 2. - 2. * if vw >= 640. { 24. } else { 20. } - 4.;
                 let cell = (inner - 6. * (cols - 1.)) / cols;
-                let chip = |id: SharedString, text: String, on: bool, value: &'static str| {
+                // Each template says what it sets up; "Empty" is only as tall as its name.
+                let chip = |id: SharedString, title: String, desc: Option<String>, on: bool, value: &'static str| {
                     div()
                         .id(id)
                         .w(px(cell))
@@ -453,7 +455,8 @@ impl Shell {
                         .when(on, |b| b.font_weight(FontWeight::SEMIBOLD))
                         .when(!on, |b| b.hover(move |s| s.text_color(ink)))
                         .cursor_pointer()
-                        .child(div().truncate().child(text))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).when(desc.is_some(), |d| d.text_color(ink)).child(title))
+                        .children(desc.map(|d| div().mt(px(2.)).line_height(px(16.5)).child(d)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(d) = this.directory.as_mut() {
                                 d.template = value.to_string();
@@ -461,9 +464,10 @@ impl Shell {
                             cx.notify();
                         }))
                 };
-                let mut grid = div().flex().flex_wrap().gap(px(6.)).child(chip("tpl-blank".into(), format!("✨ {}", t("template.blank")), d.template.is_empty(), ""));
-                for (id, glyph) in TEMPLATES {
-                    grid = grid.child(chip(SharedString::from(format!("tpl-{id}")), format!("{glyph} {}", t(&format!("template.{id}.title"))), d.template == id, id));
+                let mut grid = div().flex().flex_wrap().gap(px(6.)).child(chip("tpl-blank".into(), t("template.blank").to_string(), None, d.template.is_empty(), "").h(px(34.)));
+                for id in TEMPLATES {
+                    let (title, desc) = (t(&format!("template.{id}.title")).to_string(), t(&format!("template.{id}.desc")).to_string());
+                    grid = grid.child(chip(SharedString::from(format!("tpl-{id}")), title, Some(desc), d.template == id, id));
                 }
                 let public = d.public;
                 div()
@@ -473,7 +477,7 @@ impl Shell {
                     .gap(px(16.))
                     .child(div().child(label(t("onboarding.serverName"))).child(field(&d.name, 8.)).child(div().mt(px(4.)).text_size(px(11.)).text_color(muted).child(t("discordMove.createHint"))))
                     .child(div().child(label(t("onboarding.shortDesc"))).child(field(&d.desc, 8.)))
-                    .child(div().child(label(t("template.pickerLabel"))).child(div().id("tpl-grid").max_h(px(160.)).overflow_y_scroll().pr(px(4.)).when(link, |b| b.opacity(0.4)).child(grid)))
+                    .child(div().child(label(t("template.pickerLabel"))).child(div().id("tpl-grid").max_h(px(224.)).overflow_y_scroll().pr(px(4.)).when(link, |b| b.opacity(0.4)).child(grid)))
                     .child(
                         div()
                             .id("directory-public")
@@ -498,7 +502,7 @@ impl Shell {
                     )
                     .child({
                         let ready = !name_text.trim().is_empty() && !d.busy;
-                        wide_button("directory-create", t(if d.busy { "onboarding.creating" } else { "onboarding.tab.create" }), ready).on_click(cx.listener(|this, _, _, cx| this.directory_create(cx)))
+                        wide_button("directory-create", t(if d.busy { "onboarding.creating" } else { "onboarding.createButton" }), ready).on_click(cx.listener(|this, _, _, cx| this.directory_create(cx)))
                     })
                     .into_any_element()
             }

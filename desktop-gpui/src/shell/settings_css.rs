@@ -81,7 +81,7 @@ impl Shell {
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(white)
                             .group_hover(SharedString::from(format!("css-preset-{n}")), |s| s.text_color(rgb(0xa5b4fc)))
-                            .child(format!("✨ {}", preset.name)),
+                            .child(preset.name.clone()),
                     )
                     .child(div().mt(px(4.)).h(px(33.)).overflow_hidden().text_size(px(11.)).line_height(px(16.5)).text_color(grey4).child(preset.desc.clone()))
                     .on_click(cx.listener(move |this, _, window, cx| this.save_client_css(css.clone(), true, window, cx))),

@@ -111,7 +111,7 @@ fn create_folder(folders: &[ServerFolder], target: &str, dragged: &str) -> Vec<S
 }
 
 fn open_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("open-folders.json"))
+    Some(crate::config_dir()?.join("open-folders.json"))
 }
 
 /// `huddle:open-folders`: the folders you left open, on this computer.
@@ -217,6 +217,9 @@ impl Shell {
             let y = (f32::from(p.y) - f32::from(b.origin.y)) / f32::from(b.size.height).max(1.);
             DropHint { id: target.to_string(), merge: y > 0.25 && y < 0.75 }
         });
+        if let Some(h) = &hint {
+            crate::haptics::over(&format!("{}:{}", h.id, h.merge));
+        }
         let current = self.server_drop_hint.as_ref().filter(|h| h.id == target).cloned();
         if hint != current && (hint.is_some() || current.is_some()) {
             self.server_drop_hint = hint.or_else(|| self.server_drop_hint.clone().filter(|h| h.id != target));
@@ -228,6 +231,9 @@ impl Shell {
     pub(super) fn folder_drag_move(&mut self, folder: &ServerFolder, event: &gpui::DragMoveEvent<DraggedServer>, cx: &mut Context<Self>) {
         let dragged = event.drag(cx).id.clone();
         let inside = event.bounds.contains(&event.event.position) && !folder.server_ids.contains(&dragged);
+        if inside {
+            crate::haptics::over(&folder.id);
+        }
         let current = self.server_drop_hint.as_ref().is_some_and(|h| h.id == folder.id);
         if inside != current {
             self.server_drop_hint = if inside { Some(DropHint { id: folder.id.clone(), merge: true }) } else { self.server_drop_hint.clone().filter(|h| h.id != folder.id) };
@@ -242,6 +248,7 @@ impl Shell {
         if dragged == target {
             return;
         }
+        crate::haptics::dropped();
         let target_folder = self.folder_id_of(&target);
         if merge {
             let next = match &target_folder {
@@ -268,6 +275,7 @@ impl Shell {
 
     pub(super) fn drop_server_on_folder(&mut self, dragged: String, folder: String, cx: &mut Context<Self>) {
         self.server_drop_hint = None;
+        crate::haptics::dropped();
         let next = move_to_folder(&self.server_folders, &dragged, &folder);
         self.save_server_folders(next, cx);
     }

@@ -41,6 +41,11 @@ fn field(placeholder: String, masked: bool, cx: &mut Context<Shell>) -> Entity<T
 }
 
 impl Shell {
+    /// The save card is up (web views under it step aside).
+    pub(crate) fn guest_form_open(&self) -> bool {
+        self.prompts.guest.form.is_some()
+    }
+
     /// `.guest-bar` shows for a guest, until "Later" or while the tutorial is open.
     fn guest_bar_wanted(&self) -> bool {
         // HOFFLE_DEV_GUEST=1: show the bar to any account, to shoot it.
@@ -152,7 +157,10 @@ impl Shell {
                     cx.notify();
                 }))
                 .child(ui::icon("x", 14., rgb(0x9d95bc)));
+            let frame = self.guest_bar_frame.clone();
             let bar = div()
+                .relative()
+                .child(gpui::canvas(|_, _, _| {}, move |b, _, _, _| frame.set(Some((f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height))))).absolute().top_0().left_0().size_full())
                 .max_w(half)
                 .pl(px(16.))
                 .pr(px(10.))

@@ -483,7 +483,7 @@ pub fn pop(picker: Entity<EmojiPicker>, key: String) -> impl IntoElement {
 }
 
 fn favorites_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("fav-emojis.json"))
+    Some(crate::config_dir()?.join("fav-emojis.json"))
 }
 
 /// `huddle-fav-emojis`: kept on this computer, like the browser's localStorage.

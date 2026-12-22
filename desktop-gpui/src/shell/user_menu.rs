@@ -52,6 +52,7 @@ impl Shell {
 
     /// togglePinDm(): shown at once, then PATCH /api/dms.
     pub(super) fn pin_dm(&mut self, channel_id: String, pinned: bool, cx: &mut Context<Self>) {
+        crate::haptics::switched(pinned);
         for dm in self.dms.iter_mut().filter(|d| d.channel_id == channel_id) {
             dm.pinned = pinned;
             dm.hidden = false;
@@ -322,7 +323,7 @@ impl Shell {
                                 cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                                     let b = spot.get();
                                     let share = ((f32::from(e.position.x - b.origin.x)) / f32::from(b.size.width)).clamp(0., 1.);
-                                    this.save_voice_pref(id2.clone(), Some((share * 200.).round() as u32), None, cx);
+                                    this.save_voice_pref(id2.clone(), Some(crate::haptics::detent((share * 200.).round() as u32)), None, cx);
                                 })
                             }),
                     ),

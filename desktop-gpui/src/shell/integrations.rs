@@ -1053,12 +1053,12 @@ impl Shell {
         // The app cards: repeat(auto-fill, minmax(250px, 1fr)), gap 12.
         let has_dnd = i.bots.as_ref().is_some_and(|b| b.iter().any(|x| x["kind"] == "dnd"));
         let apps: [(&str, &str, String, String, String, bool); 6] = [
-            ("community", "✨", "Community Bot (MEE6-Style)".to_string(), "Levels & XP, leaderboard, welcome cards, auto-roles, reaction roles, and warning escalation.".to_string(), "Open Dashboard".to_string(), false),
-            ("feeds", "📰",t("intg.app.feeds"), t("intg.app.feeds.blurb"), t("intg.app.feeds.action"), false),
-            ("webhooks", "🪝", t("intg.app.hooks"), t("intg.app.hooks.blurb"), t("intg.app.hooks.action"), false),
-            ("dnd", "⚔️", t("intg.app.dnd"), t("intg.app.dnd.blurb"), t("intg.app.add"), has_dnd),
-            ("bridge", "🌉", t("intg.app.bridge"), t("intg.app.bridge.blurb"), t("intg.app.bridge.action"), false),
-            ("own", "🤖", t("intg.app.ownBot"), t("intg.app.ownBot.blurb"), t("intg.open"), false),
+            ("community", "bot", "Community bot".to_string(), "Levels and a leaderboard, welcome cards, auto-roles, reaction roles and warnings.".to_string(), "Open dashboard".to_string(), false),
+            ("feeds", "rss", t("intg.app.feeds"), t("intg.app.feeds.blurb"), t("intg.app.feeds.action"), false),
+            ("webhooks", "webhook", t("intg.app.hooks"), t("intg.app.hooks.blurb"), t("intg.app.hooks.action"), false),
+            ("dnd", "swords", t("intg.app.dnd"), t("intg.app.dnd.blurb"), t("intg.app.add"), has_dnd),
+            ("bridge", "arrow-left-right", t("intg.app.bridge"), t("intg.app.bridge.blurb"), t("intg.app.bridge.action"), false),
+            ("own", "code-xml", t("intg.app.ownBot"), t("intg.app.ownBot.blurb"), t("intg.open"), false),
         ];
         let cols = ((main_w + 12.) / 262.).floor().max(1.) as usize;
         // Rows are laid out by hand, so the grid's fractional column width is kept (265.33 at 1180).
@@ -1109,7 +1109,7 @@ impl Shell {
                                 .flex_1()
                                 .flex()
                                 .gap(px(12.))
-                                .child(div().flex_none().size(px(44.)).rounded(px(12.)).bg(Theme::lavender_soft()).flex().items_center().justify_center().text_size(px(22.)).line_height(px(22.)).child(*icon))
+                                .child(div().flex_none().size(px(36.)).rounded(px(10.)).bg(Theme::lavender_soft()).flex().items_center().justify_center().child(ui::icon(icon, 20., Theme::lavender())))
                                 .child(
                                     // A space's width of slack: Chrome lets the space after "edits," hang past the
                                     // 177.33px column, gpui's wrapper counts it and breaks the line early.

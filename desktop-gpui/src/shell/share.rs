@@ -85,7 +85,7 @@ impl Default for ShareState {
 
 /// The quality is kept on this computer, as the web keeps it in localStorage.
 fn path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("screen-share.json"))
+    Some(crate::config_dir()?.join("screen-share.json"))
 }
 
 impl ShareState {
@@ -115,13 +115,12 @@ impl ShareState {
 
 /// huddle_screen_preview_pos: where the floating preview was left.
 fn pip_saved() -> Option<(f32, f32)> {
-    let saved: serde_json::Value = dirs::config_dir().and_then(|d| std::fs::read(d.join("Hoffle Lite").join("screen-preview-pos.json")).ok()).and_then(|b| serde_json::from_slice(&b).ok())?;
+    let saved: serde_json::Value = crate::config_dir().and_then(|d| std::fs::read(d.join("screen-preview-pos.json")).ok()).and_then(|b| serde_json::from_slice(&b).ok())?;
     Some((saved["x"].as_f64()? as f32, saved["y"].as_f64()? as f32))
 }
 
 fn pip_save(pos: (f32, f32)) {
-    if let Some(d) = dirs::config_dir() {
-        let dir = d.join("Hoffle Lite");
+    if let Some(dir) = crate::config_dir() {
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join("screen-preview-pos.json"), json!({ "x": pos.0, "y": pos.1 }).to_string());
     }
@@ -1182,7 +1181,7 @@ impl Shell {
                                                             .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                                                                 let b = spot.get();
                                                                 let share = (f32::from(e.position.x - b.origin.x) / f32::from(b.size.width)).clamp(0., 1.);
-                                                                let v = (share * 200.).round() as u32;
+                                                                let v = crate::haptics::detent((share * 200.).round() as u32);
                                                                 this.share.pip_volume.insert(id_slider.clone(), v);
                                                                 // Moving it unmutes, as the web does.
                                                                 this.share.pip_muted.remove(&id_slider);
@@ -1219,7 +1218,10 @@ impl Shell {
                     let (dx, dy) = (f32::from(e.position.x) - start.0, f32::from(e.position.y) - start.1);
                     let moved = this.share.pip_drag.is_some_and(|d| d.2) || dx.hypot(dy) > 5.;
                     if moved {
-                        this.share.pip_pos = Some(clamp(from.0 + dx, from.1 + dy));
+                        let at = clamp(from.0 + dx, from.1 + dy);
+                        // A tick as the card meets the edge of the window.
+                        if at == (from.0 + dx, from.1 + dy) { crate::haptics::drag_start() } else { crate::haptics::over("window edge") }
+                        this.share.pip_pos = Some(at);
                         this.share.pip_drag = Some((start, from, true));
                         cx.notify();
                     }

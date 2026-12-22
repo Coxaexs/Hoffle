@@ -67,7 +67,7 @@ impl Default for AudioPrefs {
 }
 
 fn prefs_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("audio.json"))
+    Some(crate::config_dir()?.join("audio.json"))
 }
 
 pub fn load_prefs() -> AudioPrefs {

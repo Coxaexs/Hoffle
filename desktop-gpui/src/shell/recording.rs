@@ -225,7 +225,7 @@ impl Default for RecUi {
 
 /// localStorage "hoffle-rec-dismissed".
 fn dismissed_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("rec-dismissed"))
+    Some(crate::config_dir()?.join("rec-dismissed"))
 }
 
 fn format_time(ms: f64) -> String {

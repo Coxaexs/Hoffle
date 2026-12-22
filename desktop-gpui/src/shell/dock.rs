@@ -29,7 +29,8 @@ impl Shell {
             .when(open, |d| d.bg(Theme::lavender_soft()))
             .hover(|s| s.bg(Theme::hover()))
             .tooltip(ui::tooltip(t("dock.title")))
-            .child(ui::icon("dices", 18., if open { Theme::lavender() } else { Theme::quiet() }))
+            .when(crate::theme::retro_skin() != Some("winamp"), |d| d.child(ui::icon("dices", 18., if open { Theme::lavender() } else { Theme::quiet() })))
+            .map(|d| super::chat::winamp_key(d, "dices", open))
             .child(super::profile_card::track(&spot))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.dock_at = if this.dock_at.is_some() { None } else { Some(spot.get()) };

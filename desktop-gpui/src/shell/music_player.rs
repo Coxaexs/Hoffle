@@ -1682,6 +1682,7 @@ impl Shell {
                             .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                                 let b = spot.get();
                                 let share = (f32::from(e.position.x - b.origin.x - px(8.)) / (f32::from(b.size.width) - 16.)).clamp(0., 1.);
+                                crate::haptics::edge(share);
                                 this.save_voice_pref("bot:music".into(), Some((share * 100.).round() as u32), None, cx);
                             })),
                     ),
@@ -2720,6 +2721,7 @@ impl Shell {
                         if let Some(p) = this.music_player.as_mut()
                             && p.drag_drop.as_ref() != Some(&(dragged.clone(), before.clone()))
                         {
+                            crate::haptics::over(&format!("song:{before:?}"));
                             p.drag_drop = Some((dragged, before));
                             cx.notify();
                         }
@@ -2749,7 +2751,7 @@ impl Shell {
                                 cx.notify();
                             }
                         }))
-                        .on_drag(ghost, |d, _, _, cx| cx.new(|_| d.clone())),
+                        .on_drag(ghost, |d, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| d.clone()) }),
                 );
             }
             row = row.child(
@@ -2824,6 +2826,7 @@ impl Shell {
             .on_drop::<DraggedSong>(cx.listener(|this, d: &DraggedSong, _, cx| {
                 let target = this.music_player.as_mut().and_then(|p| p.drag_drop.take());
                 if let Some((id, before)) = target.filter(|(id, _)| *id == d.id) {
+                    crate::haptics::dropped();
                     this.queue_commit(&id, before.as_deref(), cx);
                 }
                 cx.notify();

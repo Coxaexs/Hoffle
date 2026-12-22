@@ -36,6 +36,8 @@ pub(super) struct AppMenuItem {
 pub(super) enum BotKind {
     Music,
     Dnd,
+    /// The Bard, the D&D Bot's seat in a voice room.
+    Bard,
     /// A bot's own menu, and the message it was opened on (for crate::i18n::t("chat.renderer.messageOptions")).
     App(AppMenu, Option<String>),
 }
@@ -52,7 +54,8 @@ enum Action {
     Run(&'static str),
     Player(&'static str),
     Dashboard(bool),
-    NotHere(&'static str),
+    Companion(&'static str),
+    FullScreen,
     AppItem(String, AppMenuItem),
     MessageOptions(String),
 }
@@ -109,6 +112,16 @@ impl Shell {
         .detach();
     }
 
+    /// A right click on a voice seat or tile: the Music bot's and the Bard's own menus, else the
+    /// person's.
+    pub(super) fn open_seat_menu(&mut self, id: String, at: Point<Pixels>, cx: &mut Context<Self>) {
+        match id.as_str() {
+            "bot:music" => self.open_bot_menu(BotKind::Music, at, cx),
+            "bot:bard" => self.open_bot_menu(BotKind::Bard, at, cx),
+            _ => self.open_user_menu(id, at, cx),
+        }
+    }
+
     /// prepareCommand: the command in the box for you to finish.
     fn prepare_command(&mut self, command: &str, window: &mut Window, cx: &mut Context<Self>) {
         let text = command.to_string();
@@ -124,7 +137,7 @@ impl Shell {
                     (crate::i18n::t("chat.renderer.musicPlay").to_string(), Action::Prepare("/play "), false),
                     (crate::i18n::t("chat.renderer.musicQueue").into(), Action::Prepare("/queue"), false),
                     (crate::i18n::t("chat.renderer.musicLyrics").into(), Action::Run("/lyricsnow"), false),
-                    (crate::i18n::t("chat.renderer.musicFullScreen").into(), Action::NotHere("The music player is not in this app yet. Open Hoffle in your browser for it."), false),
+                    (crate::i18n::t("chat.renderer.musicFullScreen").into(), Action::FullScreen, false),
                     (crate::i18n::t("chat.renderer.musicAutoplay").into(), Action::Run("/autoplay"), false),
                     (crate::i18n::t("chat.renderer.musicAutomix").into(), Action::Run("/automix"), false),
                     (crate::i18n::t("chat.renderer.musicLike").into(), Action::Run("/like"), false),
@@ -149,6 +162,7 @@ impl Shell {
                 list.push((crate::i18n::t("chat.renderer.musicDjBooth").into(), Action::Dashboard(true), false));
                 list
             }
+            BotKind::Bard => vec![(crate::i18n::t("chat.renderer.dndBard").to_string(), Action::Companion("/bard"), false)],
             BotKind::Dnd => vec![
                 (crate::i18n::t("chat.renderer.dndRoll").to_string(), Action::Prepare("/roll "), false),
                 (crate::i18n::t("chat.renderer.dndSpell").into(), Action::Prepare("/spell "), false),
@@ -182,7 +196,8 @@ impl Shell {
                 }
             }
             Action::Dashboard(dj) => self.open_music_dashboard(dj, cx),
-            Action::NotHere(text) => self.set_notice(text, cx),
+            Action::Companion(route) => self.open_dnd_companion(route, cx),
+            Action::FullScreen => self.open_music_player(None, cx),
             Action::MessageOptions(id) => {
                 if let Some(at) = at {
                     self.open_context_menu(id, at, cx);
@@ -220,6 +235,7 @@ impl Shell {
         let (name, description) = match &menu.kind {
             BotKind::Music => ("Music + Watch".to_string(), "Music and watch-together bot".to_string()),
             BotKind::Dnd => ("D&D Bot".to_string(), "Tabletop helper bot".to_string()),
+            BotKind::Bard => ("The Bard".to_string(), "Tabletop music & ambience bot".to_string()),
             BotKind::App(app, _) => (app.bot_name.clone(), if app.description.is_empty() { "Bot".into() } else { app.description.clone() }),
         };
         let muted: Hsla = Theme::muted().into();
@@ -252,13 +268,18 @@ impl Shell {
                 .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(rgb(0xf5f3ee)).child(name))
                 .child(div().text_size(px(12.)).line_height(px(18.)).text_color(muted).child(description)),
         );
-        if matches!(menu.kind, BotKind::Music) {
-            let pref = self.voice_prefs.get("bot:music").copied().unwrap_or_default();
-            let volume = pref.volume.min(100);
-            let fill = volume as f32 / 100.;
+        let seat = match menu.kind {
+            BotKind::Music => Some("bot:music"),
+            BotKind::Bard => Some("bot:bard"),
+            _ => None,
+        };
+        if let Some(seat) = seat {
+            let pref = self.voice_prefs.get(seat).copied().unwrap_or_default();
+            let volume = pref.volume.min(200);
+            let fill = volume as f32 / 200.;
             card = card
                 .child(item("bm-mute".into(), if pref.muted { "Unmute bot for me" } else { "Mute bot for me" }.into(), false).on_click(cx.listener(move |this, _, _, cx| {
-                    this.save_voice_pref("bot:music".into(), None, Some(!pref.muted), cx);
+                    this.save_voice_pref(seat.into(), None, Some(!pref.muted), cx);
                 })))
                 .child(
                     div()
@@ -287,7 +308,7 @@ impl Shell {
                                     cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                                         let b = spot.get();
                                         let share = (f32::from(e.position.x - b.origin.x) / f32::from(b.size.width)).clamp(0., 1.);
-                                        this.save_voice_pref("bot:music".into(), Some((share * 100.).round() as u32), None, cx);
+                                        this.save_voice_pref(seat.into(), Some(crate::haptics::detent((share * 200.).round() as u32)), None, cx);
                                     })
                                 }),
                         ),

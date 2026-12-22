@@ -60,6 +60,7 @@ impl Shell {
                 .hover(|s| s.bg(Theme::lavender_muted()))
                 .when(wa_skin(), |d| d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_color(gpui::rgb(0x0a0a10)).text_color(gpui::rgb(0xc8c8d8)))
                 .when(wa_skin() && home, |d| d.border_color(gpui::rgb(0x00e800)))
+                .when(crate::theme::doodle(), |d| crate::theme::doodle_tile(d, Some(0xf2c14e)).text_size(px(26.)))
                 .tooltip(ui::tooltip(t("rail.dms")))
                 .on_click(cx.listener(|this, _, _, cx| this.open_home(cx)))
                 .child("h")
@@ -159,7 +160,7 @@ impl Shell {
                 None => div()
                     .text_size(px(15.))
                     .font_weight(FontWeight::EXTRA_BOLD)
-                    .text_color(if active { Theme::ink() } else { Theme::muted() })
+                    .text_color(if crate::theme::doodle() { if active { gpui::white().into() } else { gpui::Hsla::from(Theme::ink()) } } else if active { Theme::ink().into() } else { gpui::Hsla::from(Theme::muted()) })
                     .child(if server.icon.trim().is_empty() { initials(&server.name) } else { server.icon.clone() })
                     .into_any_element(),
             };
@@ -183,6 +184,7 @@ impl Shell {
                 .children(crate::theme::tile_ring(active))
                 .when(wa_skin(), |d| d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_color(gpui::rgb(0x0a0a10)).text_color(gpui::rgb(0xc8c8d8)))
                 .when(wa_skin() && active, |d| d.border_color(gpui::rgb(0x00e800)).text_color(gpui::rgb(0x00e800)))
+                .when(crate::theme::doodle(), |d| crate::theme::doodle_tile(d, active.then_some(0x7d5ce6)))
                 .tooltip(ui::tooltip(title))
                 .child(face)
                 .children(crate::theme::tile_cut())
@@ -223,7 +225,7 @@ impl Shell {
             let (target, target2) = (server.id.clone(), server.id.clone());
             let mark = mark
                 .when(hint == Some(true), |d| d.rounded(px(12.)).shadow(vec![gpui::BoxShadow { color: Theme::lavender().into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(3.) }]))
-                .on_drag(dragged, |d, _, _, cx| cx.new(|_| d.clone()))
+                .on_drag(dragged, |d, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| d.clone()) })
                 .on_drag_move::<super::folders::DraggedServer>(cx.listener(move |this, e: &gpui::DragMoveEvent<super::folders::DraggedServer>, _, cx| this.server_drag_move(&target, e, cx)))
                 .on_drop(cx.listener(move |this, d: &super::folders::DraggedServer, _, cx| this.drop_server_on(d.id.clone(), target2.clone(), cx)));
             div()
@@ -312,6 +314,7 @@ fn square_button(id: &'static str, title: String) -> gpui::Stateful<gpui::Div> {
         .cursor_pointer()
         .hover(|s| s.bg(Theme::lavender_soft()))
         .when(wa_skin(), |d| d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_color(gpui::rgb(0x0a0a10)).text_color(gpui::rgb(0xc8c8d8)))
+        .when(crate::theme::doodle(), |d| crate::theme::doodle_tile(d, None).border_dashed())
         .tooltip(ui::tooltip(title))
 }
 

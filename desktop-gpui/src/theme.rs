@@ -88,7 +88,7 @@ pub fn builtin_themes() -> Vec<ThemeDef> {
 }
 
 fn custom_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("custom-themes.json"))
+    Some(crate::config_dir()?.join("custom-themes.json"))
 }
 
 /// Themes installed from Community (kept on this computer, like the web's stored themes).
@@ -114,7 +114,7 @@ pub fn all_themes() -> Vec<ThemeDef> {
 }
 
 fn theme_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("theme"))
+    Some(crate::config_dir()?.join("theme"))
 }
 
 /// The theme picked on this computer (`huddle-theme`), Cozy until one is.
@@ -142,6 +142,7 @@ pub fn glass(area: &str) -> Option<Rgba> {
 pub fn composer_look() -> (Rgba, f32) {
     let radius = Theme::radius();
     match active_theme().as_str() {
+        "doodle" => (rgb(INK_LINE), radius),
         "cozy" => (rgba(0xa78bfa24), radius),
         "matrix" => (rgba(0x00ff664d), 4.),
         "star-wars" => (rgba(0x7fd8ff38), radius),
@@ -163,6 +164,7 @@ pub fn composer_look() -> (Rgba, f32) {
 /// The composer box's fill where the theme sets its own.
 pub fn composer_bg() -> Option<Rgba> {
     match active_theme().as_str() {
+        "doodle" => Some(rgb(0xfffdf7)),
         "matrix" | "star-wars" => glass("composer"),
         "cyberpunk" => Some(rgb(0x0c0c14)),
         "dark-academia" => Some(rgba(0x14100bd9)),
@@ -227,7 +229,7 @@ pub struct Customize {
 }
 
 fn customize_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("customize.json"))
+    Some(crate::config_dir()?.join("customize.json"))
 }
 
 pub fn load_customize() -> Customize {
@@ -264,7 +266,7 @@ pub fn set_theme(def: &ThemeDef, save: bool) {
     palette.rail_bg = match def.id.as_str() {
         "cyberpunk" => gpui::rgb(0x050508),
         "dark-academia" => gpui::rgb(0x0b0f0c),
-        "linen" | "linen-dark" => palette.paper,
+        "linen" | "linen-dark" | "doodle" => palette.paper,
         "matrix" => gpui::rgb(0x000602),
         "minecraft" => gpui::rgb(0x3b3b3b),
         "star-wars" => gpui::rgb(0x020309),
@@ -468,7 +470,7 @@ pub struct ClientCss {
 }
 
 fn client_css_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("client-ui-css.json"))
+    Some(crate::config_dir()?.join("client-ui-css.json"))
 }
 
 pub fn load_client_css() -> ClientCss {
@@ -523,12 +525,20 @@ pub fn root_vars(css: &str) -> Vec<(String, String)> {
 static ECO: std::sync::OnceLock<std::sync::atomic::AtomicBool> = std::sync::OnceLock::new();
 
 fn eco_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("eco-mode"))
+    Some(crate::config_dir()?.join("eco-mode"))
 }
 
 pub fn eco() -> bool {
     ECO.get_or_init(|| std::sync::atomic::AtomicBool::new(eco_path().and_then(|p| std::fs::read_to_string(p).ok()).is_some_and(|s| s.trim() == "1")))
         .load(std::sync::atomic::Ordering::Relaxed)
+        || LOW_POWER.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The Mac's Low Power Mode, which calms things like Eco without saving it.
+static LOW_POWER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_low_power(on: bool) {
+    LOW_POWER.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 pub fn set_eco(on: bool) {
@@ -549,6 +559,7 @@ pub fn set_eco(on: bool) {
 /// The face of the UI text: the theme's --font-ui (app/theme-css/*.css), Instrument Sans in Cozy.
 pub fn ui_font() -> &'static str {
     match active_theme().as_str() {
+        "doodle" => "Patrick Hand",
         "matrix" => "JetBrains Mono",
         "star-wars" => "News Cycle",
         "cyberpunk" => "Rajdhani",
@@ -578,6 +589,7 @@ pub struct TextRules {
 pub fn text_rules() -> TextRules {
     let plain = TextRules { label_upper: false, label_font: None, label_color: None, title_upper: false, title_font: None, title_color: None };
     match active_theme().as_str() {
+        "doodle" => TextRules { label_font: Some("Patrick Hand"), title_font: Some("Patrick Hand"), title_color: Some(rgb(0x2a2238)), ..plain },
         "matrix" => TextRules { label_upper: true, label_font: Some("JetBrains Mono"), label_color: Some(rgb(0x3fd477)), title_font: Some("Share Tech Mono"), title_color: Some(rgb(0xb9ffd0)), ..plain },
         "star-wars" => TextRules {
             label_upper: true,
@@ -657,6 +669,7 @@ pub fn title(text: String) -> gpui::Div {
 /// `server` picks the h1. 
 pub fn title_size(server: bool) -> Option<f32> {
     match (active_theme().as_str(), server) {
+        ("doodle", _) => Some(22.),
         ("star-wars", true) => Some(17.),
         ("cyberpunk", true) => Some(22.),
         ("vampire", true) => Some(27.),
@@ -686,7 +699,7 @@ pub fn style_title(d: gpui::Div, text: String, server: bool) -> gpui::Div {
     let weight = match theme.as_str() {
         "star-wars" | "cyberpunk" => Some(gpui::FontWeight::BOLD),
         "minecraft" | "dark-academia" => Some(gpui::FontWeight::SEMIBOLD),
-        "zombie" | "vampire" | "matrix" => Some(gpui::FontWeight::NORMAL),
+        "zombie" | "vampire" | "matrix" | "doodle" => Some(gpui::FontWeight::NORMAL),
         "linen" | "linen-dark" => Some(gpui::FontWeight::MEDIUM),
         "winamp" | "teamspeak" => Some(gpui::FontWeight::BOLD),
         _ => None,
@@ -700,6 +713,10 @@ pub fn style_title(d: gpui::Div, text: String, server: bool) -> gpui::Div {
     if theme == "minecraft" {
         // text-shadow: 2px 2px 0 #3f3f15
         return d.relative().child(gpui::div().absolute().top(gpui::px(2.)).left(gpui::px(2.)).text_color(rgb(0x3f3f15)).child(text.clone())).child(gpui::div().child(text));
+    }
+    // doodle.css `.channel-heading strong`: a yellow highlighter swipe under the words.
+    if theme == "doodle" && !server {
+        return d.relative().px(gpui::px(4.)).child(gpui::div().absolute().left_0().right_0().top(gpui::px(15.)).h(gpui::px(8.)).bg(rgba(0xf2c14e99))).child(gpui::div().relative().child(text));
     }
     d.child(text)
 }
@@ -930,4 +947,40 @@ pub fn tile_cut() -> Option<gpui::AnyElement> {
 /// minecraft squares every avatar.
 pub fn avatar_radius() -> gpui::Pixels {
     gpui::px(if active_theme() == "minecraft" { 0. } else { 9999. })
+}
+
+// ------------------------------------------------------------------ doodle.css: the sketchbook
+
+pub fn doodle() -> bool {
+    active_theme() == "doodle"
+}
+
+/// `--ink-line`: the dark ink every card, button and avatar is outlined in.
+pub const INK_LINE: u32 = 0x2a2238;
+
+/// The wobbly corners (`--wobble-card`, `--sticker`, ...) as four uneven radii: top left, top right,
+/// bottom right, bottom left. The web's are elliptical; these are the nearest round ones.
+pub const WOBBLE_CARD: [f32; 4] = [14., 11., 13., 12.];
+pub const WOBBLE_CARD_2: [f32; 4] = [11., 15., 13., 17.];
+pub const WOBBLE_ROW: [f32; 4] = [14., 9., 13., 8.];
+pub const STICKER: [f32; 4] = [15., 10., 16., 9.];
+
+pub fn wobble<D: gpui::Styled>(d: D, r: [f32; 4]) -> D {
+    d.rounded_tl(gpui::px(r[0])).rounded_tr(gpui::px(r[1])).rounded_br(gpui::px(r[2])).rounded_bl(gpui::px(r[3]))
+}
+
+/// `--marker` / `--marker-sm`: the soft marker shadow offset down and to the right.
+pub fn marker(x: f32, y: f32, alpha: f32) -> Vec<gpui::BoxShadow> {
+    vec![gpui::BoxShadow { color: gpui::Hsla::from(rgb(INK_LINE)).opacity(alpha), offset: gpui::point(gpui::px(x), gpui::px(y)), blur_radius: gpui::px(0.), spread_radius: gpui::px(0.) }]
+}
+
+/// One of the three sketchbook cards (channel list, chat, members).
+pub fn doodle_card<D: gpui::Styled>(d: D, corners: [f32; 4]) -> D {
+    wobble(d.border_2().border_color(rgb(INK_LINE)).shadow(marker(4., 4., 0.14)), corners)
+}
+
+/// A rail tile as a sticker: paper (yellow for home, purple and tipped for the open server), inked.
+pub fn doodle_tile<D: gpui::Styled>(d: D, fill: Option<u32>) -> D {
+    let d = d.bg(rgb(fill.unwrap_or(0xfffdf7))).border_2().border_color(rgb(INK_LINE)).shadow(marker(2., 3., 0.16)).text_color(rgb(if fill == Some(0x7d5ce6) { 0xffffff } else { INK_LINE })).text_size(gpui::px(18.)).font_weight(gpui::FontWeight::NORMAL);
+    wobble(d, STICKER)
 }

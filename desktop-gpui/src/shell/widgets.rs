@@ -437,6 +437,7 @@ impl Shell {
         if !takes || (d.uid.is_some() && d.uid.as_deref() == before) {
             return;
         }
+        crate::haptics::dropped();
         let (area, before, d2) = (area.to_string(), before.map(str::to_string), d.clone());
         self.set_widget_layout(move |l| match &d2.uid {
             Some(uid) => l.move_to(uid, &area, before.as_deref(), &d2.offered),

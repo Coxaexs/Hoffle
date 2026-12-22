@@ -253,6 +253,8 @@ impl Shell {
                     .cursor_pointer()
                     .text_color(if open { ink } else { quiet })
                     .hover(|s| s.bg(Theme::hover()))
+                    // doodle.css `.events-chip`: a dashed sticky note.
+                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(gpui::rgb(0xfdf3d6)).border_2().border_dashed().border_color(gpui::rgba(0x2a223866)).text_color(ink), crate::theme::WOBBLE_ROW))
                     .child(ui::icon("calendar-days", 15., quiet))
                     .child(text)
                     .when(list.len() > 1, |d| d.child(div().flex_none().px(px(7.)).py(px(1.)).rounded_full().bg(Theme::lavender_soft()).text_size(px(11.)).line_height(px(16.5)).font_weight(FontWeight::BOLD).text_color(ink).child(list.len().to_string())))

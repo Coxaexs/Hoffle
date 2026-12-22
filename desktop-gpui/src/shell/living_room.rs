@@ -34,7 +34,7 @@ pub(super) struct LivingRoom {
 }
 
 fn open_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("living-room-open"))
+    Some(crate::config_dir()?.join("living-room-open"))
 }
 
 /// Whether you had the room open last time (the web keeps it per browser).
@@ -225,6 +225,7 @@ impl Shell {
             "serverId": server.map(|s| s.id.clone()),
             "clockOffset": self.hub_now() - chrono::Utc::now().timestamp_millis() as f64,
             "theme": crate::theme::active_theme(),
+            "locale": crate::i18n::locale(),
             "open": true,
             "loungeLayout": server.and_then(|s| s.lounge_layout.clone()),
         })
@@ -277,6 +278,8 @@ impl Shell {
     /// After drawing: the page made (it needs the window) and placed, or let go when the room closes.
     pub(super) fn place_living_room(&mut self, window: &mut Window) {
         let spot = self.living_room_frame.take();
+        // The guest banner lies over the room, as on the web: the view leaves a hole for it.
+        let banner = self.guest_bar_frame.take();
         if !self.living_room_showing() {
             if self.living_room.view.take().is_some() {
                 self.living_room.ready = false;
@@ -299,9 +302,20 @@ impl Shell {
         match spot {
             Some((x, y, w, h, covered)) => {
                 view.set_region(x, y, w, h);
-                let rect = format!("{x}|{y}|{w}|{h}");
+                let (hx, hy, hw, hh) = banner.unwrap_or_default();
+                view.set_hole(hx, hy, hw, hh);
+                let rect = format!("{x}|{y}|{w}|{h}|{hx}|{hy}|{hw}|{hh}");
                 if self.living_room.ready && self.living_room.rect.as_deref() != Some(rect.as_str()) {
                     view.eval(&format!("window.__setRect({x}, {y}, {w}, {h})"));
+                    // The stage box minus the banner's rounded box, in the box's own coordinates.
+                    let clip = if hw > 0. {
+                        let (l, t, r) = (hx - x, hy - y, 14f32.min(hh / 2.));
+                        let (right, bottom) = (l + hw, t + hh);
+                        format!("path(evenodd, 'M0 0H{w}V{h}H0Z M{} {t}H{}A{r} {r} 0 0 1 {right} {}V{}A{r} {r} 0 0 1 {} {bottom}H{}A{r} {r} 0 0 1 {l} {}V{}A{r} {r} 0 0 1 {} {t}Z')", l + r, right - r, t + r, bottom - r, right - r, l + r, bottom - r, t + r, l + r)
+                    } else {
+                        String::new()
+                    };
+                    view.eval(&format!("document.getElementById('root').style.clipPath = \"{clip}\""));
                     self.living_room.rect = Some(rect);
                 }
                 view.set_hidden(covered);

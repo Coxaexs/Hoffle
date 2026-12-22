@@ -3,6 +3,15 @@
 
 use serde::Deserialize;
 
+/// A field the server may send as null: read as its default instead of failing the whole reply.
+pub fn null_as_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct User {
@@ -404,7 +413,10 @@ impl Member {
 pub struct DmConversation {
     pub channel_id: String,
     pub user: User,
+    /// null on the wire for a conversation nobody has written in yet (lib/dms.ts).
+    #[serde(deserialize_with = "null_as_default")]
     pub last_message: String,
+    #[serde(deserialize_with = "null_as_default")]
     pub last_at: String,
     pub hidden: bool,
     pub pinned: bool,

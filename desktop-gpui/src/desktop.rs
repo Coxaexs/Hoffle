@@ -59,31 +59,6 @@ mod mac {
     }).unwrap_or_default()
     }
 
-    /// A notification from Hoffle; clicking it brings the app forward. Only a bundled app
-    /// (Hoffle GPUI.app) has a notification centre: a bare binary shows none.
-    pub fn notify(title: &str, body: &str) {
-        crate::objc_guard::run("desktop.rs notify", move || {
-        unsafe {
-            let bundle: id = msg_send![class!(NSBundle), mainBundle];
-            let identifier: id = msg_send![bundle, bundleIdentifier];
-            if identifier == nil {
-                return;
-            }
-            // Looked up rather than assumed: NSUserNotification is deprecated and may go away.
-            let (Some(center_class), Some(note_class)) = (Class::get("NSUserNotificationCenter"), Class::get("NSUserNotification")) else { return };
-            let center: id = msg_send![center_class, defaultUserNotificationCenter];
-            if center == nil {
-                return;
-            }
-            let note: id = msg_send![note_class, alloc];
-            let note: id = msg_send![note, init];
-            let _: () = msg_send![note, setTitle: ns(title)];
-            let _: () = msg_send![note, setInformativeText: ns(body)];
-            let _: () = msg_send![center, deliverNotification: note];
-        }
-    }).unwrap_or_default()
-    }
-
     extern "C" fn open(_: &Object, _: Sel, _: id) {
         if let Some(s) = SENDER.get() {
             let _ = s.try_send(TrayAction::Open);
@@ -114,6 +89,13 @@ mod mac {
         unsafe { &*(ptr as *const Class) }
     }
 
+    static STATUS_ITEM: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    /// The menu-bar item (0 before it is up), for mac/menubar.rs.
+    pub fn status_item() -> usize {
+        STATUS_ITEM.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// The status item: the app icon at 18pt and its menu.
     pub fn install_tray(sender: smol::channel::Sender<TrayAction>, icon_png: &[u8]) {
         crate::objc_guard::run("desktop.rs install_tray", move || {
@@ -129,6 +111,7 @@ mod mac {
                 return;
             }
             let _: id = msg_send![item, retain];
+            STATUS_ITEM.store(item as usize, std::sync::atomic::Ordering::Relaxed);
             let button: id = msg_send![item, button];
             if button == nil {
                 return;
@@ -359,7 +342,7 @@ mod mac {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{app_active, notify, ptt_access, set_badge, set_mute_hotkey, set_ptt_key, set_whisper_key};
+pub use mac::{app_active, ptt_access, status_item, set_badge, set_mute_hotkey, set_ptt_key, set_whisper_key};
 #[cfg(not(target_os = "macos"))]
 pub fn set_mute_hotkey(_: &str) {}
 #[cfg(not(target_os = "macos"))]
@@ -376,7 +359,7 @@ pub fn ptt_access() -> bool {
 pub fn probe() {
     set_badge(0);
     let active = app_active();
-    let classes = ["NSUserNotificationCenter", "NSUserNotification", "NSStatusBar", "NSMenuItem"].map(|c| (c, objc::runtime::Class::get(c).is_some()));
+    let classes = ["UNUserNotificationCenter", "NSStatusBar", "NSMenuItem"].map(|c| (c, objc::runtime::Class::get(c).is_some()));
     crate::trace(format!("desktop probe: badge cleared, active={active}, classes={classes:?}"));
 }
 #[cfg(not(target_os = "macos"))]
@@ -389,7 +372,9 @@ pub fn app_active() -> bool {
     true
 }
 #[cfg(not(target_os = "macos"))]
-pub fn notify(_: &str, _: &str) {}
+pub fn status_item() -> usize {
+    0
+}
 
 /// Puts the menu-bar item up (once) and returns where its picks arrive.
 pub fn tray() -> Receiver<TrayAction> {

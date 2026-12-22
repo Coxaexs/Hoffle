@@ -79,7 +79,7 @@ fn speech_locale() -> &'static str {
 }
 
 fn show_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("captions-show"))
+    Some(crate::config_dir()?.join("captions-show"))
 }
 
 fn load_showing() -> bool {

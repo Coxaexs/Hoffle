@@ -299,7 +299,9 @@ impl Shell {
                     // categoryDropProps(): dropped on the category, a channel goes last in it.
                     .when(manage, |d| {
                         let cat = category.id.clone();
+                        let over = format!("category:{}", category.id);
                         d.drag_over::<DraggedChannel>(|s, _, _, _| s.text_color(Theme::ink()).bg(Theme::hover()))
+                            .on_drag_move::<DraggedChannel>(move |e, _, _| if e.bounds.contains(&e.event.position) { crate::haptics::over(&over) })
                             .on_drop(cx.listener(move |this, dragged: &DraggedChannel, _, cx| this.drop_channel(dragged.id.clone(), Some(cat.clone()), None, cx)))
                     }),
             );
@@ -390,11 +392,14 @@ impl Shell {
                 let here = here.clone();
                 move |d: &DraggedVoiceMember| !here.contains(&d.id)
             };
+            let (over, seated) = (format!("room:{}", channel.id), here.clone());
             return div()
                 .flex_none()
+                .on_drag_move::<DraggedVoiceMember>(move |e, _, cx| if e.bounds.contains(&e.event.position) && !seated.contains(&e.drag(cx).id) { crate::haptics::over(&over) })
                 .drag_over::<DraggedVoiceMember>(move |s, d, _, _| if ok(d) { s.bg(gpui::Hsla::from(Theme::lavender()).opacity(0.14)).rounded(px(12.)) } else { s })
                 .on_drop(cx.listener(move |this, d: &DraggedVoiceMember, _, cx| {
                     if !here.contains(&d.id) {
+                        crate::haptics::dropped();
                         this.move_member(d.id.clone(), target.clone(), cx);
                     }
                 }))
@@ -438,9 +443,12 @@ impl Shell {
                 d.bg(bg).rounded(px(radius)).when_some(text, |d, c| d.text_color(c)).when(italic, |d| d.italic()).child(div().absolute().inset_0().rounded(px(radius)).border_l(px(w)).border_color(edge))
             })
             // star-wars.css: the lightsaber under the open channel.
+            // doodle.css `.channel.selected`: an inked lilac box.
+            .when(crate::theme::doodle() && !ts, |d| d.text_size(px(17.)).font_weight(FontWeight::NORMAL))
+            .when(selected && crate::theme::doodle(), |d| crate::theme::wobble(d.bg(rgb(0xefe9ff)).border_2().border_color(rgb(crate::theme::INK_LINE)).text_color(rgb(crate::theme::INK_LINE)).shadow(crate::theme::marker(2., 3., 0.16)), crate::theme::WOBBLE_ROW))
             .when(selected && !ts && crate::theme::active_theme() == "star-wars", |d| d.child(crate::theme::lightsaber()))
             // `.channel.selected` (redesign.css): a 2px accent edge on its left, in every mode.
-            .when(selected && !ts && !cyber && !mc && crate::theme::selected_row().is_none(), |d| d.child(div().absolute().inset_0().rounded(px(12.)).border_l_2().border_color(Theme::lavender())))
+            .when(selected && !ts && !cyber && !mc && !crate::theme::doodle() && crate::theme::selected_row().is_none(), |d| d.child(div().absolute().inset_0().rounded(px(12.)).border_l_2().border_color(Theme::lavender())))
             // cyberpunk.css `.channel.selected`: a solid yellow block, square, dark text (the cut corner is not drawn).
             .when(selected && cyber, |d| d.rounded(px(0.)).bg(gpui::rgb(0xfcee0a)).text_color(gpui::rgb(0x07070b)))
             // The clip-path's cut corner: a triangle in the sidebar's colour over the block's bottom-right.
@@ -572,21 +580,7 @@ impl Shell {
             })
             .child(icon(channel.icon(), if crate::theme::retro_skin() == Some("winamp") { 12. } else { 16. }, if connected { Theme::mint() } else { Theme::quiet() }))
             .child(div().flex_1().min_w_0().truncate().when(connected, |d| d.text_color(Theme::lavender_light())).child(channel.name.clone()))
-            .when(connected, |d| {
-                d.child(
-                    div()
-                        .px(px(6.))
-                        .h(px(18.))
-                        .rounded(px(9.))
-                        .bg(gpui::rgba(0x4ade8026))
-                        .text_color(Theme::mint())
-                        .text_size(px(10.))
-                        .font_weight(FontWeight::BOLD)
-                        .flex()
-                        .items_center()
-                        .child(if people.is_empty() { "connected".to_string() } else { tv("chat.renderer.activeCount", &[("count", &(people.len()).to_string())]) }),
-                )
-            })
+            .when(connected, |d| d.child(voice_count(people.len())))
             .when(!connected && !people.is_empty(), |d| {
                 d.child(
                     div()
@@ -637,22 +631,11 @@ impl Shell {
                 .font_weight(FontWeight::SEMIBOLD)
                 .tooltip(ui::tooltip(title.clone()))
                 .child(icon(channel.icon(), 16., gpui::rgb(0x9a96a0)))
-                .child(div().flex_1().min_w_0().text_color(gpui::rgb(0xc4b5fd)).child(channel.name.clone()))
-                .child(
-                    div()
-                        .flex_none()
-                        .whitespace_nowrap()
-                        .px(px(6.))
-                        .py(px(1.))
-                        .rounded(px(6.))
-                        .bg(gpui::rgba(0x10b98126))
-                        .border_1()
-                        .border_color(gpui::rgba(0x10b9814d))
-                        .text_size(px(10.))
-                        .line_height(px(15.))
-                        .text_color(gpui::rgb(0x34d399))
-                        .child(tv("chat.renderer.activeCount", &[("count", &(people.len().max(1)).to_string())])),
-                )
+                .child(div().flex_1().min_w_0().text_color(match crate::theme::retro_skin() {
+                    Some("msn") => gpui::rgb(if crate::theme::msn_dark() { 0xe6eefc } else { 0x000000 }),
+                    _ => gpui::rgb(0xc4b5fd),
+                }).child(channel.name.clone()))
+                .child(voice_count(people.len()))
                 // `.channel-delete` (the hover-only ×) keeps its 17px even unseen.
                 .when(self.can_arrange_channels(), |d| d.child(div().flex_none().w(px(17.))))
                 .on_click({
@@ -676,6 +659,11 @@ impl Shell {
                     gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(4.)), blur_radius: px(14.), spread_radius: px(0.) },
                     gpui::BoxShadow { color: gpui::rgba(0x10b98133).into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(1.) },
                 ])
+                // msn.css `.voice-active-contour`: a flat green box with a 3px radius, no shadow.
+                .when(crate::theme::retro_skin() == Some("msn"), |d| {
+                    let (top, bottom, edge) = if crate::theme::msn_dark() { (0x11321f, 0x0b2415, 0x2f7a3c) } else { (0xf2fbef, 0xdff3d8, 0x8fcf7c) };
+                    d.rounded(px(3.)).bg(linear_gradient(180., linear_color_stop(rgb(top), 0.), linear_color_stop(rgb(bottom), 1.))).border_color(rgb(edge)).shadow(vec![])
+                })
                 .child(room)
                 .child(seats)
                 .children(if people.is_empty() { None } else { self.render_watch_party_row(&channel.id, cx) })
@@ -706,15 +694,11 @@ impl Shell {
         div()
             .id(SharedString::from(format!("seat-{}", person.connection_id)))
             // `.voice-member.draggable-member`: a moderator can drag a person onto another voice room.
-            .when(draggable, |d| d.cursor(gpui::CursorStyle::OpenHand).on_drag(dragged, |d, _, _, cx| cx.new(|_| d.clone())))
-            // Right click: the music bot's own menu, anyone else's user menu.
+            .when(draggable, |d| d.cursor(gpui::CursorStyle::OpenHand).on_drag(dragged, |d, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| d.clone()) }))
+            // Right click: a bot's own menu (Music, the Bard), anyone else's user menu.
             .on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                 cx.stop_propagation();
-                if person_id == "bot:music" {
-                    this.open_bot_menu(super::bot_menu::BotKind::Music, e.position, cx);
-                } else {
-                    this.open_user_menu(person_id.clone(), e.position, cx);
-                }
+                this.open_seat_menu(person_id.clone(), e.position, cx);
             }))
             .h(px(height))
             .flex()
@@ -851,6 +835,8 @@ impl Shell {
                     .child(edge(false).top_0().right_0().bottom_0().w(px(2.)))
             })
             // linen.css `.discord-user-footer`: the foot of the channel card, behind a hairline.
+            .when(crate::theme::doodle(), |d| d.bg(rgb(0xf7f0df)).rounded(px(0.)).border_0().border_t_2().border_dashed().border_color(gpui::rgba(0x2a223859)).shadow(Vec::new()))
+            .when(crate::theme::doodle() && self.strip_side().is_empty(), |d| d.bottom(px(16.)).left(px(63.)).w(px(235.)).rounded_bl(px(9.)).rounded_br(px(14.)))
             .when(crate::theme::linen() && self.strip_side().is_empty(), |d| {
                 d.bottom(px(11.)).left(px(61.)).w(px(238.)).bg(Theme::panel()).border_0().border_t_1().rounded(px(0.)).rounded_bl(px(11.)).rounded_br(px(11.))
             })
@@ -1088,6 +1074,18 @@ impl Shell {
 }
 
 /// `VoiceDuration`: 8:04, or 1:02:03 past an hour.
+/// `.voice-active-pill`: how many are in the room you are in, a quiet number.
+fn voice_count(people: usize) -> gpui::Div {
+    div()
+        .flex_none()
+        .whitespace_nowrap()
+        .text_size(px(11.))
+        .line_height(px(16.5))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(Theme::muted())
+        .child(if people == 0 { crate::i18n::t("chat.renderer.connected").to_string() } else { people.to_string() })
+}
+
 pub(super) fn duration(secs: u64) -> String {
     let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
     if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
@@ -1155,7 +1153,9 @@ impl Shell {
         let dragged = DraggedChannel { id: channel.id.clone(), name: channel.name.clone(), icon: channel.icon() };
         let (target, category) = (channel.id.clone(), channel.category_id.clone());
         let me = channel.id.clone();
-        row.on_drag(dragged, |d, _, _, cx| cx.new(|_| d.clone()))
+        let (over, own) = (channel.id.clone(), channel.id.clone());
+        row.on_drag(dragged, |d, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| d.clone()) })
+            .on_drag_move::<DraggedChannel>(move |e, _, cx| if e.bounds.contains(&e.event.position) && e.drag(cx).id != own { crate::haptics::over(&over) })
             .drag_over::<DraggedChannel>(move |s, d, _, _| if d.id == me { s } else { s.border_t_2().border_color(Theme::lavender()) })
             .on_drop(cx.listener(move |this, d: &DraggedChannel, _, cx| this.drop_channel(d.id.clone(), category.clone(), Some(target.clone()), cx)))
     }
@@ -1174,6 +1174,7 @@ impl Shell {
         for list in lists.values_mut() {
             list.sort_by_key(|c| c.position);
         }
+        crate::haptics::dropped();
         let target = lists.entry(category.clone()).or_default();
         let at = before.as_ref().and_then(|b| target.iter().position(|c| &c.id == b));
         let mut moved = moved;
@@ -1221,4 +1222,5 @@ pub(super) fn sidebar_frame() -> gpui::Div {
         .border_color(Theme::line())
         // linen.css: a card of its own, 10px off the top and bottom.
         .when(crate::theme::linen(), |d| d.h_auto().my(px(10.)).rounded(px(12.)).border_1())
+        .when(crate::theme::doodle(), |d| crate::theme::doodle_card(d.h_auto().mt(px(12.)).mb(px(14.)), crate::theme::WOBBLE_CARD))
 }

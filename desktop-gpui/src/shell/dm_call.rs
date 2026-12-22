@@ -148,7 +148,7 @@ impl Shell {
                 self.ring_loop("ringIn", 2600, cx);
                 // If the caller's app dies without cancelling, stop ringing anyway.
                 self.calls.incoming_until = Some(Instant::now() + Duration::from_secs(45));
-                crate::desktop::notify(&format!("Incoming {} Call", if video { "Video" } else { "Voice" }), &format!("{name} is calling you..."));
+                crate::mac::notify::post(&format!("Incoming {} Call", if video { "Video" } else { "Voice" }), &format!("{name} is calling you..."), None);
                 self.calls.incoming = Some(Incoming {
                     channel,
                     from: Person { id: from, name, avatar: value["fromAvatar"].as_str().unwrap_or_default().to_string(), avatar_url: value["fromAvatarUrl"].as_str().map(String::from), color: String::new() },

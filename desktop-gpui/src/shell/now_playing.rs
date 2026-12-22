@@ -25,7 +25,7 @@ pub(super) struct Np {
 }
 
 fn offsets_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("lyrics-offsets.json"))
+    Some(crate::config_dir()?.join("lyrics-offsets.json"))
 }
 
 impl Np {
@@ -247,6 +247,7 @@ impl Shell {
                                         cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                                             let b = vol_spot.get();
                                             let share = (f32::from(e.position.x - b.origin.x - px(8.)) / (f32::from(b.size.width) - 16.)).clamp(0., 1.);
+                                            crate::haptics::edge(share);
                                             this.save_voice_pref("bot:music".into(), Some((share * 100.).round() as u32), None, cx);
                                         }),
                                     ),

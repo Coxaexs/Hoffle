@@ -28,7 +28,7 @@ pub fn open() {
 }
 
 fn path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("msn-today.json"))
+    Some(crate::config_dir()?.join("msn-today.json"))
 }
 
 /// (the day it last opened by itself, "show at start" switched off), as `huddle-msn-today` and

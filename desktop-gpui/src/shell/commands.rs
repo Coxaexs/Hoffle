@@ -411,7 +411,21 @@ impl Shell {
                 return;
             }
             "game" => {
-                self.set_notice("Games are not in this app yet. Open Hoffle in your browser to play.", cx);
+                let mut words = value.split_whitespace();
+                let pick = words.next().unwrap_or("").to_lowercase();
+                let solo = words.next().is_some_and(|m| ["solo", "alone", "tek"].contains(&m.to_lowercase().as_str()));
+                let kind = match pick.as_str() {
+                    "tictactoe" | "ttt" | "tic-tac-toe" => "tictactoe",
+                    "connect4" | "four" | "connect-4" => "connect4",
+                    "rps" => "rps",
+                    "mines" | "minesweeper" | "flags" => "mines",
+                    "rota" | "route" | "countries" => "rota",
+                    _ => {
+                        self.set_notice("Try: /game tictactoe, /game connect4, /game rps, /game mines or /game rota", cx);
+                        return;
+                    }
+                };
+                self.start_game(kind, solo, cx);
                 return;
             }
             "purge" => {
@@ -646,15 +660,19 @@ impl Shell {
             return;
         }
         if name == "watch" || name == "reels" {
-            if voice_room.is_none() {
-                self.post_bot_message("Join a Hoffle voice room first so everyone there gets the same activity.", json!({}), cx);
-            } else {
-                self.set_notice("Watch Together and Reels are not in this app yet. Open Hoffle in your browser for them.", cx);
+            match voice_room {
+                Some(room) => self.run_watch_command(name == "reels", value, room, cx),
+                None => self.post_bot_message("Join a Hoffle voice room first so everyone there gets the same activity.", json!({}), cx),
             }
             return;
         }
         if name == "player" {
-            return notice(self, "The music player is not in this app yet. Open Hoffle in your browser for it.".into(), cx);
+            let tab = value.to_lowercase();
+            self.open_music_player(voice_room, cx);
+            if let Some(player) = self.music_player.as_mut() {
+                player.dev_tab(&tab);
+            }
+            return;
         }
         if name == "web" || name == "dj" {
             self.open_music_dashboard(name == "dj", cx);
@@ -798,6 +816,49 @@ impl Shell {
     }
 
     /// openMusicDashboard: the bot's web page for this voice room, opened in the browser.
+    /// runWatchCommand (lib/chat/commands/watch.ts). A link for the room's own screen (no Watch
+    /// Together open) still needs the browser.
+    fn run_watch_command(&mut self, reels: bool, what: String, room: String, cx: &mut Context<Self>) {
+        let client = self.client.clone();
+        let kind = if reels { "reels" } else { "watch" };
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let what = what.trim().to_string();
+                    let path = format!("/api/activities?channelId={}", url::form_urlencoded::byte_serialize(room.as_bytes()).collect::<String>());
+                    let open = client.settings_get(&path).ok().and_then(|v| v["activity"]["kind"].as_str().map(str::to_string));
+                    if !reels && !what.is_empty() {
+                        if open.as_deref() != Some("watch") {
+                            return Ok(None);
+                        }
+                        client.settings_post("/api/integrations/musicwatch", json!({ "channelId": room, "action": "add", "q": what }))?;
+                        return Ok(Some("Added to Watch Together. It plays for the whole room when its turn comes.".to_string()));
+                    }
+                    if reels && !what.is_empty() {
+                        client.settings_post("/api/integrations/musicwatch", json!({ "channelId": room, "action": "seed", "q": what }))?;
+                    }
+                    if open.as_deref() != Some(kind) {
+                        let title = if reels { "Reels Together" } else { "Watch Together" };
+                        client.settings_post("/api/activities", json!({ "channelId": room, "action": "open", "kind": kind, "state": { "title": title } }))?;
+                    }
+                    Ok::<_, anyhow::Error>(Some(match (reels, what.is_empty()) {
+                        (true, false) => format!("Reels Together is open in your voice room, and it knows you're into {what}."),
+                        (true, true) => "Reels Together is open in your voice room. Swipe for the next one; it learns from everyone's likes.".into(),
+                        _ => "Watch Together is open in your voice room. Search or paste a link there, or use `/watch <link>`.".into(),
+                    }))
+                })
+                .await;
+            this.update(cx, |this, cx| match result {
+                Ok(Some(text)) => this.post_bot_message(text, json!({}), cx),
+                Ok(None) => this.set_notice("Playing a link on the room's screen is not in this app yet. Open /watch first, or use your browser.", cx),
+                Err(e) => this.post_bot_message(error_text(&e, "Watch Together couldn't open."), json!({}), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     pub(super) fn open_music_dashboard(&mut self, dj: bool, cx: &mut Context<Self>) {
         let label = if dj { "DJ booth" } else { "music dashboard" };
         let Some(room) = self.music_room() else {

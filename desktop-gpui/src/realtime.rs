@@ -32,8 +32,14 @@ impl Hub {
     pub fn send(&self, event: Value) {
         let _ = self.outbound.try_send(event.to_string());
     }
+
+    /// Drop the socket and connect again (after the Mac slept).
+    pub fn reconnect(&self) {
+        let _ = self.outbound.try_send(RECONNECT.into());
+    }
 }
 
+const RECONNECT: &str = "reconnect";
 const PING_EVERY: Duration = Duration::from_secs(25);
 
 pub fn start(client: Client) -> (Hub, Receiver<HubEvent>) {
@@ -127,6 +133,7 @@ fn pump(
         // Outgoing first, so a send never waits behind a quiet socket.
         loop {
             match outbound.try_recv() {
+                Ok(text) if text == RECONNECT => return "woke".into(),
                 Ok(text) => {
                     if text.contains("\"t\":\"subscribe\"") {
                         *sticky = Some(text.clone());

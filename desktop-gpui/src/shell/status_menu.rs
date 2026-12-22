@@ -43,7 +43,7 @@ fn clear_after_ms(choice: &str) -> Option<i64> {
 
 /// The "Clear after" choice, kept on this computer like the web keeps it in localStorage.
 fn clear_path() -> Option<std::path::PathBuf> {
-    dirs::config_dir().map(|d| d.join("Hoffle Lite").join("status-clear-after"))
+    crate::config_dir().map(|d| d.join("status-clear-after"))
 }
 
 pub(super) fn load_clear_choice() -> String {
@@ -90,7 +90,7 @@ impl Shell {
     }
 
     /// savePresence(): shown at once, then saved; the reply says when a custom status clears.
-    fn save_presence(&mut self, patch: Value, cx: &mut Context<Self>) {
+    pub(super) fn save_presence(&mut self, patch: Value, cx: &mut Context<Self>) {
         if let Some(status) = patch.get("status").and_then(Value::as_str) {
             self.my_status = Some(status.to_string());
         }

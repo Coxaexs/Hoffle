@@ -323,7 +323,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 fn store_path(user_id: &str) -> Option<PathBuf> {
     let dir = match std::env::var_os("HOFFLE_E2EE_DIR") {
         Some(dir) => PathBuf::from(dir),
-        None => dirs::config_dir()?.join("Hoffle Lite").join("e2ee"),
+        None => crate::config_dir()?.join("e2ee"),
     };
     let safe: String = user_id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
     (!safe.is_empty()).then(|| dir.join(format!("{safe}.json")))

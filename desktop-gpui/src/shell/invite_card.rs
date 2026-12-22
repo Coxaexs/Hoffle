@@ -114,19 +114,35 @@ impl Shell {
     }
 
     /// joinServerDirect(): join by code, then open the server (and its channel).
-    fn join_by_code(&mut self, code: String, cx: &mut Context<Self>) {
+    fn join_by_code(&mut self, code: String, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let client = self.client.clone();
         let c = code.clone();
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let result = cx.background_executor().spawn(async move { client.settings_post("/api/servers/membership", json!({ "action": "join", "code": c })) }).await;
-            this.update(cx, |this, cx| {
+            this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(v) => {
                         this.set_notice(if v["alreadyMember"] == true { crate::i18n::t("serverAction.switched").to_string() } else { crate::i18n::t("serverAction.joined").to_string() }, cx);
                         let server = v["serverId"].as_str().map(String::from);
                         let channel = v["channelId"].as_str().map(String::from);
+                        // An invite that names a voice room: open it and join it (openVoiceInvite).
+                        let room = server.as_ref().zip(channel.as_ref()).and_then(|(server, channel)| {
+                            let servers: Vec<crate::model::Server> = serde_json::from_value(v["servers"].clone()).ok()?;
+                            let kind = servers.iter().find(|s| &s.id == server)?.channels.iter().find(|c| &c.id == channel).filter(|c| c.is_voice())?.kind.clone();
+                            this.servers = servers;
+                            Some(kind)
+                        });
                         this.load_servers(cx);
-                        if let Some(server) = server {
+                        if let Some(server) = server.clone()
+                            && let Some(kind) = room
+                            && let Some(channel) = channel.clone()
+                        {
+                            this.open_server(server, cx);
+                            if kind == "stage" && this.call.as_ref().is_none_or(|c| c.channel_id != channel) {
+                                this.muted = true;
+                            }
+                            this.open_stage(channel, window, cx);
+                        } else if let Some(server) = server {
                             match channel {
                                 Some(channel) => this.open_server_channel(server, channel, cx),
                                 None => this.open_server(server, cx),
@@ -287,11 +303,11 @@ impl Shell {
                             .cursor_pointer()
                             .when(member, |d| d.border_1().px(px(17.)).py(px(8.)).border_color(accent.opacity(0.4)).text_color(muted).child(ui::icon("check", 14., muted)).child(t("inviteModal.member")))
                             .when(!member, |d| d.bg(accent).text_color(gpui::white()).shadow(vec![gpui::BoxShadow { color: accent.opacity(0.4), offset: gpui::point(px(0.), px(2.)), blur_radius: px(10.), spread_radius: px(0.) }]).child(t("chat.invite.joinServer")))
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .on_click(cx.listener(move |this, _, window, cx| {
                                 if member {
                                     this.open_server(sid.clone(), cx);
                                 } else {
-                                    this.join_by_code(cid.clone(), cx);
+                                    this.join_by_code(cid.clone(), window, cx);
                                 }
                             })),
                     ),

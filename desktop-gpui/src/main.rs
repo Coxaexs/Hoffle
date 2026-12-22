@@ -14,6 +14,8 @@ mod cosmetics;
 mod cssbg;
 mod desktop;
 mod fonts;
+mod haptics;
+mod mac;
 mod i18n;
 mod images;
 mod input;
@@ -194,6 +196,18 @@ impl Render for Root {
             )
             .child(body)
     }
+}
+
+/// The app's own settings folder ("Hoffle Lite" in Application Support, shared with the owner's
+/// installed app). HOFFLE_CONFIG_DIR points a test run at a folder of its own, so tests never
+/// write the owner's settings (tools/shot.sh sets one).
+pub fn config_dir() -> Option<std::path::PathBuf> {
+    if let Some(dir) = std::env::var_os("HOFFLE_CONFIG_DIR") {
+        let dir = std::path::PathBuf::from(dir);
+        let _ = std::fs::create_dir_all(&dir);
+        return Some(dir);
+    }
+    Some(dirs::config_dir()?.join("Hoffle Lite"))
 }
 
 fn main() {

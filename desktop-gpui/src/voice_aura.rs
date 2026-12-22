@@ -13,6 +13,20 @@ use serde_json::Value;
 const JOIN_SECONDS: f32 = 1.9;
 const CONFETTI: [u32; 6] = [0xff4d6d, 0xffd23f, 0x3bd5ff, 0x7cff6b, 0xc77dff, 0xff9f1c];
 
+/// The colour of a styled speaker's tile ring (`.vt-ring`, `--va`); None without a ring.
+pub fn tile_ring(style: Option<&Value>, fallback: &str) -> Option<Hsla> {
+    style?.get("ring")?.as_str()?;
+    Some(ring_color(style, fallback))
+}
+
+/// ringColor(): the chosen colour, else the card theme's, else the name's, else the person's.
+fn ring_color(style: Option<&Value>, fallback: &str) -> Hsla {
+    let text = |key: &str| style.and_then(|s| s.get(key)).and_then(Value::as_str).map(str::to_string);
+    let first = |key: &str| style.and_then(|s| s.get(key)).and_then(|v| v.get(0)).and_then(Value::as_str).map(str::to_string);
+    let color = text("ringColor").or_else(|| first("theme")).or_else(|| first("nameColors")).unwrap_or_else(|| fallback.to_string());
+    hex(&color).unwrap_or_else(|| rgb(0x23a55a))
+}
+
 /// Wraps a voice avatar of `px_size` with its owner's aura. `join` is the seat's key when their
 /// flourish should play (once per key). Without a ring or flourish the avatar is returned as it was.
 pub fn voice_aura(avatar: AnyElement, style: Option<&Value>, fallback: &str, speaking: bool, join: Option<&str>, px_size: f32) -> AnyElement {
@@ -23,15 +37,15 @@ pub fn voice_aura(avatar: AnyElement, style: Option<&Value>, fallback: &str, spe
     let ring = dev_parts.next().or_else(|| text("ring"));
     let flourish = dev_parts.next().or_else(|| text("join"));
     let speaking = speaking || dev.is_some();
-    // ringColor(): the chosen colour, else the card theme's, else the name's, else the person's.
-    let first = |key: &str| style.and_then(|s| s.get(key)).and_then(|v| v.get(0)).and_then(Value::as_str).map(str::to_string);
-    let color = text("ringColor").or_else(|| first("theme")).or_else(|| first("nameColors")).unwrap_or_else(|| fallback.to_string());
-    let color: Hsla = hex(&color).unwrap_or_else(|| rgb(0x23a55a));
+    let color = ring_color(style, fallback);
 
-    let playing = join.zip(flourish).and_then(|(key, kind)| {
+    // With the dev flourish every seat replays it every 3s, so a screenshot can catch it.
+    let looping = dev.as_deref().is_some_and(|d| d.contains(','));
+    let playing = join.or(looping.then_some("dev")).zip(flourish).and_then(|(key, kind)| {
         static PLAYED: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
         let mut played = PLAYED.get_or_init(Default::default).lock().unwrap();
         let t = played.entry(key.to_string()).or_insert_with(Instant::now).elapsed().as_secs_f32();
+        let t = if looping { t % 3. } else { t };
         (t < JOIN_SECONDS).then_some((kind, t))
     });
     if ring.is_none() && playing.is_none() {

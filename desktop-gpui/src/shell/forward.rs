@@ -150,6 +150,7 @@ impl Shell {
             return;
         }
         forward.submitting = true;
+        crate::haptics::sent();
         let comment = forward.comment.read(cx).value().trim().to_string();
         let payload = json!({ "forwardedFrom": forward.target });
         let dest_name = self

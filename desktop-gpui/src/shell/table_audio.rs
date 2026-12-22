@@ -46,7 +46,7 @@ pub(super) struct TableAudio {
 }
 
 fn path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("table-mode"))
+    Some(crate::config_dir()?.join("table-mode"))
 }
 
 /// HOFFLE_DEV_TABLE_AUDIO=1|on (tests): the card open (and spatial audio on), nothing saved.
@@ -160,7 +160,7 @@ impl Shell {
         }
     }
 
-    fn set_table_mode(&mut self, on: bool, cx: &mut Context<Self>) {
+    pub(super) fn set_table_mode(&mut self, on: bool, cx: &mut Context<Self>) {
         self.table_audio.on = on;
         if dev().is_none()
             && let Some(path) = path()
@@ -175,7 +175,10 @@ impl Shell {
     fn drag_table_seat(&mut self, pointer: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let Some((id, offset)) = self.table_audio.drag.clone() else { return };
         let Some(at) = self.table_pointer(pointer) else { return };
-        let to = clamp((at.0 - offset.0, at.1 - offset.1));
+        let raw = (at.0 - offset.0, at.1 - offset.1);
+        let to = clamp(raw);
+        // A tick as the seat meets the edge of the map.
+        if to == raw { crate::haptics::drag_start() } else { crate::haptics::over("map edge") }
         if id == SELF {
             self.table_audio.me = to;
         } else {

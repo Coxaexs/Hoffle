@@ -34,7 +34,7 @@ fn catalog() -> &'static Catalog {
 }
 
 fn saved_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("locale"))
+    Some(crate::config_dir()?.join("locale"))
 }
 
 /// setLocale: this language from now on, remembered on this computer.

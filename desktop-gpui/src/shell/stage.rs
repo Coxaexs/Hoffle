@@ -969,6 +969,8 @@ impl Shell {
         let look = self.member_anywhere(&person.id).and_then(|m| m.profile_style.as_ref());
         let seat = format!("{}:{}", person.connection_id, person.joined_at);
         let fresh = self.hub_now() - person.joined_at < 6000.;
+        // `.avatar-tile.is-speaking`: a steady 2px ring, a styled speaker's in their own colour.
+        let ring: Hsla = crate::voice_aura::tile_ring(look, &person.color).unwrap_or_else(|| rgb(0x23a55a).into());
         let face = crate::voice_aura::voice_aura(face.into_any_element(), look, &person.color, speaking, fresh.then_some(seat.as_str()), 88.);
         let name = if me { crate::i18n::t("voiceStage.you").to_string() } else { person.name().to_string() };
         let style = if me { None } else { self.name_style(&person.id) };
@@ -977,14 +979,22 @@ impl Shell {
         let whispers_me = self.whispered_by(&person.connection_id);
         let tile = div()
             .id(SharedString::from(format!("tile-{}", person.connection_id)))
+            .on_mouse_down(gpui::MouseButton::Right, {
+                let id = person.id.clone();
+                cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.open_seat_menu(id.clone(), e.position, cx);
+                })
+            })
             .relative()
             .w(px(w))
             .h(px(h))
             .rounded(px(16.))
             .bg(Theme::card())
             .border_1()
-            .border_color(if speaking { rgb(0x23a55a).into() } else { Hsla::from(rgba(0xffffff12)) })
+            .border_color(if speaking { ring } else { Hsla::from(rgba(0xffffff12)) })
             .shadow(vec![
+                gpui::BoxShadow { color: if speaking { ring } else { gpui::transparent_black() }, offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(if speaking { 2. } else { 0. }) },
                 gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.) },
                 gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(1.)), blur_radius: px(3.), spread_radius: px(0.) },
             ])
@@ -1023,23 +1033,7 @@ impl Shell {
                         .children(ear),
                 ),
             );
-        if speaking {
-            // speakingPulse: a green ring breathing between 2px and 5px every 1.4s.
-            tile.with_animation(
-                SharedString::from(format!("pulse-{}", person.connection_id)),
-                gpui::Animation::new(std::time::Duration::from_millis(1400)).repeat(),
-                |d, t| {
-                    let k = 1. - (2. * t - 1.).abs();
-                    d.shadow(vec![
-                        gpui::BoxShadow { color: Hsla::from(rgb(0x23a55a)).opacity(0.6 + 0.3 * k), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(2. + 3. * k) },
-                        gpui::BoxShadow { color: Hsla::from(rgb(0x23a55a)).opacity(0.4 + 0.3 * k), offset: gpui::point(px(0.), px(0.)), blur_radius: px(12. + 12. * k), spread_radius: px(0.) },
-                    ])
-                },
-            )
-            .into_any_element()
-        } else {
-            tile.into_any_element()
-        }
+        tile.into_any_element()
     }
 
     /// `.voice-ctrls-centered`: the control buttons in a floating card, wrapping onto two rows.
@@ -1106,6 +1100,30 @@ impl Shell {
                 .hover(|s| s.bg(Theme::lavender_soft()))
                 .child(ui::icon(name, if matches!(name, "external-link" | "maximize-2") { 17. } else { 18. }, Theme::ink()))
         };
+        // The view and extras buttons around mic, sound, camera and screen are plain icons until on
+        // (the retro skins keep their tiles).
+        let tiles = crate::theme::retro_skin().is_some();
+        let quiet = |id: &'static str, name: &'static str, on: bool| {
+            if on || tiles {
+                return button(id, name);
+            }
+            let size = if matches!(name, "external-link" | "maximize-2" | "minimize-2") { 17. } else { 18. };
+            div()
+                .id(id)
+                .group(id)
+                .relative()
+                .size(px(btn))
+                .flex_none()
+                .rounded(px(btn_r))
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(|s| s.bg(Hsla::from(Theme::ink()).opacity(0.08)))
+                .child(ui::icon(name, size, Theme::muted()).group_hover(id, |s| s.text_color(Theme::ink())))
+        };
         let off = |d: gpui::Stateful<gpui::Div>| d.bg(rgba(0xf8717126)).border_color(rgba(0xf871714d));
         let divider = || if side { div().flex_none().w(px(22.)).h(px(1.)).my(px(3.)) } else { div().flex_none().w(px(1.)).h(px(24.)).mx(px(4.)) }.bg(Hsla::from(Theme::lavender()).opacity(0.15));
         let muted = self.muted;
@@ -1117,7 +1135,7 @@ impl Shell {
         let mut items: Vec<(&'static str, AnyElement)> = Vec::new();
         items.push((
             "table",
-            button("sb-settings", "sliders-horizontal")
+            quiet("sb-settings", "sliders-horizontal", self.table_audio_on())
                 .when(self.table_audio_on(), |d| d.bg(Theme::lavender_muted()).border_color(Hsla::from(Theme::lavender()).opacity(0.35)))
                 .tooltip(ui::tooltip(t("voiceStage.table")))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_table_audio(cx)))
@@ -1128,7 +1146,7 @@ impl Shell {
             let on = self.living_room.open;
             items.push((
                 "living",
-                button("sb-seat", "armchair")
+                quiet("sb-seat", "armchair", on)
                     .when(on, |d| d.bg(Theme::lavender_muted()).border_color(Hsla::from(Theme::lavender()).opacity(0.35)))
                     .tooltip(ui::tooltip("Living Room: hang out in a shared 3D room, voices come from where people sit"))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_living_room(cx)))
@@ -1139,7 +1157,7 @@ impl Shell {
         items.push(("important", {
             let can = !muted && !deafened && !self.forced_mutes.contains(&self.me.id);
             let on = own.as_ref().is_some_and(|p| p.important);
-            button("sb-important", "megaphone")
+            quiet("sb-important", "megaphone", on)
                 .when(on, |d| d.bg(Theme::lavender_muted()).border_color(Hsla::from(Theme::lavender()).opacity(0.35)))
                 .when(!can, |d| d.opacity(0.5))
                 .tooltip(ui::tooltip(t("voiceStage.speakImportant")))
@@ -1156,7 +1174,7 @@ impl Shell {
             let on = own.as_ref().is_some_and(|p| p.priority_speaker);
             items.push((
                 "priority",
-                button("sb-priority", "crown")
+                quiet("sb-priority", "crown", on)
                     .when(on, |d| d.bg(Theme::lavender_muted()).border_color(Hsla::from(Theme::lavender()).opacity(0.35)))
                     .tooltip(ui::tooltip(t(if on { "priority.on" } else { "priority.toggle" })))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -1233,7 +1251,7 @@ impl Shell {
         // Focus the first stream, or back to the grid.
         items.push(("focus", {
             let focused = self.stage.as_ref().and_then(|s| s.focused.clone()).filter(|k| self.videos.contains_key(k));
-            button("sb-grid", "layout-grid")
+            quiet("sb-grid", "layout-grid", focused.is_none())
                 .tooltip(ui::tooltip(t(if focused.is_some() { "voiceStage.showGrid" } else { "voiceStage.focusStream" })))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let first = this.videos.keys().next().cloned();
@@ -1246,13 +1264,13 @@ impl Shell {
         }));
         items.push((
             "activities",
-            button("sb-games", "gamepad-2").tooltip(ui::tooltip(t("voiceStage.activities"))).on_click(cx.listener(|this, _, _, cx| this.toggle_activities(cx))).into_any_element(),
+            quiet("sb-games", "gamepad-2", self.activities.open).tooltip(ui::tooltip(t("voiceStage.activities"))).on_click(cx.listener(|this, _, _, cx| this.toggle_activities(cx))).into_any_element(),
         ));
         items.push((
             "more",
             div()
                 .relative()
-                .child(button("sb-more", "more-horizontal").when(self.soundboard.more, |d| d.bg(Theme::lavender_soft())).on_click(cx.listener(|this, _, _, cx| this.toggle_stage_more(cx))))
+                .child(quiet("sb-more", "more-horizontal", self.soundboard.more).when(self.soundboard.more, |d| d.bg(Theme::lavender_soft())).on_click(cx.listener(|this, _, _, cx| this.toggle_stage_more(cx))))
                 .children(self.render_stage_more(cx))
                 .into_any_element(),
         ));
@@ -1283,7 +1301,7 @@ impl Shell {
         items.push(("sep4", divider().into_any_element()));
         items.push((
             "popout",
-            button("sb-popout", "external-link")
+            quiet("sb-popout", "external-link", false)
                 .tooltip(ui::tooltip(t("voiceStage.popout")))
                 // chat-main.tsx onPopout: leave the stage, the floating preview takes over.
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -1297,7 +1315,7 @@ impl Shell {
             "fullscreen",
             {
                 let full = self.full_screen;
-                button("sb-fullscreen", if full { "minimize-2" } else { "maximize-2" })
+                quiet("sb-fullscreen", if full { "minimize-2" } else { "maximize-2" }, false)
                     .tooltip(ui::tooltip(t(if full { "voiceStage.exitFullScreen" } else { "voiceStage.fullScreen" })))
                     .on_click(cx.listener(|this, _, window, cx| {
                         window.toggle_fullscreen();
@@ -1387,6 +1405,29 @@ impl Shell {
         div().flex_none().w(px(width)).px(px(12.)).pb(px(14.)).child(panel).into_any_element()
     }
 
+    /// The panel's room need not be the open channel, whose list delete_message() looks after.
+    fn delete_room_message(&mut self, channel: String, id: String, cx: &mut Context<Self>) {
+        if self.channel_id.as_ref() == Some(&channel) {
+            return self.delete_message(id, cx);
+        }
+        if let Some(list) = self.messages.get_mut(&channel) {
+            list.retain(|m| m.id != id);
+        }
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let done = cx.background_executor().spawn(async move { client.delete_message(&id) }).await;
+            this.update(cx, |this, cx| {
+                if let Err(e) = done {
+                    this.set_notice(e.to_string(), cx);
+                    this.fetch_messages(channel, None, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
     /// VoiceChatPanel: the room's messages (system lines centred), and a box to write in.
     fn render_voice_chat(&self, stage: &Stage, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let name = self.channel_by_id(&stage.channel_id).map(|c| c.name.clone()).unwrap_or_default();
@@ -1409,6 +1450,25 @@ impl Shell {
                     .child(div().text_center().child(t("voice.chat.welcomeHint"))),
             );
         }
+        // mayDelete (voice-chat-panel.tsx): your own, or a moderator's to remove.
+        let moderate = !self.home && (self.me.is_admin || self.my_permissions() & (1 << 2) != 0);
+        let trash = |message: &crate::model::Message, row: SharedString, cx: &mut Context<Self>| {
+            let (id, channel) = (message.id.clone(), stage.channel_id.clone());
+            let group = SharedString::from(format!("vc-del-{id}"));
+            div()
+                .id(group.clone())
+                .group(group.clone())
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .invisible()
+                .group_hover(row, |s| s.visible())
+                .tooltip(ui::tooltip(t("voice.chat.deleteTitle")))
+                .child(ui::icon("trash-2", 14., muted).group_hover(group, |s| s.text_color(rgb(0xed4245))))
+                .on_click(cx.listener(move |this, _, _, cx| this.delete_room_message(channel.clone(), id.clone(), cx)))
+        };
         let mut previous: Option<&crate::model::Message> = None;
         let mut previous_day = String::new();
         let mut after_system = false;
@@ -1441,8 +1501,13 @@ impl Shell {
             if message.kind.as_deref().is_some_and(|k| k.starts_with("system-")) {
                 let shown = message.user_id.as_ref().and_then(|id| self.member_anywhere(id)).map(|m| m.display_name_or_name()).unwrap_or_else(|| message.author.clone());
                 let rest = message.text.strip_prefix(message.author.as_str()).map(str::to_string).unwrap_or_else(|| format!(" {}", message.text));
+                let row = SharedString::from(format!("vc-sys-{}", message.id));
+                let deletable = message.kind.as_deref() == Some("system-pin") && (message.user_id.as_deref() == Some(self.me.id.as_str()) || moderate);
+                let delete = deletable.then(|| trash(message, row.clone(), cx).w(px(24.)).h(px(20.)).rounded(px(4.)));
                 scroll = scroll.child(
                     div()
+                        .id(row.clone())
+                        .group(row)
                         .mb(px(6.))
                         .mx(px(12.))
                         .flex()
@@ -1455,7 +1520,8 @@ impl Shell {
                         .text_color(muted)
                         .child(ui::icon("sparkles", 13., Theme::lavender()))
                         .child(div().flex().child(div().font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).child(shown)).child(rest))
-                        .child(div().text_size(px(11.)).line_height(px(16.5)).text_color(rgb(0x5a5275)).child(stamp)),
+                        .child(div().text_size(px(11.)).line_height(px(16.5)).text_color(rgb(0x5a5275)).child(stamp))
+                        .children(delete),
                 );
                 previous = None;
                 previous_day = day;
@@ -1492,8 +1558,15 @@ impl Shell {
             if !message.text.is_empty() {
                 content = content.child(div().text_size(px(14.)).line_height(px(19.6)).text_color(Theme::ink()).child(message.text.clone()));
             }
+            let row = SharedString::from(format!("vc-row-{}", message.id));
+            // `.voice-chat-delete`: a small box in the row's top right corner.
+            let delete = (message.user_id.as_deref() == Some(self.me.id.as_str()) || moderate).then(|| {
+                trash(message, row.clone(), cx).absolute().top(px(4.)).right(px(10.)).size(px(26.)).rounded(px(6.)).border_1().border_color(Theme::line()).bg(Theme::panel())
+            });
             scroll = scroll.child(
                 div()
+                    .group(row)
+                    .relative()
                     .id(SharedString::from(format!("vc-{}", message.id)))
                     .mt(px(if grouped { 0. } else { 8. }))
                     .px(px(16.))
@@ -1503,7 +1576,8 @@ impl Shell {
                     .gap(px(12.))
                     .hover(|s| s.bg(Hsla::from(Theme::ink()).opacity(0.04)))
                     .child(face)
-                    .child(content),
+                    .child(content)
+                    .children(delete),
             );
             previous = Some(message);
             previous_day = day;
@@ -1739,7 +1813,7 @@ fn day_label(at: &chrono::DateTime<chrono::Local>) -> String {
 
 /// Where the theater choice is kept (the web keeps `huddle-share-theater` per browser).
 fn theater_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("share-theater"))
+    Some(crate::config_dir()?.join("share-theater"))
 }
 
 fn theater_saved() -> bool {

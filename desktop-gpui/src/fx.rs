@@ -80,7 +80,7 @@ static CFG: Mutex<Option<Config>> = Mutex::new(None);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 fn dir() -> Option<PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite"))
+    Some(crate::config_dir()?)
 }
 
 /// Saved on this computer like huddle_camera_bg / huddle_camera_blur_amount / huddle_camera_bg_image.

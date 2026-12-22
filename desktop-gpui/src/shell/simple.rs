@@ -10,7 +10,7 @@ use crate::ui::{self, icon};
 
 /// Where the tips you have dismissed are counted (the web keeps `huddle-simple-tips` in localStorage).
 fn tips_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("simple-tips"))
+    Some(crate::config_dir()?.join("simple-tips"))
 }
 
 pub(super) fn load_tips_seen() -> usize {
@@ -153,7 +153,8 @@ impl Shell {
             .when(open, |d| d.bg(Theme::lavender_soft()))
             .hover(|s| s.bg(Theme::hover()))
             .tooltip(ui::tooltip(t("header.more")))
-            .child(icon("ellipsis", 18., if open { Theme::ink().into() } else { muted }))
+            .when(crate::theme::retro_skin() != Some("winamp"), |d| d.child(icon("ellipsis", 18., if open { Theme::ink().into() } else { muted })))
+            .map(|d| super::chat::winamp_key(d, "ellipsis", open))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.header_more = !this.header_more;
                 cx.notify();
@@ -176,14 +177,15 @@ impl Shell {
                     .cursor_pointer()
                     .hover(|s| s.bg(Hsla::from(Theme::lavender()).opacity(0.16)))
                     .child(icon(glyph, 18., Theme::ink()))
-                    .child(label)
+                    // The web's menu stays 210px and a long label wraps.
+                    .child(div().flex_1().min_w_0().child(label))
             };
             let mut menu = div()
                 .id("header-more-menu")
                 .absolute()
                 .top(px(40.))
                 .right_0()
-                .min_w(px(210.))
+                .w(px(210.))
                 .p(px(6.))
                 .rounded(px(14.))
                 .border_1()
@@ -407,7 +409,7 @@ impl Shell {
             .child(button("simple-camera", "video", t("simple.camera"), ink).on_click(cx.listener(|this, _, _, cx| this.toggle_camera(cx))))
             .child(button("simple-share", "monitor", t("simple.share"), ink).on_click(cx.listener(|this, _, _, cx| this.toggle_screen(false, cx))));
         if on_stage {
-            row = row.child(button("simple-activities", "gamepad-2", t("simple.activities"), ink).on_click(cx.listener(|this, _, _, cx| this.set_notice("Activities are not in this app yet.", cx))));
+            row = row.child(button("simple-activities", "gamepad-2", t("simple.activities"), ink).on_click(cx.listener(|this, _, _, cx| this.toggle_activities(cx))));
         }
         row = row.child(
             button("simple-leave", "phone-off", t("simple.leave"), red.into())

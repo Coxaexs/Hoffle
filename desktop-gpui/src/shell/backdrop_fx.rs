@@ -113,8 +113,8 @@ fn kind() -> Option<Kind> {
 
 /// `profileParticles` in the saved extras (settings.rs), on unless switched off.
 fn particles_on() -> bool {
-    dirs::config_dir()
-        .map(|d| d.join("Hoffle Lite").join("extras.json"))
+    crate::config_dir()
+        .map(|d| d.join("extras.json"))
         .and_then(|p| std::fs::read(p).ok())
         .and_then(|b| serde_json::from_slice::<std::collections::HashMap<String, bool>>(&b).ok())
         .and_then(|m| m.get("profileParticles").copied())

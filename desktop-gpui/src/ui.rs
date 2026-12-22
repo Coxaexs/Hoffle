@@ -151,6 +151,8 @@ pub fn avatar(picture: Option<String>, glyph: &str, color: &str, name: &str, siz
                         .object_fit(ObjectFit::Cover)
                         .with_fallback(move || letter_avatar(&glyph, &color, &name, size)),
                 )
+                .relative()
+                .when(crate::theme::doodle(), |d| d.child(div().absolute().top_0().left_0().size_full().rounded_full().border_2().border_color(gpui::rgb(crate::theme::INK_LINE))))
                 .into_any_element()
         }
         None => letter_avatar(glyph, color, name, size),
@@ -203,8 +205,9 @@ pub fn letter_avatar(glyph: &str, color: &str, name: &str, size: f32) -> AnyElem
         .size(px(size))
         .flex_none()
         .rounded(crate::theme::avatar_radius())
+        .when(crate::theme::doodle(), |d| d.border_2().border_color(gpui::rgb(crate::theme::INK_LINE)))
         .bg(bg)
-        .text_color(on_color(bg))
+        .text_color(if crate::theme::doodle() { gpui::rgb(crate::theme::INK_LINE).into() } else { on_color(bg) })
         .flex()
         .items_center()
         .justify_center()

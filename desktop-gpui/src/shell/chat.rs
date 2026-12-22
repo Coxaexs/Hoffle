@@ -69,7 +69,7 @@ impl Shell {
         // and right, no corners and no shadow.
         // HOFFLE_DEV_DROP_OVERLAY=1 draws it without a drag, to look at.
         let dropping = (self.file_drag && cx.has_active_drag()) || (self.channel_id.is_some() && std::env::var_os("HOFFLE_DEV_DROP_OVERLAY").is_some());
-        div().flex_1().min_w_0().h_full().flex().flex_col().when(crate::theme::linen(), |d| d.p(px(10.))).child(
+        div().flex_1().min_w_0().h_full().flex().flex_col().when(crate::theme::linen(), |d| d.p(px(10.))).when(crate::theme::doodle(), |d| d.px(px(12.)).pt(px(12.)).pb(px(14.))).child(
         div()
             .relative()
             .flex_1()
@@ -83,12 +83,14 @@ impl Shell {
                 d.on_drag_move::<gpui::ExternalPaths>(cx.listener(|this, e: &gpui::DragMoveEvent<gpui::ExternalPaths>, _, cx| {
                     let over = e.bounds.contains(&e.event.position);
                     if this.file_drag != over {
+                        if over { crate::haptics::drag_start(); crate::haptics::over("file drop") }
                         this.file_drag = over;
                         cx.notify();
                     }
                 }))
                 .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
                     this.file_drag = false;
+                    crate::haptics::dropped();
                     this.accept_paths(paths.paths().to_vec(), cx);
                 }))
             })
@@ -98,6 +100,7 @@ impl Shell {
             .border_r_1()
             .border_color(Theme::line())
             .when(crate::theme::linen(), |d| d.rounded(px(12.)).border_b_1())
+            .when(crate::theme::doodle(), |d| crate::theme::doodle_card(d, crate::theme::WOBBLE_CARD_2))
             .overflow_hidden()
             .child(self.render_header(window, cx))
             .children(self.channel_id.clone().filter(|_| self.home).and_then(|c| self.render_dm_call_panel(&c, cx)))
@@ -282,6 +285,7 @@ impl Shell {
             // zombie.css `.chat-header`: no hairline, hazard tape in its place.
             .when(crate::theme::linen(), |d| d.border_color(gpui::transparent_black()))
             .when(zombie, |d| d.border_color(gpui::transparent_black()).child(crate::theme::hazard_tape()))
+            .when(crate::theme::doodle(), |d| d.border_b_2().border_dashed().border_color(gpui::rgba(0x2a223847)))
             .when(crate::theme::active_theme() == "dark-academia", |d| d.border_color(gpui::transparent_black()).child(crate::theme::gilt_rule()))
             .when(crate::theme::active_theme() == "minecraft", |d| d.border_b(px(3.)).border_color(gpui::black()).child(crate::theme::mc_header(2400.)))
             .flex()
@@ -947,7 +951,7 @@ impl Shell {
             let text_width = self.text_column_width(window) - if in_ai { px(32.) } else { px(0.) };
             // Message paragraphs have a 1px top margin.
             // `--chat-font-size` (Settings → Accessibility), with the paragraph's 1.55 leading.
-            let chat_font = if irc || msn { 12. } else if wa { 13. } else { self.access.chat_font_size as f32 };
+            let chat_font = if irc || msn { 12. } else if wa { 13. } else { self.access.chat_font_size as f32 + if crate::theme::doodle() { 2. } else { 0. } };
             let text = div()
                 .pt(px(1.))
                 .text_size(px(chat_font))
@@ -1440,6 +1444,8 @@ impl Shell {
                         }])
                     })
                     .when(!reaction.mine, |d| d.border_color(Theme::line()).bg(Theme::panel()).hover(|s| s.bg(gpui::rgb(0x251f3b)).border_color(gpui::rgb(0x3b3259))))
+                    // doodle.css: reactions are tiny sticky notes.
+                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.border_2().border_color(gpui::rgb(crate::theme::INK_LINE)).bg(gpui::rgb(if reaction.mine { 0xefe9ff } else { 0xfffdf7 })).hover(|s| s.bg(gpui::rgb(0xfdf3d6))), crate::theme::WOBBLE_ROW))
                     .child(match custom(&reaction.emoji) {
                         Some(url) => gpui::img(url).size(px(16.)).object_fit(ObjectFit::Contain).into_any_element(),
                         None => ui::outline_emoji(&reaction.emoji, 14.),
@@ -1448,7 +1454,7 @@ impl Shell {
                         div()
                             .text_size(px(12.))
                             .font_weight(FontWeight::BOLD)
-                            .text_color(if reaction.mine { gpui::white().into() } else { gpui::Hsla::from(Theme::muted()) })
+                            .text_color(if crate::theme::doodle() { gpui::Hsla::from(Theme::ink()) } else if reaction.mine { gpui::white().into() } else { gpui::Hsla::from(Theme::muted()) })
                             .child(reaction.count.to_string()),
                     )
                     .child(super::profile_card::track(&spot))
@@ -1797,6 +1803,7 @@ impl Shell {
                     .bg(if wa { gpui::Hsla::from(gpui::black()) } else { crate::theme::composer_bg().unwrap_or(Theme::card()).into() })
                     .border_1()
                     .when(crate::theme::active_theme() == "minecraft", |d| d.border_2())
+                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.border_2(), crate::theme::WOBBLE_ROW))
                     .border_color(if wa { gpui::Hsla::from(gpui::rgb(0x0a0a10)) } else { crate::theme::composer_look().0.into() })
                     .shadow(vec![gpui::BoxShadow {
                         color: gpui::hsla(0., 0., 0., if msn || crate::theme::linen() || crate::theme::retro_skin() == Some("teamspeak") { 0. } else { 0.28 }),
@@ -1804,6 +1811,7 @@ impl Shell {
                         blur_radius: px(20.),
                         spread_radius: px(0.),
                     }])
+                    .when(crate::theme::doodle(), |d| d.shadow(crate::theme::marker(4., 4., 0.14)))
                     .flex()
                     .items_center()
                     .gap(px(if simple { 5. } else { 4. }))
@@ -1903,27 +1911,33 @@ pub(super) fn header_button(name: &'static str, title: &'static str, active: boo
         .hover(|s| s.bg(Theme::hover()))
         .tooltip(ui::tooltip(t(title)))
         .when(crate::theme::retro_skin() != Some("winamp"), |d| d.child(icon(name, 18., if active { Theme::lavender() } else { Theme::quiet() })))
-        // winamp.css `.chat-header .icon-button`: a 24x20 silver key, pressed while its panel is open.
-        .when(crate::theme::retro_skin() == Some("winamp"), |d| {
-            let (top, bottom) = if active { (0x8a8a9c, 0xb4b4c4) } else { (0xd4d4de, 0x8a8a9c) };
-            let (light, dark) = if active { (0x5c5c6c, 0xb4b4c4) } else { (0xf2f2f8, 0x5c5c6c) };
-            let edge = |c: u32| div().absolute().bg(gpui::rgb(c));
-            d.relative()
-                .w(px(24.))
-                .h(px(20.))
-                .flex_none()
-                .rounded(px(0.))
-                .border_1()
-                .border_color(gpui::rgb(0x0a0a10))
-                .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(top), 0.), gpui::linear_color_stop(gpui::rgb(bottom), 1.)))
-                .hover(|s| s.bg(gpui::rgb(0xc4c4d0)))
-                .child(edge(light).top_0().left_0().right_0().h(px(1.)))
-                .child(edge(light).top_0().left_0().bottom_0().w(px(1.)))
-                .child(edge(dark).bottom_0().left_0().right_0().h(px(1.)))
-                .child(edge(dark).top_0().right_0().bottom_0().w(px(1.)))
-                // Over the child drawn above, in the key's ink.
-                .child(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().child(icon(name, 13., gpui::rgb(0x1a1a24))))
-        })
+        .map(|d| winamp_key(d, name, active))
+}
+
+/// winamp.css `.chat-header .icon-button`: a 24x20 silver key, pressed while its panel is open. Other
+/// themes get the button back untouched.
+pub(super) fn winamp_key(d: gpui::Stateful<gpui::Div>, name: &'static str, active: bool) -> gpui::Stateful<gpui::Div> {
+    if crate::theme::retro_skin() != Some("winamp") {
+        return d;
+    }
+    let (top, bottom) = if active { (0x8a8a9c, 0xb4b4c4) } else { (0xd4d4de, 0x8a8a9c) };
+    let (light, dark) = if active { (0x5c5c6c, 0xb4b4c4) } else { (0xf2f2f8, 0x5c5c6c) };
+    let edge = |c: u32| div().absolute().bg(gpui::rgb(c));
+    d.relative()
+        .w(px(24.))
+        .h(px(20.))
+        .flex_none()
+        .opacity(1.)
+        .rounded(px(0.))
+        .border_1()
+        .border_color(gpui::rgb(0x0a0a10))
+        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(top), 0.), gpui::linear_color_stop(gpui::rgb(bottom), 1.)))
+        .hover(|s| s.bg(gpui::rgb(0xc4c4d0)))
+        .child(edge(light).top_0().left_0().right_0().h(px(1.)))
+        .child(edge(light).top_0().left_0().bottom_0().w(px(1.)))
+        .child(edge(dark).bottom_0().left_0().right_0().h(px(1.)))
+        .child(edge(dark).top_0().right_0().bottom_0().w(px(1.)))
+        .child(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().child(icon(name, 13., gpui::rgb(0x1a1a24))))
 }
 
 /// message-row.tsx: same author (or same bot), under 7 minutes apart, not a reply, no rich card, and

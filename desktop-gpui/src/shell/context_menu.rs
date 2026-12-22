@@ -367,6 +367,7 @@ impl Shell {
     }
 
     pub(super) fn toggle_pin(&mut self, message: Message, cx: &mut Context<Self>) {
+        crate::haptics::switched(!message.pinned);
         let client = self.client.clone();
         cx.spawn(async move |this, cx| {
             let id = message.id.clone();

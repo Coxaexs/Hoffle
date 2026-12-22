@@ -78,6 +78,7 @@ pub use gif_picker::MediaItem;
 pub use links::Preview;
 pub use user_menu::VoicePref;
 pub use side_panels::{MentionEntry, SavedEntry, SearchResult};
+mod mac_glue;
 mod rail;
 mod reaction_viewer;
 mod server_menu;
@@ -423,6 +424,8 @@ pub struct Shell {
     folder_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
     server_drop_hint: Option<folders::DropHint>,
     living_room_frame: std::rc::Rc<std::cell::Cell<Option<(f32, f32, f32, f32, bool)>>>,
+    /// Where the guest banner was drawn: the Living Room's view leaves a hole for it.
+    guest_bar_frame: std::rc::Rc<std::cell::Cell<Option<(f32, f32, f32, f32)>>>,
     /// The voice room's battlemap (its web view) and where its board was laid out last frame.
     battlemap: battlemap::Battlemap,
     /// The 3D dice overlay and where it was laid out last frame.
@@ -871,6 +874,7 @@ impl Shell {
             folder_menu: None,
             server_drop_hint: None,
             living_room_frame: Default::default(),
+            guest_bar_frame: Default::default(),
             battlemap: Default::default(),
             dice: Default::default(),
             dice_frame: Default::default(),
@@ -1015,6 +1019,7 @@ impl Shell {
         shell.load_voice_prefs(cx);
         shell.load_channel_prefs(cx);
         // Voice seat timers tick once a second.
+        shell.mac_start(window, cx);
         shell._tasks.push(cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
             if this.update(cx, |this, cx| if this.rooms.values().any(|r| !r.is_empty()) { cx.notify() }).is_err() {
@@ -1182,6 +1187,10 @@ impl Shell {
             entry.mentions += 1;
         }
         self.notify_message(channel, message, mentioned);
+        let quiet = self.channel_prefs.get(channel).is_some_and(|l| l == "nothing") || settings::streamer_setting() == "on";
+        if self.access.dock_bounce && !quiet && std::env::var_os("GPUI_SNAPSHOT").is_none() && (mentioned || self.dms.iter().any(|d| d.channel_id == channel)) {
+            crate::mac::dock::bounce();
+        }
     }
 
     /// use-shell-realtime.ts and showNotification: a message in a channel you are not looking at
@@ -1203,9 +1212,9 @@ impl Shell {
             .unwrap_or("all");
         let body: String = message.text.chars().take(140).collect();
         if mentioned && level != "nothing" {
-            crate::desktop::notify(&format!("{} mentioned you", message.author), &body);
+            crate::mac::notify::post(&format!("{} mentioned you", message.author), &body, Some(channel));
         } else if level == "all" {
-            crate::desktop::notify(&message.author, &body);
+            crate::mac::notify::post(&message.author, &body, Some(channel));
         }
     }
 
@@ -1336,6 +1345,7 @@ impl Shell {
     /// echo of the change is ignored when it matches.
     pub(super) fn toggle_reaction(&mut self, message_id: String, emoji: String, cx: &mut Context<Self>) {
         let Some(channel) = self.channel_id.clone() else { return };
+        crate::haptics::switched(true);
         if let Some(list) = self.messages.get_mut(&channel)
             && let Some(ix) = list.iter().position(|m| m.id == message_id)
         {
@@ -1595,6 +1605,9 @@ impl Shell {
         let Some(channel) = self.channel_id.clone() else { return };
         let text = self.composer.read(cx).value();
         // sendMessage: a slash command (with nothing attached) runs instead of being sent.
+        if !text.trim().is_empty() || !self.pending_files.is_empty() {
+            crate::haptics::sent();
+        }
         if text.trim().starts_with('/') && self.pending_files.is_empty() {
             self.composer.update(cx, |input, cx| input.clear(cx));
             self.on_composer_changed(cx);
@@ -2066,6 +2079,7 @@ impl Shell {
                             call.host = voice_regions::host(&token.url);
                         }
                         settings::apply_mic_chain(&settings::load_mic());
+                        crate::mac::airpods::sync((settings::load_mic().input_mode != "ptt").then_some(muted));
                         this.voice.send(VoiceCmd::Join { url: token.url, token: token.token, bitrate, muted, deafened })
                     }
                     Err(err) => {
@@ -2091,6 +2105,7 @@ impl Shell {
         self.offered_screens.clear();
         self.tuned_screens.clear();
         self.share.reset();
+        crate::mac::airpods::sync(None);
         if self.call.take().is_some() {
             crate::sounds::play("disconnect");
             self.voice.send(VoiceCmd::Leave(None));
@@ -2109,6 +2124,7 @@ impl Shell {
         let ptt = settings::load_mic().input_mode == "ptt";
         // A confirmed whisper opens the mic whatever mute or push to talk says (use-voice.ts micOpen).
         let on = self.extras.whisper.open() || if ptt { self.ptt_held } else { !self.muted };
+        crate::mac::airpods::sync((!ptt).then_some(!on));
         self.voice.send(VoiceCmd::Mute(!on));
     }
 
@@ -2118,6 +2134,7 @@ impl Shell {
             return;
         }
         self.ptt_held = held;
+        crate::haptics::switched(held);
         crate::sounds::play(if held { "pttOn" } else { "pttOff" });
         self.apply_mic();
         cx.notify();
@@ -2125,6 +2142,7 @@ impl Shell {
 
     fn toggle_mute(&mut self, cx: &mut Context<Self>) {
         self.muted = !self.muted;
+        crate::haptics::switched(!self.muted);
         crate::sounds::play(if self.muted { "mute" } else { "unmute" });
         // Unmuting while deafened hears again too, as on the web.
         if !self.muted && self.deafened {
@@ -2138,6 +2156,7 @@ impl Shell {
 
     fn toggle_deafen(&mut self, cx: &mut Context<Self>) {
         self.deafened = !self.deafened;
+        crate::haptics::switched(!self.deafened);
         crate::sounds::play(if self.deafened { "deafen" } else { "undeafen" });
         self.voice.send(VoiceCmd::Deafen(self.deafened));
         // Deafening closes the mic; undeafening opens it only if deafen was what closed it.

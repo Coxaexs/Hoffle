@@ -30,7 +30,7 @@ pub(super) struct Willpower {
 }
 
 fn store_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("secret-rolls.json"))
+    Some(crate::config_dir()?.join("secret-rolls.json"))
 }
 
 fn load_store() -> serde_json::Map<String, Value> {

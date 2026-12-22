@@ -150,7 +150,7 @@ fn help_url(slug: Option<&str>) -> String {
 }
 
 fn adult_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("help-ai-adult"))
+    Some(crate::config_dir()?.join("help-ai-adult"))
 }
 
 /// `hoffle-help-ai-adult`: asked once, kept on this computer.

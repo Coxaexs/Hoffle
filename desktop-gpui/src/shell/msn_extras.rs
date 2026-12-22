@@ -71,7 +71,7 @@ const FONT_COLORS: [(&str, u32); 13] = [
 const BACKGROUND_LIST: [(&str, &str); 9] = [("none", "None"), ("sky", "Blue Sky"), ("dots", "Polka Dots"), ("hearts", "Hearts"), ("stripes", "Candy Stripes"), ("sunset", "Sunset"), ("grass", "Meadow"), ("night", "Starry Night"), ("checks", "Checkers")];
 
 fn data_file(name: &str) -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join(name))
+    Some(crate::config_dir()?.join(name))
 }
 
 fn font_now() -> MsnFont {

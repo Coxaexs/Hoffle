@@ -119,6 +119,7 @@ impl Shell {
             .when(self.layout_text("members", "right") != "left", |d| d.border_l_1())
             .when(crate::theme::linen(), |d| d.h_auto().my(px(10.)).rounded(px(12.)).border_1().when(self.layout_text("members", "right") == "left", |d| d.ml(px(10.))).when(self.layout_text("members", "right") != "left", |d| d.mr(px(10.))))
             .border_color(Theme::line())
+            .when(crate::theme::doodle(), |d| crate::theme::doodle_card(d.h_auto().mt(px(12.)).mb(px(14.)).when(self.layout_text("members", "right") == "left", |d| d.ml(px(14.))).when(self.layout_text("members", "right") != "left", |d| d.mr(px(14.))), crate::theme::WOBBLE_CARD_2))
             .pt(px(20.))
             .px(px(14.))
             .children(self.render_widget_area("members-top", window, cx))

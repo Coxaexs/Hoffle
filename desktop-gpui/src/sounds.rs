@@ -30,7 +30,7 @@ pub const SOUNDS: [(&str, &str); 17] = [
 static OFF: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 fn path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("voice-sounds.json"))
+    Some(crate::config_dir()?.join("voice-sounds.json"))
 }
 
 /// Only the switched-off sounds are stored, so new sounds start on.
@@ -127,7 +127,7 @@ pub fn play_clip(bytes: Vec<u8>, ext: &str) {
 
 /// The soundboard's volume on this computer (`huddle_soundboard_volume`, 0.7 until changed).
 fn soundboard_volume_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("soundboard-volume"))
+    Some(crate::config_dir()?.join("soundboard-volume"))
 }
 
 pub fn soundboard_volume() -> f32 {

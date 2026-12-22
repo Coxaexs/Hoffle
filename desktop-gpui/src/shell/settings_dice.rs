@@ -25,7 +25,7 @@ impl Default for DicePrefs {
 }
 
 fn dice_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("dice.json"))
+    Some(crate::config_dir()?.join("dice.json"))
 }
 
 pub fn load_dice() -> DicePrefs {

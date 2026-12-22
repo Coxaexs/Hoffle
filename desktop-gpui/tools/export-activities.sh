@@ -30,6 +30,14 @@ const post = (message: Record<string, unknown>) => {
   }
 };
 const api: Record<string, (value: any) => void> = {};
+// The picker tiles fade their background in with a CSS transition. A view WebKit treats as hidden
+// does not run transitions, so a tile kept the default grey button background. No transition here:
+// the tile is painted in its final colour at once.
+{
+  const style = document.createElement("style");
+  style.textContent = ".activity-picker button { transition: none; }";
+  document.head.append(style);
+}
 
 function Bridge() {
   const [init, setInit] = useState<Init | null>(null);

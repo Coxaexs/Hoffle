@@ -45,7 +45,6 @@ fn status_text(id: &str) -> String {
 const GRAY3: u32 = 0xd1d5db;
 const GRAY4: u32 = 0x9ca3af;
 const GRAY5: u32 = 0x6b7280;
-const EMERALD6: u32 = 0x059669;
 
 #[derive(Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -299,25 +298,15 @@ impl Shell {
             pill(icon, status_text(sid), b.opacity(0.15), rgb(text).into(), b.opacity(0.3))
         };
         let small_button = |id: SharedString, icon: Option<&'static str>, label: String| {
-            div().id(id).flex().items_center().gap(px(6.)).px(px(12.)).py(px(6.)).rounded(px(8.)).bg(white.opacity(0.05)).hover(|s| s.bg(gpui::white().opacity(0.1))).border_1().border_color(line).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::MEDIUM).text_color(rgb(0xe5e7eb)).cursor_pointer().children(icon.map(|i| ui::icon(i, 13., rgb(0xc084fc)))).child(label)
+            div().id(id).flex().items_center().gap(px(6.)).px(px(12.)).py(px(6.)).rounded(px(8.)).bg(white.opacity(0.05)).hover(|s| s.bg(gpui::white().opacity(0.1))).border_1().border_color(line).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::MEDIUM).text_color(rgb(0xe5e7eb)).cursor_pointer().children(icon.map(|i| ui::icon(i, 13., rgb(0xe5e7eb)))).child(label)
         };
         let mut out = Vec::new();
 
-        // The banner.
+        // The heading (no card since the calmer pages).
         out.push(
             div()
                 .relative()
                 .flex_none()
-                .p(px(20.))
-                .rounded(px(12.))
-                .border_1()
-                .border_color(line)
-                .overflow_hidden()
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.1), offset: gpui::point(px(0.), px(10.)), blur_radius: px(15.), spread_radius: px(-3.) }])
-                .children(
-                    crate::cssbg::picture("linear-gradient(90deg, rgba(2, 44, 34, 0.4) 0%, rgba(59, 7, 100, 0.3) 50%, rgba(23, 37, 84, 0.4) 100%)", 766., 117., 0., scale)
-                        .map(|bg| gpui::img(gpui::ImageSource::Render(bg)).absolute().top_0().left_0().w(px(766.)).h(px(117.))),
-                )
                 .child(
                     div()
                         .relative()
@@ -331,14 +320,7 @@ impl Shell {
                                 .min_w_0()
                                 .flex()
                                 .flex_col()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(8.))
-                                        .child(div().size(px(32.)).rounded(px(8.)).bg(Hsla::from(rgb(0x10b981)).opacity(0.2)).border_1().border_color(Hsla::from(rgb(0x10b981)).opacity(0.3)).flex().items_center().justify_center().child(ui::icon("sparkles", 18., rgb(0x34d399))))
-                                        .child(div().text_size(px(20.)).line_height(px(28.)).font_weight(FontWeight::BOLD).text_color(white).child(t("settings.requests.heroTitle"))),
-                                )
+                                .child(div().text_size(px(18.)).line_height(px(28.)).font_weight(FontWeight::BOLD).text_color(white).child(t("settings.requests.heroTitle")))
                                 .child({
                                     // One paragraph, the two names bold and coloured inside it.
                                     let lead = format!("{} ", t("settings.requests.heroBodyPrefix").trim_end());
@@ -353,7 +335,7 @@ impl Shell {
                                         .text_size(px(12.))
                                         .line_height(px(19.5))
                                         .text_color(rgb(GRAY3))
-                                        .child(gpui::StyledText::new(text).with_highlights(vec![(kiwi, bold(0x34d399)), (flo, bold(0xc084fc))]))
+                                        .child(gpui::StyledText::new(text).with_highlights(vec![(kiwi, bold(0xffffff)), (flo, bold(0xffffff))]))
                                 }),
                         )
                         .child(
@@ -361,10 +343,9 @@ impl Shell {
                                 .flex_none()
                                 .flex()
                                 .gap(px(8.))
-                                .child(small_button("req-dm-kiwi".into(), None, format!("🥝 {}", t("settings.requests.dmKiwi"))).tooltip(ui::tooltip(t("settings.requests.dmKiwiTitle"))).on_click(cx.listener(|this, _, window, cx| this.open_dm_from_settings(KIWI, window, cx))))
+                                .child(small_button("req-dm-kiwi".into(), Some("message-circle"), t("settings.requests.dmKiwi")).tooltip(ui::tooltip(t("settings.requests.dmKiwiTitle"))).on_click(cx.listener(|this, _, window, cx| this.open_dm_from_settings(KIWI, window, cx))))
                                 .child(
-                                    small_button("req-dm-flo".into(), None, "Flo (@..)".into())
-                                        .child(ui::icon("message-circle", 13., rgb(0xc084fc)))
+                                    small_button("req-dm-flo".into(), Some("message-circle"), t("settings.requests.dmFlo"))
                                         .tooltip(ui::tooltip(t("settings.requests.dmFloTitle")))
                                         .on_click(cx.listener(|this, _, window, cx| this.open_dm_from_settings(FLO, window, cx))),
                                 ),
@@ -385,14 +366,14 @@ impl Shell {
                 .px(px(14.))
                 .py(px(8.))
                 .rounded(px(8.))
-                .when(active, |d| d.bg(rgb(if id == "inbox" { 0x9333ea } else { EMERALD6 })))
+                .when(active, |d| d.bg(crate::theme::Theme::lavender()))
                 .when(!active, |d| d.hover(|s| s.bg(gpui::white().opacity(0.05))))
                 .text_size(px(12.))
                 .line_height(px(16.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if active { white } else { rgb(if id == "inbox" { 0xd8b4fe } else { GRAY4 }).into() })
+                .text_color(if active { rgb(0x15121f).into() } else { Hsla::from(rgb(GRAY4)) })
                 .cursor_pointer()
-                .child(ui::icon(icon, 14., if active { white } else { rgb(if id == "inbox" { 0xd8b4fe } else { GRAY4 }).into() }))
+                .child(ui::icon(icon, 14., if active { rgb(0x15121f).into() } else { Hsla::from(rgb(GRAY4)) }))
                 .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| this.requests_subtab(id, cx)))
         };
@@ -435,12 +416,12 @@ impl Shell {
                                     .px(px(16.))
                                     .py(px(8.))
                                     .rounded(px(8.))
-                                    .bg(rgb(EMERALD6))
-                                    .hover(|s| s.bg(rgb(0x10b981)))
+                                    .bg(crate::theme::Theme::lavender())
+                                    .hover(|s| s.opacity(0.9))
                                     .text_size(px(12.))
                                     .line_height(px(16.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(white)
+                                    .text_color(rgb(0x15121f))
                                     .cursor_pointer()
                                     .child(t("settings.requests.createBtn"))
                                     .on_click(cx.listener(|this, _, _, cx| this.requests_subtab("submit", cx))),
@@ -516,12 +497,10 @@ impl Shell {
         let card_text_w = (768. - 30.) / 4. - 26.;
         let white: Hsla = gpui::white().into();
         let line: Hsla = white.opacity(0.1);
-        let emerald: Hsla = rgb(0x10b981).into();
         let mut cats = div().flex().gap(px(10.));
-        for (id, _, icon, _, color) in CATEGORIES {
+        for (id, _, icon, _, _) in CATEGORIES {
             let (label, desc) = cat_text(id);
             let active = r.category == id;
-            let c: Hsla = rgb(color).into();
             cats = cats.child(
                 div()
                     .id(SharedString::from(format!("req-cat-{id}")))
@@ -531,17 +510,14 @@ impl Shell {
                     .rounded(px(12.))
                     .border_1()
                     .relative()
-                    .border_color(if active { emerald.opacity(0.6) } else { line })
+                    .border_color(if active { Hsla::from(crate::theme::Theme::lavender()) } else { line })
                     .bg(if active { white.opacity(0.1) } else { white.opacity(0.03) })
-                    // ring-1: a 1px outline just outside the border.
-                    .when(active, |d| d.child(div().absolute().top(px(-2.)).bottom(px(-2.)).left(px(-2.)).right(px(-2.)).rounded(px(13.)).border_1().border_color(emerald.opacity(0.4))))
                     .when(!active, |d| d.hover(|s| s.bg(gpui::white().opacity(0.06))))
                     .flex()
                     .flex_col()
                     .items_start()
                     .cursor_pointer()
-                    .child(div().mb(px(8.)).p(px(6.)).rounded(px(8.)).bg(c.opacity(0.125)).child(ui::icon(icon, 16., c)))
-                    .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(white).child(label))
+                    .child(div().flex().items_center().gap(px(6.)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(white).child(ui::icon(icon, 14., rgb(GRAY4))).child(label))
                     .child(div().mt(px(2.)).text_size(px(10.)).line_height(px(15.)).text_color(rgb(GRAY4)).child(ui::fit(window, &desc, FontWeight::NORMAL, 10., px(card_text_w))))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(s) = this.settings.as_mut() {
@@ -563,6 +539,7 @@ impl Shell {
                 .child(div().absolute().right_0().top(px(9.8)).text_size(px(10.)).line_height(px(15.)).text_color(rgb(GRAY5)).child(count))
         };
         let boxed = |child: AnyElement| div().mt(px(4.)).px(px(14.)).py(px(10.)).rounded(px(8.)).bg(gpui::black().opacity(0.3)).border_1().border_color(white.opacity(0.15)).child(child);
+        let emerald: Hsla = rgb(0x10b981).into();
         let mut form = div().flex().flex_col().gap(px(16.));
         if let Some(ok) = &r.success {
             form = form.child(
@@ -642,14 +619,14 @@ impl Shell {
                         .px(px(20.))
                         .py(px(10.))
                         .rounded(px(8.))
-                        .bg(rgb(EMERALD6))
+                        .bg(crate::theme::Theme::lavender())
                         .text_size(px(12.))
                         .line_height(px(16.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(white)
+                        .text_color(rgb(0x15121f))
                         .when(!can_send, |d| d.opacity(0.5))
-                        .when(can_send, |d| d.cursor_pointer().hover(|s| s.bg(rgb(0x10b981))))
-                        .child(ui::icon("send", 14., white))
+                        .when(can_send, |d| d.cursor_pointer().hover(|s| s.opacity(0.9)))
+                        .child(ui::icon("send", 14., rgb(0x15121f)))
                         .child(t(if r.submitting { "settings.requests.sending" } else { "settings.requests.submitBtn" }))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if can_send {

@@ -1343,7 +1343,7 @@ impl Shell {
             .flex_col()
             .gap(px(24.))
             .child(div().font_family(DISPLAY_FONT).text_size(px(26.)).line_height(px(39.)).font_weight(FontWeight::MEDIUM).text_color(ink).child(t("dev.intent.guildMembers")))
-            .child(div().mt(px(-4.)).mb(px(12.)).text_size(px(13.5)).line_height(px(18.9)).text_color(muted).child(format!("{} {} in {}. Manage their server roles, view invite sources, and moderate members here.", shown.len(), if shown.len() == 1 { "member" } else { "members" }, server.name)))
+            .child(div().mt(px(-4.)).mb(px(12.)).text_size(px(13.5)).line_height(px(18.9)).text_color(muted).child(format!("{} {} in {}. Add roles with + and use the icons under each name to kick or ban.", shown.len(), if shown.len() == 1 { "member" } else { "members" }, server.name)))
             .child(div().relative().h(px(43.)).pl(px(36.)).pr(px(14.)).rounded(px(6.)).bg(Theme::paper()).border_1().border_color(Theme::line()).flex().items_center().child(div().absolute().left(px(12.)).top(px(14.)).opacity(0.6).child(ui::icon("search", 14., ink))).child(div().flex_1().child(s.member_search.clone())))
             .child(
                 div()
@@ -3979,7 +3979,7 @@ impl Shell {
             .items_start()
             .justify_between()
             .gap(px(16.))
-            .child(div().flex_1().min_w_0().child(h3("shield-alert", rose, "Raid Lockdown Mode".into(), rose)).child(small(format!("Immediately pauses all invite links and public directory joins for {}. Turn this on if your server is experiencing a raid or spam wave.", server.name), 0.8)))
+            .child(div().flex_1().min_w_0().child(h3("shield-alert", rose, "Raid lockdown".into(), rose)).child(small(format!("Stops every invite link and Public servers join for {} until you turn it off. Use it when a wave of spam accounts is coming in.", server.name), 0.8)))
             .child(checkbox(raid, false))
             .when(can.moderate, |d| {
                 d.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
@@ -4003,7 +4003,7 @@ impl Shell {
                     .when(can.manage_server && level != n, |d| d.on_click(cx.listener(move |this, _, _, cx| this.patch_server(json!({ "verificationLevel": n }), t("verification.saved"), cx)))),
             );
         }
-        let verify_card = card().mt(px(24.)).child(h3("shield-check", rgb(0x34d399).into(), t("serverSafety.verification"), ink)).child(small(t("verification.desc"), 0.75)).child(levels);
+        let verify_card = card().mt(px(24.)).child(h3("shield-check", ink, t("serverSafety.verification"), ink)).child(small(t("verification.desc"), 0.75)).child(levels);
         // Bulk Message Purge.
         let texts: Vec<(String, String)> = server.channels.iter().filter(|c| !c.is_voice()).map(|c| (c.id.clone(), c.name.clone())).collect();
         let channel_name = s.purge_channel.as_ref().and_then(|id| texts.iter().find(|c| &c.0 == id)).map(|c| format!("#{}", c.1)).unwrap_or_default();
@@ -4053,7 +4053,7 @@ impl Shell {
         let purge_card = card()
             .mt(px(24.))
             .gap(px(12.))
-            .child(h3("trash-2", rgb(0xfbbf24).into(), "Bulk Message Purge".into(), ink))
+            .child(h3("trash-2", ink, "Delete spam in bulk".into(), ink))
             .child(
                 div()
                     .opacity(0.75)
@@ -4123,7 +4123,7 @@ impl Shell {
                                     cx.notify();
                                 }))
                             })
-                            .child(if purging { "Purging…" } else { "Purge Messages" }),
+                            .child(if purging { "Deleting…" } else { "Delete messages" }),
                     ),
             );
         // Member Message Reports.
@@ -4135,7 +4135,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().child(h3("flag", rgb(0x818cf8).into(), "Member Message Reports".into(), ink)).child(div().opacity(0.75).text_size(px(12.)).line_height(px(16.)).text_color(ink).child("Messages flagged by members via \u{201c}Report message\u{201d} in the message menu.")))
+                    .child(div().child(h3("flag", ink, "Reported messages".into(), ink)).child(div().opacity(0.75).text_size(px(12.)).line_height(px(16.)).text_color(ink).child("Messages flagged by members via \u{201c}Report message\u{201d} in the message menu.")))
                     .child(div().id("ss-reports-refresh").h(px(36.)).px(px(18.)).rounded(px(8.)).flex().items_center().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.06))).child(String::from("Refresh")).on_click(cx.listener(|this, _, _, cx| this.ss_refresh("reports", cx)))),
             );
         match &s.reports {
@@ -4196,7 +4196,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(24.))
-            .child(div().flex().flex_col().child(div().font_family(DISPLAY_FONT).text_size(px(26.)).line_height(px(39.)).font_weight(FontWeight::MEDIUM).text_color(ink).child("Safety Setup & Moderation Center")).child(div().mt(px(4.)).mb(px(12.)).text_size(px(13.5)).line_height(px(18.9)).text_color(muted).child(format!("Raid protection, bulk message cleanup, and member-submitted message reports for {}.", server.name))))
+            .child(div().flex().flex_col().child(div().font_family(DISPLAY_FONT).text_size(px(26.)).line_height(px(39.)).font_weight(FontWeight::MEDIUM).text_color(ink).child("Safety")).child(div().mt(px(4.)).mb(px(12.)).text_size(px(13.5)).line_height(px(18.9)).text_color(muted).child(format!("Lock the doors during a raid, choose who can post, clean up spam, and read what members reported in {}.", server.name))))
             .child(raid_card)
             .child(verify_card)
             .child(purge_card)

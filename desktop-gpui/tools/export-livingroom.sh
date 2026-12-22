@@ -24,6 +24,7 @@ import { LivingRoomView } from "/home/coxaexs/.cache/fx-web-main/app/components/
 import { useLivingRoom, LOUNGE_EVENT } from "/home/coxaexs/.cache/fx-web-main/app/hooks/use-living-room";
 
 import { syncLoungeLayout } from "/home/coxaexs/.cache/fx-web-main/app/lib/lounge-layout";
+import { I18nProvider, useI18n } from "/home/coxaexs/.cache/fx-web-main/app/lib/i18n-context";
 
 type State = {
   roomId: string | null;
@@ -38,8 +39,9 @@ type State = {
   theme: string;
   open: boolean;
   loungeLayout: string | null;
+  locale: string;
 };
-const EMPTY: State = { roomId: null, connectionId: null, participants: [], speaking: [], deafened: false, nowPlaying: null, canProject: false, serverId: null, clockOffset: 0, theme: "cozy", open: false, loungeLayout: null };
+const EMPTY: State = { roomId: null, connectionId: null, participants: [], speaking: [], deafened: false, nowPlaying: null, canProject: false, serverId: null, clockOffset: 0, theme: "cozy", open: false, loungeLayout: null, locale: "en" };
 const post = (message: Record<string, unknown>) => {
   try {
     (window as any).webkit?.messageHandlers?.hoffle?.postMessage(JSON.stringify(message));
@@ -49,6 +51,13 @@ const post = (message: Record<string, unknown>) => {
 };
 const api: Record<string, (value: any) => void> = {};
 
+// The room words itself with tNow, which follows the provider: read the language here too, so that
+// the room is drawn again as soon as the provider has taken it up.
+function Localised(props: any) {
+  useI18n();
+  return createElement(LivingRoomView, props);
+}
+
 function Bridge() {
   const [state, setState] = useState<State>(EMPTY);
   const [diceRoll, setDiceRoll] = useState<any>(null);
@@ -56,6 +65,8 @@ function Bridge() {
   api.dice = setDiceRoll;
   // The home this server chose (classic or an apartment), told on each render as the web shell does.
   syncLoungeLayout(state.loungeLayout);
+  // The language the app is in, where the provider looks for it (it reads once, so it is keyed by locale).
+  try { localStorage.setItem("hoffle_locale", state.locale); } catch { /* session only */ }
   // The theme the room dresses for (useRoomTheme reads data-custom-theme-id).
   useEffect(() => {
     const root = document.documentElement;
@@ -86,7 +97,7 @@ function Bridge() {
   }, [report]);
   useEffect(() => post({ t: "ready" }), []);
   if (!room.open) return null;
-  return createElement(LivingRoomView, {
+  return createElement(I18nProvider, { key: state.locale }, createElement(Localised, {
     room,
     participants: state.participants,
     connectionId: state.connectionId,
@@ -106,7 +117,7 @@ function Bridge() {
     boardGameId: null,
     onPlayBoardGame: () => post({ t: "notice", message: "Open DeepPixel from the games button to play." }),
     serverId: state.serverId,
-  });
+  }));
 }
 
 void fetch("/hangout/", { credentials: "include" })

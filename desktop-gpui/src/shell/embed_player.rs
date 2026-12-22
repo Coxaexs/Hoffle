@@ -306,6 +306,7 @@ impl Shell {
             || self.prompts.edit.is_some()
             || self.prompts.follow.is_some()
             || self.prompts.email.is_some()
+            || self.guest_form_open()
             || self.e2ee_dialog_open()
     }
 

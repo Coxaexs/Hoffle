@@ -21,6 +21,7 @@ pub(super) enum Tab {
     Privacy,
     Activities,
     Voice,
+    Sounds,
     Appearance,
     Language,
     Notifications,
@@ -50,12 +51,16 @@ fn nav() -> Vec<(String, Vec<NavItem>)> {
                 item(Tab::Password, t("userSettings.tab.password"), "shield-check", "Username, email, password and account security"),
                 item(Tab::Privacy, t("privacy.tab"), "lock", &t("privacy.navDesc")),
                 item(Tab::Activities, t("userSettings.tab.activities"), "activity", "Status sharing, games and Spotify"),
-            ],
+            ]
+            .into_iter()
+            .chain(super::settings_invites::CAN_INVITE.load(std::sync::atomic::Ordering::Relaxed).then(|| item(Tab::Invites, t("userSettings.tab.invites"), "share-2", "Manage server invites and links")))
+            .collect(),
         ),
         (
             t("userSettings.group.app"),
             vec![
-                item(Tab::Voice, t("userSettings.tab.voice"), "mic", "Mic, speakers, mic test, camera and sounds"),
+                item(Tab::Voice, t("userSettings.tab.voice"), "mic", "Mic, speakers, mic test and camera"),
+                item(Tab::Sounds, t("userSettings.tab.sounds"), "volume-2", "Join, leave, mute and other call sounds"),
                 item(Tab::Appearance, t("userSettings.tab.appearance"), "palette", "Themes, colours and extras"),
                 item(Tab::Language, t("settings.nav.language"), "languages", &t("settings.nav.language.desc")),
                 item(Tab::Notifications, t("userSettings.tab.notifications"), "bell", "Desktop, phone and email digest"),
@@ -64,10 +69,6 @@ fn nav() -> Vec<(String, Vec<NavItem>)> {
                 item(Tab::Dice, t("userSettings.tab.dice"), "dices", "3D dice styles, materials, textures, and roll sound physics"),
                 item(Tab::CustomCss, t("userSettings.tab.customUiCss"), "sparkles", "Personal client-side UI styling"),
             ],
-        ),
-        (
-            t("userSettings.group.server"),
-            if super::settings_invites::CAN_INVITE.load(std::sync::atomic::Ordering::Relaxed) { vec![item(Tab::Invites, t("userSettings.tab.invites"), "share-2", "Manage server invites and links")] } else { Vec::new() },
         ),
         (
             t("userSettings.group.community"),
@@ -86,14 +87,14 @@ fn anchors(tab: Tab) -> Vec<(String, usize)> {
         Tab::Password => vec![(t("account.username").into(), 0), (t("account.email").into(), 1), (t("account.password").into(), 2), (t("header.e2eeBackupTitle").into(), 6), (t("account.deleteTitle").into(), 7)],
         Tab::Privacy => vec![(t("privacy.dmTitle"), 0), (t("privacy.streamerTitle"), 1)],
         Tab::Voice => vec![
-            (t("settings.voice.devices"), 0),
-            (t("settings.voice.micTest"), 1),
+            (t("settings.voice.microphone"), 0),
+            (t("settings.voice.speakers"), 1),
             (t("settings.voice.inputMode"), 2),
+            (t("settings.voice.noiseSuppression"), 3),
             (t("settings.voice.video"), 5),
-            (t("settings.voiceSounds.title"), 6),
-            (t("settings.voice.keybinds"), 7),
-            (t("settings.voice.spatialAudio"), 8),
-            (t("settings.voice.connection"), 9),
+            (t("settings.voice.keybinds"), 6),
+            (t("settings.voice.spatialAudio"), 7),
+            (t("settings.voice.connection"), 8),
         ],
         Tab::Appearance => vec![(t("appearance.tab.installed"), 100), (t("appearance.tab.community"), 101), (t("appearance.tab.look"), 102), (t("appearance.tab.extras"), 103)],
         _ => Vec::new(),
@@ -110,21 +111,29 @@ pub struct Access {
     /// "hover", "always" or "still".
     pub name_motion: String,
     pub motion: bool,
+    /// Trackpad ticks (haptics.rs).
+    pub haptics: bool,
+    /// The other Mac touches (src/mac/).
+    pub dock_bounce: bool,
+    pub media_keys: bool,
+    pub menu_bar: bool,
+    pub low_power: bool,
 }
 
 impl Default for Access {
     fn default() -> Self {
-        Self { chat_font_size: 16, underline_links: false, display_name_styles: true, name_motion: "hover".into(), motion: true }
+        Self { chat_font_size: 16, underline_links: false, display_name_styles: true, name_motion: "hover".into(), motion: true, haptics: true, dock_bounce: true, media_keys: true, menu_bar: true, low_power: true }
     }
 }
 
 fn access_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("accessibility.json"))
+    Some(crate::config_dir()?.join("accessibility.json"))
 }
 
 pub fn load_access() -> Access {
     let access: Access = access_path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     crate::rich::UNDERLINE_LINKS.store(access.underline_links, std::sync::atomic::Ordering::Relaxed);
+    crate::haptics::set_enabled(access.haptics);
     access
 }
 
@@ -141,7 +150,7 @@ pub(super) fn notify_setting() -> bool {
 }
 
 fn notify_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("notify"))
+    Some(crate::config_dir()?.join("notify"))
 }
 
 /// Streamer Mode: off, on while sharing the screen, or always (kept on this computer).
@@ -169,7 +178,7 @@ pub(super) fn streamer_active() -> bool {
 static STREAMER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 fn streamer_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("streamer-mode"))
+    Some(crate::config_dir()?.join("streamer-mode"))
 }
 
 pub(super) struct Settings {
@@ -241,7 +250,6 @@ pub(super) struct Settings {
     more_voice: bool,
     /// Which of the voice page's foldouts are open, the sounds list unfolded, a keybind being set.
     open_details: std::collections::HashSet<&'static str>,
-    sounds_more: bool,
     pub capturing_key: Option<&'static str>,
     /// Appearance: its sub-tab and the layout choices (kept on this computer).
     appearance_tab: &'static str,
@@ -437,7 +445,6 @@ impl Shell {
             mic: load_mic(),
             more_voice: false,
             open_details: Default::default(),
-            sounds_more: false,
             capturing_key: None,
             appearance_tab: "installed",
             community: None,
@@ -1335,6 +1342,7 @@ impl Shell {
             Tab::Licenses => self.render_licenses_page(s, window, cx),
             Tab::Activities => self.render_activities_page(s, window, cx),
             Tab::Voice => self.render_voice_page(s, window, cx),
+            Tab::Sounds => self.render_sounds_page(cx),
             Tab::Appearance => self.render_appearance_page(s, window, cx),
             Tab::Tts => self.render_tts_page(s, window, cx),
             Tab::Dice => self.render_dice_page(window, cx),
@@ -1360,7 +1368,7 @@ impl Shell {
                     ))
                     .child(div().pt(px(8.)).text_size(px(14.)).line_height(px(22.75)).text_color(rgb(0xd1d5dc)).child(t("help.guideLead")))
                     .child(div().flex().child(
-                        Self::discord_button("help-open".into(), &t("help.title"), false).h(px(38.)).bg(gpui::transparent_black()).text_color(Theme::ink()).hover(|s| s.bg(gpui::transparent_black())).on_click(cx.listener(|this, _, window, cx| {
+                        Self::discord_button("help-open".into(), &t("help.openGuide"), false).h(px(42.)).on_click(cx.listener(|this, _, window, cx| {
                             this.close_settings(window, cx);
                             this.open_help(window, cx);
                         })),
@@ -2598,6 +2606,7 @@ impl Shell {
     fn change_access(&mut self, change: impl FnOnce(&mut Access), cx: &mut Context<Self>) {
         change(&mut self.access);
         save_access(&self.access);
+        crate::haptics::set_enabled(self.access.haptics);
         crate::rich::UNDERLINE_LINKS.store(self.access.underline_links, std::sync::atomic::Ordering::Relaxed);
         // Message rows were measured with the old look.
         if let Some(list) = self.channel_id.as_ref().and_then(|c| self.messages.get(c)) {
@@ -2879,6 +2888,31 @@ impl Shell {
                     cx.notify();
                 })).into_any_element(),
             ));
+        // What only a Mac does.
+        let mut readability = readability;
+        if cfg!(target_os = "macos") {
+            type Flag = fn(&mut Access) -> &mut bool;
+            let rows: [(&str, &str, Flag); 5] = [
+                ("ac-haptics", "haptics", |a| &mut a.haptics),
+                ("ac-bounce", "dockBounce", |a| &mut a.dock_bounce),
+                ("ac-media", "mediaKeys", |a| &mut a.media_keys),
+                ("ac-menubar", "menuBar", |a| &mut a.menu_bar),
+                ("ac-lowpower", "lowPower", |a| &mut a.low_power),
+            ];
+            for (id, key, flag) in rows {
+                let on = *flag(&mut a.clone());
+                readability = readability.child(row(
+                    id,
+                    t(&format!("accessibilitySettings.{key}")),
+                    t(&format!("accessibilitySettings.{key}Desc")),
+                    Self::toggle(on).id(SharedString::from(format!("{id}-t"))).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
+                        this.change_access(|a| *flag(a) = !on, cx);
+                        crate::theme::set_low_power(this.access.low_power && crate::mac::power::low_power());
+                        crate::haptics::switched(!on);
+                    })).into_any_element(),
+                ));
+            }
+        }
         vec![preview.into_any_element(), readability.into_any_element()]
     }
 }
@@ -2899,13 +2933,6 @@ const PACKAGES: [(&str, &str, &str, &str, &str, &str, &str); 12] = [
     ("Cloudflare Wrangler & Workers", "Platform & Services", "Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0", "Cloudflare, Inc.", "Developer tooling and runtime environment for local and edge service orchestration.", "https://developers.cloudflare.com/workers/"),
 ];
 
-const AGPL_SUMMARY: [(&str, &str); 4] = [
-    ("settings.licenses.agpl1Title", "settings.licenses.agpl1Desc"),
-    ("settings.licenses.agpl2Title", "settings.licenses.agpl2Desc"),
-    ("settings.licenses.agpl3Title", "settings.licenses.agpl3Desc"),
-    ("settings.licenses.agpl4Title", "settings.licenses.agpl4Desc"),
-];
-
 const AGPL_TEXT: &str = "                    GNU AFFERO GENERAL PUBLIC LICENSE\n                       Version 3, 19 November 2007\n\n Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>\n Everyone is permitted to copy and distribute verbatim copies\n of this license document, but changing it is not allowed.\n\n                            Preamble\n\n  The GNU Affero General Public License is a free, copyleft license for\nsoftware and other kinds of works, specifically designed to ensure\ncooperation with the community in the case of network server software.\n\n  The GNU Affero General Public License is designed specifically to ensure\nthat, in such cases, the modified source code becomes available to the\ncommunity. It requires the operator of a network server to provide the\nsource code of the modified version running there to the users of that\nserver. Therefore, public use of a modified version, on a publicly\naccessible server, gives the public access to the source code of the\nmodified version.\n\nSection 13: Remote Network Interaction; Use with the GNU General Public License.\n  Notwithstanding any other provision of this License, if you modify the\nProgram, your modified version must prominently offer all users\ninteracting with it remotely through a computer network (if your version\nsupports such interaction) an opportunity to receive the Corresponding\nSource of your version by providing access to the Corresponding Source\nfrom a network server at no charge, through some standard or customary\nmeans of facilitating copying of software.\n\nThe complete license text is available in the root LICENSE file of this\nrepository, or online at: https://www.gnu.org/licenses/agpl-3.0.html";
 
 impl Shell {
@@ -2920,49 +2947,22 @@ impl Shell {
         let width = 772.;
         let link = |id: &str, url: &'static str| div().id(SharedString::from(id.to_string())).cursor_pointer().on_click(move |_, _, cx| cx.open_url(url));
         // The AGPL summaries, two to a row, each row as tall as its taller card.
-        let cell_w = (730. - 10.) / 2.;
         let text_lines = |text: &str, size: f32, weight: FontWeight, w: f32| -> usize {
             let mut face = gpui::font(crate::theme::ui_font());
             face.weight = weight;
             let mut wrapper = window.text_system().line_wrapper(face, px(size));
             wrapper.wrap_line(&[gpui::LineFragment::text(text)], px(w)).count() + 1
         };
-        let mut summary = div().mt(px(16.)).flex().flex_col().gap(px(10.));
-        for pair in AGPL_SUMMARY.chunks(2) {
-            let lines = pair.iter().map(|(_, d)| text_lines(&t(d), 11., FontWeight::NORMAL, cell_w - 22.)).max().unwrap_or(1);
-            let height = 10. + 16. + 4. + lines as f32 * 17.875 + 10. + 2.;
-            let mut row = div().flex().gap(px(10.));
-            for (title, desc) in pair {
-                row = row.child(
-                    div()
-                        .w(px(cell_w))
-                        .h(px(height))
-                        .p(px(10.))
-                        .rounded(px(8.))
-                        .bg(Hsla::from(rgb(0x232428)).opacity(0.8))
-                        .border_1()
-                        .border_color(edge.opacity(0.4))
-                        .flex()
-                        .flex_col()
-                        .child(div().flex().items_center().gap(px(6.)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(0xf2f3f5)).child(ui::icon("shield-check", 14., blurple)).child(t(title)))
-                        .child(div().mt(px(4.)).text_size(px(11.)).line_height(px(17.875)).text_color(muted).child(t(desc))),
-                );
-            }
-            summary = summary.child(row);
-        }
         let open = s.agpl_open;
         let hero = div()
             .relative()
             .flex_none()
             .w(px(width))
-            .p(px(20.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(blurple.opacity(0.3))
-            .overflow_hidden()
+            .pb(px(20.))
+            .border_b_1()
+            .border_color(edge.opacity(0.6))
             .flex()
             .flex_col()
-            .child(ui::css_background("linear-gradient(135deg, rgba(88, 101, 242, 0.1), #2b2d31 50%, #1e1f22)", 12.))
             .child(
                 div()
                     .relative()
@@ -2974,7 +2974,6 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(12.))
-                            .child(div().size(px(44.)).flex_none().rounded(px(12.)).bg(blurple).flex().items_center().justify_center().child(ui::icon("scale", 24., gpui::white())))
                             .child(
                                 div()
                                     .flex()
@@ -2986,14 +2985,14 @@ impl Shell {
                                             .items_center()
                                             .gap(px(8.))
                                             .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(t("settings.licenses.platformTitle")))
-                                            .child(div().px(px(8.)).py(px(2.)).rounded(px(4.)).bg(blurple.opacity(0.3)).border_1().border_color(blurple.opacity(0.5)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(0xa5b4fc)).child("GNU AGPLv3")),
+                                            .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(0x949ba4)).child("GNU AGPLv3")),
                                     )
                                     .child(div().text_size(px(12.)).line_height(px(16.)).text_color(muted).child(t("settings.licenses.copyright"))),
                             ),
                     )
                     .child(
                         div().flex().child(
-                            link("lic-source", "https://github.com/Coxaexs/huddle")
+                            link("lic-source", "https://github.com/Coxaexs/Hoffle")
                                 .px(px(12.))
                                 .py(px(6.))
                                 .rounded(px(8.))
@@ -3026,7 +3025,6 @@ impl Shell {
                         gpui::StyledText::new(text).with_highlights([(lead.len()..lead.len() + name.len(), gpui::HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() })])
                     }),
             )
-            .child(summary.relative())
             .child(
                 div()
                     .relative()
@@ -3213,7 +3211,7 @@ impl Shell {
                         div()
                             .flex()
                             .flex_col()
-                            .child(div().flex().items_center().gap(px(6.)).text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(ui::icon("heart", 15., rgb(0xff6467))).child(t("settings.licenses.thirdPartyTitle")))
+                            .child(div().flex().items_center().gap(px(6.)).text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(t("settings.licenses.thirdPartyTitle")))
                             .child(div().text_size(px(12.)).line_height(px(16.)).text_color(muted).child(t("settings.licenses.thirdPartySub"))),
                     )
                     .child(
@@ -3241,11 +3239,11 @@ impl Shell {
 
 /// `huddle-share-activity` / apps (localStorage on the web): on unless turned off, kept on this computer.
 fn sharing_flag(which: &str) -> bool {
-    dirs::config_dir().map(|d| d.join("Hoffle Lite").join(format!("share-{which}"))).and_then(|p| std::fs::read_to_string(p).ok()).is_none_or(|s| s.trim() != "off")
+    crate::config_dir().map(|d| d.join(format!("share-{which}"))).and_then(|p| std::fs::read_to_string(p).ok()).is_none_or(|s| s.trim() != "off")
 }
 
 fn set_sharing_flag(which: &str, on: bool) {
-    if let Some(dir) = dirs::config_dir().map(|d| d.join("Hoffle Lite")) {
+    if let Some(dir) = crate::config_dir() {
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join(format!("share-{which}")), if on { "on" } else { "off" });
     }
@@ -3450,15 +3448,13 @@ impl Shell {
         let indigo300: Hsla = rgb(0xa3b3ff).into();
         let mut doing = div()
             .mt(px(16.))
-            .p(px(12.))
-            .rounded(px(8.))
-            .bg(Hsla::from(rgb(0x1e1a4d)).opacity(0.2))
-            .border_1()
-            .border_color(Hsla::from(rgb(0x7c86ff)).opacity(0.3))
+            .pt(px(12.))
+            .border_t_1()
+            .border_color(rgba(0xffffff1a))
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().flex().items_center().gap(px(8.)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(indigo300).child(ui::icon("gamepad-2", 14., indigo300)).child(t("settings.activities.whatDoing")));
+            .child(div().flex().items_center().gap(px(8.)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(rgb(0xe5e7eb)).child(ui::icon("gamepad-2", 14., rgb(0xe5e7eb))).child(t("settings.activities.whatDoing").upper()));
         doing = match current {
             Some(a) => {
                 let manual = a.get("manual").and_then(Value::as_bool).unwrap_or(false);
@@ -3495,15 +3491,13 @@ impl Shell {
             let line = |text: String, color: Hsla| div().text_size(px(12.)).line_height(px(16.)).text_color(color).child(text);
             let mut card = div()
                 .mt(px(16.))
-                .p(px(12.))
-                .rounded(px(8.))
-                .bg(Hsla::from(rgb(0x1e1a4d)).opacity(0.2))
-                .border_1()
-                .border_color(Hsla::from(rgb(0x7c86ff)).opacity(0.3))
+                .pt(px(12.))
+            .border_t_1()
+            .border_color(rgba(0xffffff1a))
                 .flex()
                 .flex_col()
                 .gap(px(8.))
-                .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(indigo300).child(t("play.steam.title").upper()))
+                .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(rgb(0xe5e7eb)).child(t("play.steam.title").upper()))
                 .child(line(t("play.steam.blurb"), gray400));
             card = if linked {
                 card.child(
@@ -3558,20 +3552,17 @@ impl Shell {
             out.push(card.into_any_element());
         }
         if s.share_music {
-            let green400: Hsla = rgb(0x05df72).into();
             let linked = self.me.lastfm_username.clone().filter(|n| !n.is_empty());
             out.push(
                 div()
                     .mt(px(16.))
-                    .p(px(12.))
-                    .rounded(px(8.))
-                    .bg(Hsla::from(rgb(0x032e15)).opacity(0.2))
-                    .border_1()
-                    .border_color(Hsla::from(rgb(0x00c758)).opacity(0.3))
+                    .pt(px(12.))
+            .border_t_1()
+            .border_color(rgba(0xffffff1a))
                     .flex()
                     .flex_col()
                     .gap(px(12.))
-                    .child(div().flex().items_center().gap(px(8.)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(green400).child(ui::icon("activity", 14., green400)).child(t("settings.activities.spotifySyncTitle")))
+                    .child(div().flex().items_center().gap(px(8.)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(rgb(0xe5e7eb)).child(ui::icon("activity", 14., rgb(0xe5e7eb))).child(t("settings.activities.spotifySyncTitle").upper()))
                     .child(
                         div()
                             .flex()
@@ -3676,7 +3667,7 @@ fn ptt_label(key: &str) -> String {
 }
 
 fn mic_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("mic.json"))
+    Some(crate::config_dir()?.join("mic.json"))
 }
 
 pub fn load_mic() -> MicPrefs {
@@ -3862,8 +3853,13 @@ impl Shell {
 
     fn render_voice_page(&self, s: &Settings, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let muted: Hsla = Theme::muted().into();
-        // `.field-label`'s 4px top margin collapses into the 22px between sections; only the first shows it.
-        let field_label = |text: &str, first: bool| div().when(first, |d| d.mt(px(4.))).text_size(px(11.)).line_height(px(16.5)).font_weight(FontWeight::EXTRA_BOLD).text_color(rgb(0xc9cad2)).child(text.upper());
+        // `.vs-section`: one group per device, a rule and room between groups (settings-simple.css).
+        let group = |first: bool| {
+            div().flex_none().flex().flex_col().pb(px(24.)).when(first, |d| d.pt(px(4.))).when(!first, |d| d.pt(px(20.)).border_t_1().border_color(Theme::line()))
+        };
+        let heading = |text: String| div().mb(px(10.)).text_size(px(15.)).line_height(px(22.5)).font_weight(FontWeight::BOLD).text_color(Theme::ink()).child(text);
+        // `.vs-section .appearance-switch`: a flat row, no box.
+        let flat_row = |id: &str| div().id(SharedString::from(id.to_string())).py(px(10.)).flex().items_center().justify_between().cursor_pointer();
         let small_label = |text: &str| div().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(muted).child(text.to_string());
         let strong = |text: &str| div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(Theme::ink()).child(text.to_string());
         let small = |text: String| div().text_size(px(12.8)).line_height(px(19.2)).text_color(muted).child(text);
@@ -3873,51 +3869,22 @@ impl Shell {
             all.extend(list);
             all
         };
-        let half = (772. - 12.) / 2.;
         let mut out = Vec::new();
-        // Devices.
+        // Microphone, with its test right under it.
         out.push(
-            div()
-                .flex_none()
-                .mb(px(22.))
-                .flex()
-                .flex_col()
-                .child(field_label(&t("settings.voice.devices"), true))
+            group(true)
+                .child(heading(t("settings.voice.microphone")))
+                .child(self.select_box(
+                    "input",
+                    s.audio.input.clone().unwrap_or_default(),
+                    with_default(inputs),
+                    772.,
+                    std::rc::Rc::new(|this, v, cx| this.change_audio(|a| a.input = (!v.is_empty()).then_some(v), cx)),
+                    cx,
+                ))
                 .child(
                     div()
-                        .mt(px(6.))
-                        .flex()
-                        .gap(px(12.))
-                        .child(div().pt(px(10.)).flex().flex_col().gap(px(7.)).child(small_label(&t("settings.voice.inputDevice"))).child(self.select_box(
-                            "input",
-                            s.audio.input.clone().unwrap_or_default(),
-                            with_default(inputs),
-                            half,
-                            std::rc::Rc::new(|this, v, cx| this.change_audio(|a| a.input = (!v.is_empty()).then_some(v), cx)),
-                            cx,
-                        )))
-                        .child(div().pt(px(10.)).flex().flex_col().gap(px(7.)).child(small_label(&t("settings.voice.outputDevice"))).child(self.select_box(
-                            "output",
-                            s.audio.output.clone().unwrap_or_default(),
-                            with_default(outputs),
-                            half,
-                            std::rc::Rc::new(|this, v, cx| this.change_audio(|a| a.output = (!v.is_empty()).then_some(v), cx)),
-                            cx,
-                        ))),
-                )
-                .into_any_element(),
-        );
-        // Mic test: playing the mic back is not in this app yet.
-        out.push(
-            div()
-                .flex_none()
-                .mb(px(22.))
-                .flex()
-                .flex_col()
-                .child(field_label(&t("settings.voice.micTest"), false))
-                .child(
-                    div()
-                        .mt(px(6.))
+                        .mt(px(12.))
                         .flex()
                         .items_center()
                         .gap(px(14.))
@@ -3946,19 +3913,32 @@ impl Shell {
                             })
                         }),
                 )
-                .child(Self::hint(if self.mic_checking() { format!("{}{}", t("settings.voice.micTestHearing"), t("settings.voice.micTestHeadphones")) } else { t("settings.voice.micTestIdle") }))
+                .child(Self::hint(if self.mic_checking() { format!("{}{}", t("settings.voice.micTestHearing"), t("settings.voice.micTestHeadphones")) } else { t("settings.voice.micTestIdle") }).mt(px(8.)))
                 .when(!self.mic_error().is_empty(), |d| d.child(div().mt(px(6.)).text_size(px(12.)).text_color(rgb(0xff8f93)).child(self.mic_error().to_string())))
                 .into_any_element(),
         );
+        out.push(
+            group(false)
+                .child(heading(t("settings.voice.speakers")))
+                .child(self.select_box(
+                    "output",
+                    s.audio.output.clone().unwrap_or_default(),
+                    with_default(outputs),
+                    772.,
+                    std::rc::Rc::new(|this, v, cx| this.change_audio(|a| a.output = (!v.is_empty()).then_some(v), cx)),
+                    cx,
+                ))
+                .into_any_element(),
+        );
         // Input mode.
-        let mut modes = div().mt(px(6.)).mb(px(10.)).flex().gap(px(8.));
+        let mut modes = div().mb(px(10.)).flex().gap(px(8.));
         for (mode, label) in [("voice", t("settings.voice.mode.activity")), ("ptt", t("settings.voice.mode.ptt")), ("always", t("settings.voice.mode.open"))] {
             let on = s.mic.input_mode == mode;
             modes = modes.child(
                 div()
                     .id(SharedString::from(format!("mode-{mode}")))
                     .flex_1()
-                    .h(px(44.))
+                    .h(px(39.))
                     .rounded(px(10.))
                     .border_1()
                     .border_color(if on { Hsla::from(Theme::lavender()) } else { Theme::line().into() })
@@ -3966,7 +3946,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(16.))
+                    .text_size(px(14.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(if on { rgb(0x15121f) } else { Theme::ink() })
                     .cursor_pointer()
@@ -3976,20 +3956,13 @@ impl Shell {
         }
         let auto = s.mic.auto_sensitivity;
         out.push(
-            div()
-                .flex_none()
-                .mb(px(22.))
-                .flex()
-                .flex_col()
-                .child(field_label(&t("settings.voice.inputMode"), false))
+            group(false)
+                .child(heading(t("settings.voice.inputMode")))
                 .child(modes)
                 // Voice activity: the sensitivity switch; push to talk: the key; always on: a hint.
                 .when(s.mic.input_mode == "voice", |d| {
                     d.child(
-                        Self::switch_box("mic-auto-sens")
-                            .items_center()
-                            .justify_between()
-                            .cursor_pointer()
+                        flat_row("mic-auto-sens")
                             .child(div().flex().flex_col().gap(px(2.)).child(strong(&t("settings.voice.autoSensitivity"))).child(small(t("settings.voice.autoSensitivityDesc").into())))
                             .child(Self::checkbox(auto))
                             .on_click(cx.listener(|this, _, _, cx| this.change_mic(|m| m.auto_sensitivity = !m.auto_sensitivity, cx))),
@@ -3999,7 +3972,8 @@ impl Shell {
                     let v = s.mic.sensitivity;
                     d.child(
                         div()
-                            .mt(px(10.))
+                            .mt(px(12.))
+                            .mb(px(4.))
                             .flex()
                             .flex_col()
                             .gap(px(6.))
@@ -4013,8 +3987,6 @@ impl Shell {
                         // `.ptt-key-button`
                         div()
                             .id("ptt-key")
-                            // 6px under the mode row, which already leaves 5px less here than the web's.
-                            .mt(px(1.))
                             .w_full()
                             .px(px(12.))
                             .py(px(9.))
@@ -4049,13 +4021,9 @@ impl Shell {
             _ => t("settings.voice.noiseHint.voice"),
         };
         out.push(
-            div()
-                .flex_none()
-                .mb(px(22.))
-                .flex()
-                .flex_col()
-                .child(field_label(&t("settings.voice.noiseSuppression"), false))
-                .child(div().mt(px(7.)).child(self.select_box(
+            group(false)
+                .child(heading(t("settings.voice.noiseSuppression")))
+                .child(div().child(self.select_box(
                     "suppression",
                     suppression,
                     SUPPRESSION.iter().map(|(v, l)| (v.to_string(), t(l))).collect(),
@@ -4067,13 +4035,14 @@ impl Shell {
                     }),
                     cx,
                 )))
-                .child(Self::hint(hint).mt(px(1.)))
+                .child(Self::hint(hint).mt(px(8.)))
                 .into_any_element(),
         );
         // More voice options.
         let open = s.more_voice;
         let mut more = div()
             .flex_none()
+            .mt(px(8.))
             .mb(px(22.))
             .rounded(px(12.))
             .bg(rgba(0x1a162899))
@@ -4163,105 +4132,26 @@ impl Shell {
             list
         };
         out.push(
-            div()
-                .flex_none()
-                .mb(px(22.))
-                .flex()
-                .flex_col()
-                .child(field_label(&t("settings.voice.video"), false))
-                .child(div().mt(px(10.)).child(small_label(&t("settings.voice.camera"))))
-                .child(div().mt(px(7.)).child(self.select_box("camera", s.audio.camera.clone().unwrap_or_default(), cameras, 772., std::rc::Rc::new(|this, v, cx| this.change_audio(|a| a.camera = (!v.is_empty()).then_some(v), cx)), cx)))
+            group(false)
+                .child(heading(t("settings.voice.video")))
+                .child(small_label(&t("settings.voice.camera")))
+                .child(div().mt(px(6.)).child(self.select_box("camera", s.audio.camera.clone().unwrap_or_default(), cameras, 772., std::rc::Rc::new(|this, v, cx| this.change_audio(|a| a.camera = (!v.is_empty()).then_some(v), cx)), cx)))
                 .child(
-                    Self::switch_box("vid-audio")
-                        .mt(px(13.))
-                        .items_center()
-                        .justify_between()
-                        .cursor_pointer()
+                    flat_row("vid-audio")
+                        .mt(px(6.))
                         .child(div().flex().flex_col().gap(px(2.)).child(strong(&t("settings.voice.shareAudio"))).child(small(t("settings.voice.shareAudioDesc").into())))
                         .child(Self::checkbox(s.mic.screen_audio))
                         .on_click(cx.listener(|this, _, _, cx| this.change_mic(|m| m.screen_audio = !m.screen_audio, cx))),
                 )
                 .into_any_element(),
         );
-        // Sounds: each cue with a preview and its switch; four, then the rest folded.
-        let shown = if s.sounds_more { crate::sounds::SOUNDS.len() } else { 4 };
-        let mut list = div().mt(px(6.)).flex().flex_col();
-        let sound_row = |id: &'static str, label: &'static str, cx: &mut Context<Self>| {
-            let on = crate::sounds::is_on(id);
-            div()
-                .py(px(11.))
-                .border_b_1()
-                .border_color(Theme::line())
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(12.))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.))
-                        .child(div().text_size(px(14.)).line_height(px(21.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).child(label))
-                        .child(
-                            div()
-                                .id(SharedString::from(format!("snd-pre-{id}")))
-                                .text_size(px(12.5))
-                                .line_height(px(18.75))
-                                .text_color(Theme::lavender())
-                                .cursor_pointer()
-                                .hover(|s| s.underline())
-                                .child(t("settings.voiceSounds.preview"))
-                                .on_click(move |_, _, _| crate::sounds::preview(id)),
-                        ),
-                )
-                .child(Self::toggle(on).w(px(40.)).id(SharedString::from(format!("snd-{id}"))).cursor_pointer().on_click(cx.listener(move |_, _, _, cx| {
-                    crate::sounds::set_on(id, !crate::sounds::is_on(id));
-                    cx.notify();
-                })))
-        };
-        for (id, label) in crate::sounds::SOUNDS.iter().take(4) {
-            list = list.child(sound_row(id, label, cx));
-        }
-        let hidden = crate::sounds::SOUNDS.len() - 4;
-        list = list.child(
-            div()
-                .id("snd-more")
-                .group("snd-more")
-                .py(px(11.))
-                .border_b_1()
-                .border_color(Theme::line())
-                .flex()
-                .items_center()
-                .justify_between()
-                .cursor_pointer()
-                .child(div().text_size(px(14.)).line_height(px(21.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).child(if s.sounds_more { tv("settings.voiceSounds.hide", &[("count", &(hidden).to_string())]) } else { tv("settings.voiceSounds.showMore", &[("count", &(hidden).to_string())]) }))
-                .child(
-                    div()
-                        .size(px(34.))
-                        .rounded(px(8.))
-                        .bg(rgba(0x211d2eb8))
-                        .group_hover("snd-more", |s| s.bg(Theme::line()))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(ui::icon(if s.sounds_more { "chevron-up" } else { "chevron-down" }, 18., Theme::ink())),
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(s) = this.settings.as_mut() {
-                        s.sounds_more = !s.sounds_more;
-                        cx.notify();
-                    }
-                })),
-        );
-        for (id, label) in crate::sounds::SOUNDS.iter().take(shown).skip(4) {
-            list = list.child(sound_row(id, label, cx));
-        }
-        out.push(div().flex_none().mb(px(22.)).flex().flex_col().child(field_label(&t("settings.voiceSounds.title"), false)).child(list).into_any_element());
         // Foldouts: keybinds, spatial audio, connection.
         let foldout = |key: &'static str, title: &str, open: bool, body: gpui::Div, cx: &mut Context<Self>| {
             div()
                 .flex_none()
-                .mb(px(10.))
+                // `.vs-more`: 8px between them, 8px under the video group.
+                .when(key == "keybinds", |d| d.mt(px(8.)))
+                .mb(px(8.))
                 .rounded(px(12.))
                 .bg(rgba(0x1a162899))
                 .border_1()
@@ -4366,15 +4256,57 @@ impl Shell {
                 .justify_between()
                 .cursor_pointer()
                 .child(div().flex().flex_col().gap(px(2.)).child(strong(&t("settings.voice.tableMode"))).child(small(t("settings.voice.tableModeDesc").into())))
-                .child(Self::checkbox(false))
-                .on_click(cx.listener(|this, _, _, cx| this.settings_note("Spatial audio is not in this app yet.", cx))),
+                .child(Self::checkbox(self.table_audio_on()))
+                .on_click(cx.listener(|this, _, _, cx| this.set_table_mode(!this.table_audio_on(), cx))),
         );
         out.push(foldout("spatial", &t("settings.voice.spatialAudio"), s.open_details.contains("spatial"), spatial, cx));
         let connection = self.render_relay(cx);
         out.push(foldout("connection", &t("settings.voice.connection"), s.open_details.contains("connection"), connection, cx));
-        out.push(Self::hint(t("settings.voice.footnote")).flex_none().mt(px(8.)).opacity(0.8).into_any_element());
+        out.push(Self::hint(t("settings.voice.footnote")).flex_none().mt(px(10.)).opacity(0.8).into_any_element());
         let _ = window;
         out
+    }
+
+    /// Settings → Sounds (voice-sounds.tsx): every call sound with a preview and its switch.
+    fn render_sounds_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut list = div().flex().flex_col();
+        for (id, label) in crate::sounds::SOUNDS.iter() {
+            let (id, label): (&'static str, &'static str) = (id, label);
+            let on = crate::sounds::is_on(id);
+            list = list.child(
+                div()
+                    .py(px(11.))
+                    .border_b_1()
+                    .border_color(Theme::line())
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(div().text_size(px(14.)).line_height(px(21.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).child(label))
+                            .child(
+                                div()
+                                    .id(SharedString::from(format!("snd-pre-{id}")))
+                                    .text_size(px(12.5))
+                                    .line_height(px(18.75))
+                                    .text_color(Theme::lavender())
+                                    .cursor_pointer()
+                                    .hover(|s| s.underline())
+                                    .child(t("settings.voiceSounds.preview"))
+                                    .on_click(move |_, _, _| crate::sounds::preview(id)),
+                            ),
+                    )
+                    .child(Self::toggle(on).w(px(40.)).id(SharedString::from(format!("snd-{id}"))).cursor_pointer().on_click(cx.listener(move |_, _, _, cx| {
+                        crate::sounds::set_on(id, !crate::sounds::is_on(id));
+                        cx.notify();
+                    }))),
+            );
+        }
+        vec![div().flex_none().pt(px(12.)).flex().flex_col().child(Self::hint(t("settings.voiceSounds.lead"))).child(div().mt(px(2.)).child(list)).into_any_element()]
     }
 }
 
@@ -4939,7 +4871,7 @@ impl Settings {
 }
 
 fn extras_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("extras.json"))
+    Some(crate::config_dir()?.join("extras.json"))
 }
 
 fn load_extras() -> std::collections::HashMap<String, bool> {
@@ -5231,7 +5163,7 @@ impl Default for TtsPrefs {
 }
 
 fn tts_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("tts.json"))
+    Some(crate::config_dir()?.join("tts.json"))
 }
 
 /// Whether /tts messages are read aloud on this computer (on unless turned off).
@@ -5294,6 +5226,7 @@ impl Shell {
             .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                 let b = spot.get();
                 let share = (f32::from(e.position.x - b.origin.x) / f32::from(b.size.width)).clamp(0., 1.);
+                crate::haptics::edge(share);
                 on_set(this, share, cx);
             }))
     }

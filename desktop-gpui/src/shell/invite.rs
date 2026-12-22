@@ -29,8 +29,10 @@ enum Sending {
 pub(super) struct InviteDialog {
     server_id: String,
     server_name: String,
-    /// The text channel people land in.
+    /// The channel people land in: a text channel, or a voice room they join.
     channel: Option<(String, String)>,
+    /// A voice room: members can be sent the link too, to pull them into the call.
+    invite_members: bool,
     friends: Option<Vec<crate::model::Friend>>,
     search: Entity<TextInput>,
     /// (code, maxUses, uses)
@@ -105,7 +107,9 @@ impl Shell {
     pub(super) fn open_invite(&mut self, channel_id: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(server) = self.server().cloned() else { return };
         let channel_id = channel_id.or_else(|| self.channel_id.clone());
-        let channel = channel_id.and_then(|id| server.channels.iter().find(|c| c.id == id && c.kind != "voice").map(|c| (c.id.clone(), c.name.clone())));
+        let landing = channel_id.and_then(|id| server.channels.iter().find(|c| c.id == id && (c.is_text() || c.is_voice())));
+        let invite_members = landing.is_some_and(|c| c.is_voice());
+        let channel = landing.map(|c| (c.id.clone(), c.name.clone()));
         let search = cx.new(|cx| {
             TextInput::new(t("inviteModal.search"), cx).look(Look { size: 13., line_height: 19.5, height: 19.5, color: gpui::white(), placeholder: rgb(0x92909e).into() })
         });
@@ -119,6 +123,7 @@ impl Shell {
             server_id: server.id.clone(),
             server_name: server.name.clone(),
             channel,
+            invite_members,
             friends: None,
             search,
             invite: None,
@@ -334,7 +339,7 @@ impl Shell {
                 .child(div().flex_1().child(d.search.clone()));
 
             // Friends you can still invite first, then those already here.
-            let members: std::collections::HashSet<&str> = self.members.get(&d.server_id).into_iter().flatten().map(|m| m.id.as_str()).collect();
+            let members: std::collections::HashSet<&str> = self.members.get(&d.server_id).into_iter().flatten().filter(|_| !d.invite_members).map(|m| m.id.as_str()).collect();
             let query = d.search.read(cx).text().trim().to_lowercase();
             let mut list = div().id("inv-list").max_h(px(340f32.min(f32::from(window.viewport_size().height) * 0.42))).overflow_y_scroll().mx(px(-4.)).pr(px(4.)).flex().flex_col();
             let empty = |text: AnyElement| div().p(px(18.)).flex().justify_center().text_center().text_size(px(12.)).line_height(px(18.)).text_color(muted).child(text);

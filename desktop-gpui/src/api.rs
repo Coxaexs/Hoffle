@@ -571,9 +571,22 @@ impl Client {
     pub fn dms(&self) -> Result<Vec<crate::model::DmConversation>> {
         #[derive(Deserialize)]
         struct Dms {
-            conversations: Vec<crate::model::DmConversation>,
+            conversations: Vec<Value>,
         }
-        let mut list = self.get::<Dms>("/api/dms")?.conversations;
+        // One conversation the client can't read (a field the server changed) must not empty the
+        // whole list: skip it and say so in the debug log.
+        let mut list: Vec<crate::model::DmConversation> = self
+            .get::<Dms>("/api/dms")?
+            .conversations
+            .into_iter()
+            .filter_map(|raw| match serde_json::from_value(raw) {
+                Ok(dm) => Some(dm),
+                Err(err) => {
+                    crate::trace(format!("dms: skipped a conversation: {err}"));
+                    None
+                }
+            })
+            .collect();
         crate::e2ee::set_dm_channels(list.iter().map(|d| d.channel_id.clone()));
         for dm in &mut list {
             if crate::e2ee::is_encrypted(&dm.last_message) {
@@ -986,7 +999,7 @@ pub mod store {
     }
 
     fn path() -> Option<PathBuf> {
-        Some(dirs::config_dir()?.join("Hoffle Lite").join("session.json"))
+        Some(crate::config_dir()?.join("session.json"))
     }
 
     pub fn load() -> Saved {

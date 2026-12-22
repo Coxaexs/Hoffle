@@ -42,7 +42,8 @@ mod mac {
         static REGISTER: Once = Once::new();
         REGISTER.call_once(|| {
             let mut decl = ClassDecl::new("HoffleRegionWebView", class!(WKWebView)).expect("class");
-            for name in ["rx", "ry", "rw", "rh"] {
+            // `h*`: a hole in the box that clicks fall through (something of the app's shows there).
+            for name in ["rx", "ry", "rw", "rh", "hx", "hy", "hw", "hh"] {
                 decl.add_ivar::<f64>(name);
             }
             // Whether the last hit test landed inside the region: only then may a click give the
@@ -56,7 +57,9 @@ mod mac {
                     let flipped: BOOL = if parent == nil { YES } else { msg_send![parent, isFlipped] };
                     let bounds: NSRect = if parent == nil { NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.)) } else { msg_send![parent, bounds] };
                     let y = if flipped == YES { point.y } else { bounds.size.height - point.y };
-                    let inside = !(point.x < rx || point.x > rx + rw || y < ry || y > ry + rh);
+                    let (hx, hy, hw, hh): (f64, f64, f64, f64) = (*this.get_ivar("hx"), *this.get_ivar("hy"), *this.get_ivar("hw"), *this.get_ivar("hh"));
+                    let holed = hw > 0. && point.x >= hx && point.x <= hx + hw && y >= hy && y <= hy + hh;
+                    let inside = !(holed || point.x < rx || point.x > rx + rw || y < ry || y > ry + rh);
                     #[allow(invalid_reference_casting)]
                     let me = &mut *(this as *const Object as *mut Object);
                     me.set_ivar::<BOOL>("inside", if inside { YES } else { NO });
@@ -278,6 +281,20 @@ mod mac {
                 view.set_ivar::<f64>("ry", y as f64);
                 view.set_ivar::<f64>("rw", w as f64);
                 view.set_ivar::<f64>("rh", h as f64);
+            }
+        }).unwrap_or_default()
+    }
+
+        /// For `with_region` views: clicks inside this box go to the app (the page clips its own
+        /// drawing there). A zero box is no hole.
+        pub fn set_hole(&self, x: f32, y: f32, w: f32, h: f32) {
+        crate::objc_guard::run("webview.rs set_hole", move || {
+            unsafe {
+                let view = &mut *self.view;
+                view.set_ivar::<f64>("hx", x as f64);
+                view.set_ivar::<f64>("hy", y as f64);
+                view.set_ivar::<f64>("hw", w as f64);
+                view.set_ivar::<f64>("hh", h as f64);
             }
         }).unwrap_or_default()
     }
@@ -539,6 +556,7 @@ impl ClipHost {
 #[cfg(not(target_os = "macos"))]
 impl WebOverlay {
     pub fn set_region(&self, _: f32, _: f32, _: f32, _: f32) {}
+    pub fn set_hole(&self, _: f32, _: f32, _: f32, _: f32) {}
     pub fn parent_size(&self) -> (f32, f32) {
         (0., 0.)
     }

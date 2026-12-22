@@ -331,7 +331,7 @@ fn date_text(iso: &str) -> String {
 
 /// Unlock sounds, kept on this computer (achievementSoundEnabled).
 fn sound_path() -> Option<std::path::PathBuf> {
-    Some(dirs::config_dir()?.join("Hoffle Lite").join("achievement-sound"))
+    Some(crate::config_dir()?.join("achievement-sound"))
 }
 
 pub(super) fn sound_on() -> bool {
