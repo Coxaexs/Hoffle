@@ -408,6 +408,12 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     acceptAttachment(event.dataTransfer.files);
   }
 
+  /** An invite that names a voice room: open it and join it. */
+  function openVoiceInvite(channelId: string, kind: string) {
+    setStageChannelId(channelId);
+    if (voice.channelId !== channelId) void voice.join(channelId, { startMuted: kind === "stage" });
+  }
+
   const {
     leaveServer,
     joinServerDirect,
@@ -465,10 +471,7 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     leaveVoice: voice.leave,
     showCustomPrompt,
     showCustomConfirm,
-    openVoiceInvite: (channelId, kind) => {
-      setStageChannelId(channelId);
-      if (voice.channelId !== channelId) void voice.join(channelId, { startMuted: kind === "stage" });
-    },
+    openVoiceInvite,
   });
 
   joinServerDirectRef.current = joinServerDirect;
@@ -550,7 +553,7 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     dismissedTagAt, setDismissedTagAt, tagQuery, dmMembers, mentionMatches, mentionActive,
     pickMention, emojiShortcodeMatch, emojiMatches, emojiActive, emojiIndex, setEmojiIndex,
     pickEmojiShortcode, onComposerKeyDown, pickCommand, acceptAttachment, chooseAttachment,
-    onChannelDragOver, onChannelDrop, leaveServer, joinServerDirect, joinServerByCode,
+    onChannelDragOver, onChannelDrop, leaveServer, joinServerDirect, joinServerByCode, openVoiceInvite,
     createChannel, changeChannelKind, renderKindMenu, renameChannel,
     editChannelTopic, editChannelSlowmode, toggleChannelNsfw, editChannelBitrate, toggleChannelSoundboard,
     editChannelRegion, deleteChannel, editServer, toggleCategory, addCategory, renameCategory,
