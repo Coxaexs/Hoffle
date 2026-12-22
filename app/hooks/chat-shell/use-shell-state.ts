@@ -159,13 +159,8 @@ export function useShellState() {
   } | null>(null);
   const [quickSoundboardOpen, setQuickSoundboardOpen] = useState(false);
   /** Channel id currently being dragged in the sidebar, for reordering. */
-  const [dragChannelId, setDragChannelId] = useState<string | null>(null);
   /** Server id currently being dragged on the rail, for reordering. */
-  const [dragServerId, setDragServerId] = useState<string | null>(null);
   /** Where a dragged server would land: between icons, or merged into one. */
-  const [serverDropHint, setServerDropHint] = useState<
-    { id: string; mode: "before" | "merge" } | null
-  >(null);
   const [serverFolders, setServerFolders] = useState<ServerFolder[]>([]);
   /** Folders shown open on the rail; remembered per device. */
   const [openFolders, setOpenFolders] = useState<Set<string>>(() => {
@@ -1412,8 +1407,8 @@ export function useShellState() {
     setStageChannelId, voiceChatOpen, setVoiceChatOpenState, setVoiceChatOpen, voiceChatSinksRef,
     subscribeVoiceChat, emitVoiceChat, pipDismissed, setPipDismissed, voiceViewMode,
     setVoiceViewMode, focusedStreamInfo, setFocusedStreamInfo, quickSoundboardOpen,
-    setQuickSoundboardOpen, dragChannelId, setDragChannelId, dragServerId, setDragServerId,
-    serverDropHint, setServerDropHint, serverFolders, setServerFolders, openFolders,
+    setQuickSoundboardOpen,
+    serverFolders, setServerFolders, openFolders,
     setOpenFolders, folderMenu, setFolderMenu, collapsedCats, setCollapsedCats, messages,
     setMessages, messagesRef, rawUnread, setUnread, pins, setPins, pinsOpen, setPinsOpen,
     mentionsOpen, setMentionsOpen, savedOpen, setSavedOpen, savedList, savedIds, loadSaved,

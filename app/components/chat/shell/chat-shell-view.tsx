@@ -37,7 +37,7 @@ export function renderChatShell(s: ChatShellViewState) {
   const {
     activeChannel, activeChannelId, activeServer, addCategory, applyTheme, autoIdleRef, autoReply,
     canCreateServerInvites, canManageChannels, canManageServer, canOpenServerSettings,
-    categoryDropProps, channelLayout, channelPrefs, collapsedCats, collapsedGroups,
+    channelLayout, channelPrefs, collapsedCats, collapsedGroups,
     createContactGroup, currentVoiceChannel, deleteCategory, deleteContactGroup,
     dmCall, dmUnreadTotal, emojiMap, hoverCard, hoverTimer, hub, inDmHome, joinServerDirect,
     kindMenu, markServerRead, memberFilterQuery, members, membersById, membersOpen, membersWidth, mentionsOpen,
@@ -362,7 +362,6 @@ export function renderChatShell(s: ChatShellViewState) {
         nextEvent={nextEvent}
         setEventsOpen={setEventsOpen}
         serverEvents={serverEvents}
-        categoryDropProps={categoryDropProps}
         channelLayout={channelLayout}
         renderChannel={renderChannel}
         renderTalkRoom={renderTalkRoom}

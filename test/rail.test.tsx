@@ -23,8 +23,6 @@ function railServer(props: Partial<React.ComponentProps<typeof RailServer>> = {}
     isActive: false,
     unread: {},
     voiceRooms: {},
-    dragging: false,
-    dropMode: null,
     dragProps: {},
     onOpen: vi.fn(),
     onMenu: vi.fn(),
@@ -58,13 +56,13 @@ describe("RailServer", () => {
     expect(container.querySelector(".rail-unread-pill")).toBeNull();
   });
 
-  it("opens its menu on right-click, and reflects drag state", () => {
-    const { onMenu, container } = railServer({ dragging: true, dropMode: "merge" });
+  it("opens its menu on right-click, and passes drag handlers on", () => {
+    const onPointerDown = vi.fn();
+    const { onMenu, container } = railServer({ dragProps: { onPointerDown } });
     fireEvent.contextMenu(screen.getByRole("button", { name: "Dragon Club" }), { clientX: 10, clientY: 20 });
     expect(onMenu).toHaveBeenCalledWith(10, 20);
-    const item = container.querySelector(".rail-item")!;
-    expect(item.className).toContain("dragging");
-    expect(item.className).toContain("drop-merge");
+    fireEvent.pointerDown(container.querySelector(".rail-item")!);
+    expect(onPointerDown).toHaveBeenCalled();
   });
 
   it("has no accessibility violations", async () => {
@@ -82,8 +80,6 @@ describe("RailFolder", () => {
       open: false,
       activeServerId: null,
       unread: {},
-      dropMerge: false,
-      dropProps: {},
       onToggle: vi.fn(),
       onMenu: vi.fn(),
       renderServer: (s: PublicServer) => <span key={s.id} data-testid="server">{s.name}</span>,
@@ -106,9 +102,9 @@ describe("RailFolder", () => {
     expect(screen.getAllByTestId("server").map((n) => n.textContent)).toEqual(["Alpha", "Beta"]);
   });
 
-  it("highlights a merge drop", () => {
-    const { container } = folder({ dropMerge: true });
-    expect(container.querySelector(".rail-item")?.className).toContain("drop-merge");
+  it("marks its tile as a drop target", () => {
+    const { container } = folder();
+    expect(container.querySelector("[data-reorder-folder]")?.getAttribute("data-reorder-folder")).toBe("f1");
   });
 });
 
