@@ -10,7 +10,7 @@ import * as THREE from "three";
 import type { RoomTheme } from "../hooks/use-living-room";
 import { TABLETOP, TABLE_CENTRE, TABLE_RADIUS } from "../lib/living-room";
 import { addPropList, TABLETOP_PROPS } from "./living-room-props";
-import { LOOKS, box, canvasTexture, candle, cushion, floorMaterial, glowTexture, mat, plant, plasterOver, seeded, tagSeat, wallTexture, woodMaterial, type BuiltRoom, type Look } from "./living-room-scene";
+import { box, canvasTexture, candle, cushion, floorMaterial, glowTexture, mat, plant, plasterOver, seeded, tagSeat, wallTexture, woodMaterial, lookOf, type BuiltRoom, type Look } from "./living-room-scene";
 import { mergeStatics } from "./living-room-fx";
 import { dress, fabric } from "./room-surfaces";
 import { ThingKit } from "./room-things";
@@ -378,7 +378,7 @@ function pendant(look: Look, scale: number, drop: number) {
 }
 
 export function buildTabletop(theme: RoomTheme): BuiltRoom {
-  const look = LOOKS[theme];
+  const look = lookOf(theme);
   const root = new THREE.Group();
   const ceiling = new THREE.Group();
   root.add(ceiling);

@@ -34,7 +34,7 @@ import { CLUB, CLUB_BAR, CLUB_DANCE_FLOOR, CLUB_DECKS, CLUB_DJ_SEAT, CLUB_HALF_X
 import type { ClubMoodName, ClubShow } from "../lib/club-lights";
 import { DEFAULT_DESK, type ClubColour } from "@/lib/club-desk";
 import type { RoomQuality } from "./room-post";
-import { LOOKS, box, canvasTexture, cushion, glowTexture, mat, tagSeat, type BuiltRoom } from "./living-room-scene";
+import { box, canvasTexture, cushion, glowTexture, mat, tagSeat, lookOf, type BuiltRoom } from "./living-room-scene";
 import { mergeStatics } from "./living-room-fx";
 import { dress, fabric } from "./room-surfaces";
 import { residentDj, type ClubSkin } from "@/lib/club-skins";
@@ -292,7 +292,7 @@ function smokeTexture(seed = 3) {
 }
 
 export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom & { club: ClubRig } {
-  const look = LOOKS[theme];
+  const look = lookOf(theme);
   const root = new THREE.Group();
   const glow = glowTexture();
   const disposables: Array<{ dispose: () => void }> = [glow];

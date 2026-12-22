@@ -22,7 +22,7 @@ import { CIRCLES, LOUNGE_BAR, LOUNGE_RECORDS, LOUNGE_SEATS, LOUNGE_WINDOW_Z, NOO
 export interface Look {
   floor: [string, string]; // plank, grain
   wall: [string, string]; // base, pattern
-  wallPattern: "stripes" | "damask" | "code" | "panels" | "blocks" | "y2k" | "grime" | "hull";
+  wallPattern: "stripes" | "damask" | "code" | "panels" | "blocks" | "y2k" | "grime" | "hull" | "dots";
   wainscot: string;
   trim: string;
   ceiling: string;
@@ -132,6 +132,16 @@ export const LOOKS: Record<RoomTheme, Look> = {
 };
 
 /* ---------- procedural textures ---------- */
+
+/**
+ * A look worn instead of every theme's own while it is set: the Doodle theme's
+ * crayon room (room-doodle.ts). Set before a venue is built, like the surface style.
+ */
+let lookOverride: Look | null = null;
+export function setRoomLook(look: Look | null) {
+  lookOverride = look;
+}
+export const lookOf = (theme: RoomTheme): Look => lookOverride ?? LOOKS[theme];
 
 export function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
   const canvas = document.createElement("canvas");
@@ -344,6 +354,17 @@ export function wallTexture(look: Look) {
       }
       ctx.fillStyle = "#7fc8ff";
       ctx.fillRect(0, 168, 256, 3);
+    } else if (look.wallPattern === "dots") {
+      // Sketchbook wallpaper: little hand-dotted spots in staggered rows, none quite round.
+      const rand = seeded(42);
+      ctx.fillStyle = accent;
+      for (let y = 16, row = 0; y < 256; y += 32, row++) {
+        for (let x = (row % 2) * 16 + 8; x < 256; x += 32) {
+          ctx.beginPath();
+          ctx.ellipse(x + (rand() - 0.5) * 3, y + (rand() - 0.5) * 3, 2.6 + rand(), 2.2 + rand(), rand() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     } else if (look.wallPattern === "panels") {
       ctx.strokeStyle = accent;
       ctx.lineWidth = 4;
@@ -898,7 +919,7 @@ export interface BuiltRoom {
 }
 
 export function buildRoom(theme: RoomTheme): BuiltRoom {
-  const look = LOOKS[theme];
+  const look = lookOf(theme);
   const root = new THREE.Group();
   const ceiling = new THREE.Group();
   root.add(ceiling);
@@ -3449,7 +3470,7 @@ export function buildRoom(theme: RoomTheme): BuiltRoom {
 
 /** Ambient light for the room: low, so lamps and fire do the work. */
 export function roomAmbience(theme: RoomTheme): THREE.Object3D[] {
-  const look = LOOKS[theme];
+  const look = lookOf(theme);
   const hemi = new THREE.HemisphereLight(look.hemi[0], look.hemi[1], look.hemi[2]);
   // Soft moon/daylight through the window.
   const night = (theme !== "cozy" && theme !== "minecraft" && theme !== "y2k") || isNight();
