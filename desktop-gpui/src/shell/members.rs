@@ -318,6 +318,7 @@ fn group_label(text: String) -> impl IntoElement {
 impl gpui::Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_badge();
+        self.topbar_track();
         self.players_tick(window);
         self.speech_tick(window, cx);
         self.qa_tick(cx);
@@ -364,6 +365,7 @@ impl gpui::Render for Shell {
             && self.channel_id.as_ref().is_some_and(|c| self.messages.contains_key(c))
             // With HOFFLE_DEV_JOIN, once in that call. Several commands are split by ";;".
             && (std::env::var_os("HOFFLE_DEV_JOIN").is_none() || self.call.is_some())
+            && dev_roll_due()
             && !DEV_ROLL.swap(true, std::sync::atomic::Ordering::Relaxed)
         {
             for one in command.split(";;") {
@@ -610,7 +612,8 @@ impl gpui::Render for Shell {
             self.dev_botmenu_done = true;
             let n: Vec<f32> = spec.split(',').filter_map(|v| v.trim().parse().ok()).collect();
             if let [x, y] = n[..] {
-                self.open_bot_menu(super::bot_menu::BotKind::Music, gpui::point(px(x), px(y)), cx);
+                let kind = if std::env::var_os("WP2_DND").is_some() { super::bot_menu::BotKind::Dnd } else { super::bot_menu::BotKind::Music };
+                self.open_bot_menu(kind, gpui::point(px(x), px(y)), cx);
             }
         }
         // Development: HOFFLE_DEV_DRAFT=<text> types that into the composer once (never sends).
@@ -629,6 +632,12 @@ impl gpui::Render for Shell {
             if std::env::var_os("HOFFLE_DEV_DRAFT_RUN").is_some() {
                 self.send_composer(cx);
             }
+        }
+        // Development: HOFFLE_DEV_KEYS, key presses into this window (whisper.rs).
+        if self.channel_id.as_ref().is_some_and(|c| self.messages.contains_key(c)) {
+            super::whisper::dev_keys(window, cx);
+            #[cfg(target_os = "macos")]
+            super::profile_card::dev_clicks(window, cx);
         }
         // Development: HOFFLE_DEV_SETTINGS=<n> opens Settings on its n-th page.
         if let Ok(n) = std::env::var("HOFFLE_DEV_SETTINGS")
@@ -1238,11 +1247,13 @@ impl gpui::Render for Shell {
             (true, true) => { panels.extend(members); panels.extend(centre); panels.push(side); }
         }
         }
-        div()
-            .size_full()
+        // The window: the top bar above the panels (topbar.rs), the panels and overlays in the rest.
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .flex()
-            .bg(Theme::rail_bg())
-            .text_color(Theme::ink())
             // Customize's tray takes the bottom 280px (`--customize-h`).
             .when(self.widgets_customizing(), |d| d.pb(px(280.)))
             .children(self.render_backdrop_fx(window, cx))
@@ -1546,8 +1557,23 @@ impl gpui::Render for Shell {
                     this.close_profile(cx);
                     cx.stop_propagation();
                 }
-            }))
+            }));
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(Theme::rail_bg())
+            .text_color(Theme::ink())
+            .child(self.render_topbar(cx))
+            .child(body)
     }
 }
 
 use gpui::Focusable as _;
+
+/// HOFFLE_DEV_ROLL_AFTER=<secs> (tests): HOFFLE_DEV_ROLL waits that long after it first could run.
+fn dev_roll_due() -> bool {
+    static FIRST: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let wait = std::env::var("HOFFLE_DEV_ROLL_AFTER").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    FIRST.get_or_init(std::time::Instant::now).elapsed() >= std::time::Duration::from_secs(wait)
+}

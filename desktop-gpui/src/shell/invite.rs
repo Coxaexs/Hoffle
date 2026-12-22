@@ -262,7 +262,7 @@ impl Shell {
             div().id(id).flex_none().size(px(26.)).p(px(4.)).rounded(px(6.)).cursor_pointer().hover(|s| s.bg(rgba(0xffffff14))).child(ui::icon(icon, 18., muted))
         };
         let title = if d.editing { t("inviteModal.settings") } else { tv("inviteModal.title", &[("server", &d.server_name)]) };
-        let mut heading = div().min_w_0().flex().flex_col().child(div().text_size(px(18.)).line_height(px(27.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(title));
+        let mut heading = div().min_w_0().flex().flex_col().child(div().text_size(px(18.)).line_height(px(27.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(title));
         if !d.editing && let Some((_, name)) = &d.channel {
             heading = heading.child(
                 div()
@@ -389,7 +389,7 @@ impl Shell {
                                         .min_w_0()
                                         .flex()
                                         .flex_col()
-                                        .child(div().truncate().text_size(px(15.)).line_height(px(22.5)).font_weight(FontWeight::SEMIBOLD).text_color(gpui::white()).child(f.name().to_string()))
+                                        .child(div().truncate().text_size(px(15.)).line_height(px(22.5)).font_weight(FontWeight::SEMIBOLD).text_color(crate::theme::skin_white()).child(f.name().to_string()))
                                         .child(div().truncate().text_size(px(12.)).line_height(px(18.)).text_color(muted).child(f.username.clone())),
                                 )
                                 .child(
@@ -426,7 +426,7 @@ impl Shell {
             } else if link.is_empty() {
                 div().text_color(muted).child("…").into_any_element()
             } else {
-                div().truncate().text_color(gpui::white()).child(link.clone()).into_any_element()
+                div().truncate().text_color(crate::theme::skin_white()).child(link.clone()).into_any_element()
             };
             let green: Hsla = rgb(0x3ba55d).into();
             let copy_bg: Hsla = if copied { green } else { rgb(0x5865f2).into() };

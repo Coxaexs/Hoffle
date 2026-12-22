@@ -95,6 +95,11 @@ impl Arrange {
     }
 }
 
+/// The ring round the tile a server would merge into, `out` pixels outside its parent.
+pub(super) fn merge_ring(size: f32, out: f32) -> gpui::Div {
+    div().absolute().top(px(-out)).left(px(-out)).size(px(size)).rounded(px(15.)).border_3().border_color(Theme::lavender())
+}
+
 fn middle(span: (f32, f32)) -> f32 {
     (span.0 + span.1) / 2.
 }
@@ -225,16 +230,16 @@ impl Shell {
         Some(RailSpot::Move { before: next.map(|n| n.anchor.clone()), folder, line })
     }
 
-    pub(super) fn channel_drag_move(&mut self, event: &DragMoveEvent<DraggedChannel>, cx: &mut Context<Self>) {
+    pub(super) fn channel_drag_move(&mut self, event: &DragMoveEvent<DraggedChannel>, window: &Window, cx: &mut Context<Self>) {
         let id = event.drag(cx).id.clone();
-        let inside = self.arrange_move(id.clone(), false, event.bounds, event.event.position, cx);
+        let inside = self.arrange_move(id.clone(), false, event.bounds, event.event.position, window, cx);
         let spot = if inside { self.channel_spot(f32::from(event.event.position.y), &id) } else { None };
         self.set_channel_spot(spot, cx);
     }
 
-    pub(super) fn server_drag_move(&mut self, event: &DragMoveEvent<DraggedServer>, cx: &mut Context<Self>) {
+    pub(super) fn server_drag_move(&mut self, event: &DragMoveEvent<DraggedServer>, window: &Window, cx: &mut Context<Self>) {
         let id = event.drag(cx).id.clone();
-        let inside = self.arrange_move(id.clone(), true, event.bounds, event.event.position, cx);
+        let inside = self.arrange_move(id.clone(), true, event.bounds, event.event.position, window, cx);
         let spot = if inside { self.rail_spot(f32::from(event.event.position.y), &id) } else { None };
         self.set_rail_spot(spot, cx);
     }
@@ -264,12 +269,23 @@ impl Shell {
     }
 
     /// What every move of a drag does; true while the pointer is over the list.
-    fn arrange_move(&mut self, id: String, on_rail: bool, bounds: Bounds<Pixels>, at: gpui::Point<Pixels>, cx: &mut Context<Self>) -> bool {
+    fn arrange_move(&mut self, id: String, on_rail: bool, bounds: Bounds<Pixels>, at: gpui::Point<Pixels>, window: &Window, cx: &mut Context<Self>) -> bool {
         if self.arrange.dragged != id {
             self.arrange.dragged = id;
             cx.notify();
         }
         if self.arrange.escape.is_none() {
+            // HOFFLE_DEV_ARRANGE_ESC=<secs> (tests): Escape that long after the first drag began.
+            if let Some(secs) = std::env::var("HOFFLE_DEV_ARRANGE_ESC").ok().and_then(|v| v.parse::<f32>().ok()) {
+                let handle = window.window_handle();
+                cx.spawn(async move |_, cx| {
+                    cx.background_executor().timer(Duration::from_secs_f32(secs)).await;
+                    if let Ok(key) = gpui::Keystroke::parse("escape") {
+                        handle.update(cx, |_, window, cx| window.dispatch_keystroke(key, cx)).ok();
+                    }
+                })
+                .detach();
+            }
             self.arrange.escape = Some(cx.intercept_keystrokes(|event, window: &mut Window, cx| {
                 if event.keystroke.key == "escape" && cx.has_active_drag() {
                     cx.stop_active_drag(window);

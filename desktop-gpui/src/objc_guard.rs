@@ -6,8 +6,14 @@
 pub fn run<R>(what: &str, f: impl FnOnce() -> R) -> Option<R> {
     use objc::{msg_send, sel, sel_impl};
     // SAFETY: the closure is only called once, inside the @try.
-    match unsafe { objc_exception::r#try(f) } {
-        Ok(value) => Some(value),
+    match unsafe { objc_exception::r#try(|| std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))) } {
+        Ok(Ok(value)) => Some(value),
+        Ok(Err(_)) => {
+            // objc's `exception` feature turns an exception inside msg_send! into a Rust panic; it is
+            // caught here, inside the @try, so it never unwinds through the C frame (an abort).
+            log(&format!("Objective-C exception (as a panic) in {what}"));
+            None
+        }
         Err(exception) => {
             let mut reason = String::new();
             if !exception.is_null() {
@@ -38,5 +44,15 @@ fn log(line: &str) {
     let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("crash.log")) {
         let _ = writeln!(file, "--- {at}\n{line}");
+    }
+}
+
+/// objc_exception::r#try that also survives objc's own exception-to-panic conversion (msg_send! with
+/// the `exception` feature panics, and a panic inside the C @try frame aborts the app).
+#[cfg(target_os = "macos")]
+pub unsafe fn try_objc<R>(f: impl FnOnce() -> R) -> Result<R, ()> {
+    match unsafe { objc_exception::r#try(|| std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))) } {
+        Ok(Ok(value)) => Ok(value),
+        _ => Err(()),
     }
 }

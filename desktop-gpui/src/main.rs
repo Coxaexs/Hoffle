@@ -284,7 +284,7 @@ fn main() {
                     titlebar: Some(TitlebarOptions {
                         title: Some("Hoffle".into()),
                         appears_transparent: true,
-                        traffic_light_position: Some(point(px(14.), px(14.))),
+                        traffic_light_position: Some(point(px(14.), px(20.))),
                     }),
                     window_min_size: Some(size(px(760.), px(480.))),
                     app_id: Some("online.hoffle.gpui".into()),

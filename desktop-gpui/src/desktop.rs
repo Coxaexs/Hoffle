@@ -285,7 +285,9 @@ mod mac {
                             let _ = s.try_send(TrayAction::Ptt(down));
                         }
                     }
-                } else if whisper >= 0 && key as i32 == whisper && WHISPER_HELD.swap(down, Ordering::Relaxed) != down {
+                // A release is passed on even if the press was in our own window (never seen here), or
+                // letting go in another app would leave the whisper held.
+                } else if whisper >= 0 && key as i32 == whisper && (WHISPER_HELD.swap(down, Ordering::Relaxed) != down || !down) {
                     if let Some(s) = SENDER.get() {
                         let _ = s.try_send(TrayAction::Whisper(down));
                     }
@@ -327,7 +329,7 @@ mod mac {
             ('e', 0x0E), ('r', 0x0F), ('y', 0x10), ('t', 0x11), ('o', 0x1F), ('u', 0x20), ('i', 0x22), ('p', 0x23), ('l', 0x25), ('j', 0x26), ('k', 0x28), ('n', 0x2D), ('m', 0x2E),
         ];
         const DIGITS: [u32; 10] = [0x1D, 0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19];
-        const FKEYS: [u32; 12] = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F];
+        const FKEYS: [u32; 20] = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F, 0x69, 0x6B, 0x71, 0x6A, 0x40, 0x4F, 0x50, 0x5A];
         let code = match key.as_str() {
             "space" => 0x31,
             "enter" | "return" => 0x24,

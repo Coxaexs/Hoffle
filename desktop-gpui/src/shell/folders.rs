@@ -315,7 +315,7 @@ impl Shell {
             .cursor_pointer()
             .when(!open, |d| d.bg(mix(color, 0.3, rgb(0x2b2d31))))
             .hover(|s| s.rounded(px(12.)))
-            .when(merge, |d| d.rounded(px(12.)).shadow(vec![gpui::BoxShadow { color: Theme::lavender().into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(3.) }]))
+            .when(merge, |d| d.child(super::arrange::merge_ring(50., 3.)))
             .tooltip(ui::tooltip(label))
             .child(if open { ui::icon("folder-filled", 20., color).into_any_element() } else { grid.into_any_element() })
             .when(!open && mentions > 0, |d| d.child(div().absolute().right(px(-2.)).bottom(px(-2.)).child(ui::rail_badge(mentions))))

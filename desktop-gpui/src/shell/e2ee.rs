@@ -100,6 +100,10 @@ impl Shell {
                         crate::e2ee::key_bundle(&client, &id, true)
                     })
                     .await;
+                // Not fetched: every render would ask again at once, so hold the next try back.
+                if bundle.is_none() {
+                    cx.background_executor().timer(std::time::Duration::from_secs(10)).await;
+                }
                 this.update(cx, |this, cx| {
                     if let Some(state) = this.prompts.e2ee.as_mut() {
                         state.fetching.remove(&channel);

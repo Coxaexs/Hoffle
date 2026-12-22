@@ -286,7 +286,7 @@ impl Shell {
                             .w(px(358.))
                             .flex()
                             .flex_col()
-                            .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(tv("follow.title", &[("channel", &follow.channel_name)])))
+                            .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(tv("follow.title", &[("channel", &follow.channel_name)])))
                             .child(div().mt(px(2.)).text_size(px(12.)).line_height(px(18.)).text_color(rgb(0xa19bb6)).child(t("follow.body"))),
                     ),
             )

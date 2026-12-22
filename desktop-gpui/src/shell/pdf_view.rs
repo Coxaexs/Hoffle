@@ -112,6 +112,8 @@ impl Shell {
             if self.pdf.ready
                 && let Some((url, name)) = self.pdf.pending.take()
             {
+                // The page dresses itself for the theme it is told (tools/theme-style.sh).
+                view.eval(&format!("document.documentElement.dataset.theme = {}", Value::from(crate::theme::active_theme())));
                 view.eval(&format!("window.__open({}, {})", Value::from(url), Value::from(name)));
             }
         }

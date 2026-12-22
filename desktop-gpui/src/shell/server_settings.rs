@@ -1622,7 +1622,7 @@ impl Shell {
                             .gap(px(12.))
                             .child(ui::icon("grip-vertical", 14., rgb(0x6d6f78)))
                             .child(ui::icon("shield", 16., color))
-                            .child(div().text_size(px(14.)).line_height(px(21.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(r.name.clone()))
+                            .child(div().text_size(px(14.)).line_height(px(21.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(r.name.clone()))
                             .children(icon_el),
                     )
                     .child(div().flex_1().flex().justify_center().child(div().flex().items_center().gap(px(4.)).text_size(px(16.)).line_height(px(24.)).text_color(ink).child(member_list.iter().filter(|m| has_role(m, &r.id)).count().to_string()).child(ui::icon("users", 14., ink))))

@@ -1026,7 +1026,7 @@ fn inked(c: Rgba) -> Rgba {
     let ink = |a: f32| Rgba { a, ..gpui::rgb(INK_LINE) };
     let l = (hi + lo) / 2.;
     // See-through: a veil over the page stays a veil, a lift or a well becomes a touch of ink.
-    if c.a < 0.95 {
+    if c.a < 0.8 {
         return if l > 0.8 { ink(c.a) } else if l < 0.15 { ink(if c.a > 0.55 { 0.35 } else { c.a * 0.22 }) } else { c };
     }
     let solid = |hex: u32| Rgba { a: c.a, ..gpui::rgb(hex) };

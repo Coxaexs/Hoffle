@@ -391,6 +391,9 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                         let _ = events.send(VoiceEvent::Disconnected("left".into())).await;
                     }
                     VoiceCmd::Mute(muted) => {
+                        if std::env::var_os("HOFFLE_DEV_VOICE_LOG").is_some() {
+                            log_err(format!("mic command: muted={muted} (in a call: {})", session.is_some()));
+                        }
                         if let Some(s) = &session {
                             if muted { s.mic.mute() } else { s.mic.unmute() }
                         }
@@ -570,6 +573,9 @@ async fn join(url: &str, token: &str, bitrate: u64, muted: bool, deafened: bool,
     // A listen-only seat (stage audience, timed out) has no publish right; stay in and listen.
     if let Err(err) = room.local_participant().publish_track(LocalTrack::Audio(mic.clone()), options).await {
         log_err(format!("microphone not published: {err}"));
+    }
+    if std::env::var_os("HOFFLE_DEV_VOICE_LOG").is_some() {
+        log_err(format!("joined: asked muted={muted}, track muted={}, enabled={}", mic.is_muted(), mic.rtc_track().enabled()));
     }
     let session = Session { room, mic, deafened, muted_for: Default::default(), volumes: Default::default(), stream_volumes: Default::default(), streams_muted: Default::default(), whisper: None, screens: Default::default(), camera: None, screen: None, say: None, audio, events: room_events };
     if deafened {

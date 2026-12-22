@@ -859,6 +859,8 @@ impl Shell {
                 .ok();
                 return;
             }
+            // Adding to an open Watch Together changes nothing on screen.
+            let show = (reels || what.is_empty()).then(|| room.clone());
             let result = cx
                 .background_executor()
                 .spawn(async move {
@@ -881,7 +883,12 @@ impl Shell {
                 })
                 .await;
             this.update(cx, |this, cx| match result {
-                Ok(text) => this.post_bot_message(text, json!({}), cx),
+                Ok(text) => {
+                    if let Some(room) = show {
+                        this.activity_open_when_ready(room, cx);
+                    }
+                    this.post_bot_message(text, json!({}), cx)
+                }
                 Err(e) => this.post_bot_message(error_text(&e, "Watch Together couldn't open."), json!({}), cx),
             })
             .ok();

@@ -1165,7 +1165,7 @@ impl Shell {
     }
 
     fn settings_nav_button(id: SharedString, icon: &'static str, label: String, active: bool) -> gpui::Stateful<gpui::Div> {
-        let color: Hsla = if active { gpui::white() } else { rgb(0xb5bac1).into() };
+        let color: Hsla = if active { crate::theme::skin_white() } else { rgb(0xb5bac1).into() };
         div()
             .id(id)
             .w_full()
@@ -2776,7 +2776,7 @@ impl Shell {
                     .font_weight(if chosen { FontWeight::BOLD } else { FontWeight::NORMAL })
                     .text_color(if chosen { indigo400 } else { gray400 })
                     .cursor_pointer()
-                    .hover(|s| s.text_color(gpui::white()))
+                    .hover(|s| s.text_color(crate::theme::skin_white()))
                     .child(format!("{mark}px"))
                     .on_click(cx.listener(move |this, _, _, cx| this.change_access(|a| a.chat_font_size = mark, cx))),
             );
@@ -2816,7 +2816,7 @@ impl Shell {
                     div()
                         .flex()
                         .flex_col()
-                        .child(div().text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(gpui::white()).child(title))
+                        .child(div().text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(crate::theme::skin_white()).child(title))
                         .child(div().text_size(px(12.)).line_height(px(16.)).text_color(gray400).child(desc)),
                 )
                 .child(control)
@@ -2836,7 +2836,7 @@ impl Shell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(if on { gpui::white() } else { gray400 })
                     .cursor_pointer()
-                    .when(!on, |d| d.hover(|s| s.text_color(gpui::white())))
+                    .when(!on, |d| d.hover(|s| s.text_color(crate::theme::skin_white())))
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| this.change_access(|a| a.name_motion = value.into(), cx))),
             );
@@ -2847,7 +2847,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child("Text Readability"))
+            .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child("Text Readability"))
             .child(
                 div()
                     .flex()
@@ -2992,7 +2992,7 @@ impl Shell {
                                             .flex()
                                             .items_center()
                                             .gap(px(8.))
-                                            .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(t("settings.licenses.platformTitle")))
+                                            .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(t("settings.licenses.platformTitle")))
                                             .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(0x949ba4)).child("GNU AGPLv3")),
                                     )
                                     .child(div().text_size(px(12.)).line_height(px(16.)).text_color(muted).child(t("settings.licenses.copyright"))),
@@ -3054,7 +3054,7 @@ impl Shell {
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(rgb(0xa5b4fc))
                             .cursor_pointer()
-                            .hover(|s| s.text_color(gpui::white()))
+                            .hover(|s| s.text_color(crate::theme::skin_white()))
                             .child(div().flex().items_center().gap(px(6.)).child(ui::icon("scale", 14., rgb(0xa5b4fc))).child(t(if open { "settings.licenses.hideFullAgpl" } else { "settings.licenses.readFullAgpl" })))
                             .child(ui::icon(if open { "chevron-up" } else { "chevron-down" }, 16., rgb(0xa5b4fc)))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -3191,7 +3191,7 @@ impl Shell {
                                         .items_center()
                                         .gap(px(4.))
                                         .text_color(muted)
-                                        .hover(|s| s.text_color(gpui::white()))
+                                        .hover(|s| s.text_color(crate::theme::skin_white()))
                                         .child(t("settings.licenses.visitProject"))
                                         .child(ui::icon("external-link", 11., muted)),
                                 ),
@@ -3219,7 +3219,7 @@ impl Shell {
                         div()
                             .flex()
                             .flex_col()
-                            .child(div().flex().items_center().gap(px(6.)).text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(t("settings.licenses.thirdPartyTitle")))
+                            .child(div().flex().items_center().gap(px(6.)).text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(t("settings.licenses.thirdPartyTitle")))
                             .child(div().text_size(px(12.)).line_height(px(16.)).text_color(muted).child(t("settings.licenses.thirdPartySub"))),
                     )
                     .child(
@@ -3690,6 +3690,10 @@ pub fn load_mic() -> MicPrefs {
     }
     if let Some(ms) = std::env::var("HOFFLE_MIC_DELAY").ok().and_then(|v| v.parse().ok()) {
         prefs.delay_ms = ms;
+    }
+    // HOFFLE_MIC_WHISPER_KEY=<key> (tests): the whisper key for this run.
+    if let Ok(key) = std::env::var("HOFFLE_MIC_WHISPER_KEY") {
+        prefs.whisper_key = key;
     }
     prefs
 }
@@ -4984,7 +4988,7 @@ impl Shell {
                             div()
                                 .flex()
                                 .justify_between()
-                                .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(f("name")))
+                                .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(f("name")))
                                 .when(!author.is_empty(), |d| d.child(div().text_size(px(10.)).line_height(px(15.)).text_color(gray400).child(tv("customize.by", &[("bot", &(author).to_string())])))),
                         )
                         .child(div().text_size(px(11.)).line_height(px(16.5)).text_color(gray400).child(ui::fit(window, &f("description"), FontWeight::NORMAL, 11., px(355.))))
@@ -5007,7 +5011,7 @@ impl Shell {
                                         .text_size(px(11.))
                                         .text_color(gray400)
                                         .cursor_pointer()
-                                        .hover(|s| s.text_color(gpui::white()))
+                                        .hover(|s| s.text_color(crate::theme::skin_white()))
                                         .child(ui::icon("copy", 12., gray400))
                                         .child(t("chat.invite.copyCode"))
                                         .on_click(cx.listener(move |this, _, _, cx| {

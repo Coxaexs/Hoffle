@@ -166,7 +166,7 @@ impl MicTest {
                     crate::trace(format!("mic test: device {device}, status {status}"));
                 }
             }
-            let format: id = match objc_exception::r#try(|| {
+            let format: id = match crate::objc_guard::try_objc(|| {
                 let f: id = msg_send![input_node, outputFormatForBus: 0usize];
                 f
             }) {
@@ -194,7 +194,7 @@ impl MicTest {
                     let _ = AudioUnitSetProperty(unit, 2000, 0, 0, &device as *const u32 as *const c_void, 4);
                 }
             }
-            let playing = play && objc_exception::r#try(|| {
+            let playing = play && crate::objc_guard::try_objc(|| {
                 let mixer: id = msg_send![out_engine, mainMixerNode];
                 let _: () = msg_send![out_engine, attachNode: player];
                 let _: () = msg_send![out_engine, connect: player to: mixer format: format];
@@ -251,7 +251,7 @@ impl MicTest {
                     for c in 0..channels as usize {
                         std::ptr::copy_nonoverlapping(*data.add(c), *target.add(c), frames as usize);
                     }
-                    let _ = objc_exception::r#try(|| {
+                    let _ = crate::objc_guard::try_objc(|| {
                         let _: () = msg_send![player_for_tap as id, scheduleBuffer: copy completionHandler: nil];
                     });
                 }
@@ -259,15 +259,18 @@ impl MicTest {
             })
             .copy();
             let mut error: id = nil;
-            let started = objc_exception::r#try(|| {
-                let _: () = msg_send![input_node, installTapOnBus: 0usize bufferSize: 1024u32 format: format block: &*tap];
+            let started = crate::objc_guard::try_objc(|| {
+                // nil = the bus's format at install time. The hardware rate can change between asking and
+                // installing (AirPods drop to a call rate when a voice room opens the mic), and a stale
+                // format makes AVAudioEngine throw. Buffers in another format just skip playback below.
+                let _: () = msg_send![input_node, installTapOnBus: 0usize bufferSize: 1024u32 format: nil block: &*tap];
                 let ok: bool = msg_send![in_engine, startAndReturnError: &mut error];
                 ok
             })
             .unwrap_or(false);
             std::mem::forget(tap);
             if !started {
-                let _ = objc_exception::r#try(|| {
+                let _ = crate::objc_guard::try_objc(|| {
                     let _: () = msg_send![input_node, removeTapOnBus: 0usize];
                 });
                 let _: () = msg_send![player, release];
@@ -289,7 +292,7 @@ impl Drop for MicTest {
         // SAFETY: balances `new` in start().
         unsafe {
             let input_node: id = msg_send![self.engine, inputNode];
-            let _ = objc_exception::r#try(|| {
+            let _ = crate::objc_guard::try_objc(|| {
                 let _: () = msg_send![input_node, removeTapOnBus: 0usize];
             });
             let _: () = msg_send![self.engine, stop];

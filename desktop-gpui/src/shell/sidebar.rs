@@ -305,7 +305,7 @@ impl Shell {
                     .child(super::arrange::measure(&self.arrange, format!("head:{}", category.id)))
                     .children(self.arrange.line(&format!("head:{}", category.id), 2., 0., cx))
                     .when(cx.has_active_drag() && self.arrange.channel.as_ref().is_some_and(|s| s.line.is_none() && s.category.as_deref() == Some(&category.id)), |d| {
-                        d.text_color(Theme::ink()).bg(Theme::hover()).rounded(px(8.)).shadow(vec![gpui::BoxShadow { color: Theme::lavender().into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(2.) }])
+                        d.text_color(Theme::ink()).bg(Theme::hover()).rounded(px(8.)).child(div().absolute().top_0().left_0().size_full().rounded(px(8.)).border_2().border_color(Theme::lavender()))
                     }),
             );
             if !collapsed {
@@ -1185,7 +1185,7 @@ impl Shell {
         if !self.can_arrange_channels() {
             return list;
         }
-        list.on_drag_move::<DraggedChannel>(cx.listener(|this, e: &gpui::DragMoveEvent<DraggedChannel>, _, cx| this.channel_drag_move(e, cx)))
+        list.on_drag_move::<DraggedChannel>(cx.listener(|this, e: &gpui::DragMoveEvent<DraggedChannel>, window, cx| this.channel_drag_move(e, window, cx)))
             .on_drop(cx.listener(|this, d: &DraggedChannel, _, cx| {
                 if let Some(spot) = this.arrange.channel.take() {
                     this.drop_channel(d.id.clone(), spot.category, spot.before, cx);

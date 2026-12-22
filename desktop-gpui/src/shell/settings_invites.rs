@@ -379,7 +379,7 @@ impl Shell {
                                         .flex()
                                         .items_baseline()
                                         .gap(px(4.))
-                                        .child(div().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::MEDIUM).text_color(gpui::white()).child(s(&u["displayName"])))
+                                        .child(div().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::MEDIUM).text_color(crate::theme::skin_white()).child(s(&u["displayName"])))
                                         .child(div().text_size(px(12.)).line_height(px(18.)).text_color(muted).child(format!("@{}", s(&u["username"])))),
                                 ),
                         )
@@ -398,7 +398,7 @@ impl Shell {
                     .border_color(line)
                     .flex()
                     .flex_col()
-                    .child(div().mb(px(4.)).text_size(px(15.)).line_height(px(22.5)).font_weight(FontWeight::SEMIBOLD).text_color(gpui::white()).child(t("settings.invites.permsTitle")))
+                    .child(div().mb(px(4.)).text_size(px(15.)).line_height(px(22.5)).font_weight(FontWeight::SEMIBOLD).text_color(crate::theme::skin_white()).child(t("settings.invites.permsTitle")))
                     .child(div().mb(px(12.)).text_size(px(13.)).line_height(px(19.5)).text_color(hint_color).child(t("settings.invites.permsDesc")))
                     .child(
                         div()

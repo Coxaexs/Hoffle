@@ -30,6 +30,8 @@ pub(super) struct Watch {
     queue: Value,
     /// /watch put a film on: show this room's stage on it at the next frame.
     open_room: Option<String>,
+    /// /watch or /reels opened an activity: the room's stage with the panel out.
+    open_activity: Option<String>,
     /// What was last told to the page, and where its box was.
     sent: Option<String>,
     rect: Option<String>,
@@ -83,6 +85,12 @@ impl Shell {
     pub(super) fn watch_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(room) = self.watch.open_room.take() {
             self.watch_stream(room, window, cx);
+        }
+        if let Some(room) = self.watch.open_activity.take() {
+            self.open_stage(room, window, cx);
+            if !self.activities.open {
+                self.toggle_activities(cx);
+            }
         }
         let room = self.living_room_for();
         if room != self.watch.room {
@@ -283,6 +291,12 @@ impl Shell {
     /// onWatchStarted: you put it on, so you are watching it.
     pub(super) fn watch_open_when_ready(&mut self, room: String, cx: &mut Context<Self>) {
         self.watch.open_room = Some(room);
+        cx.notify();
+    }
+
+    /// onActivity: the stage comes up on what /watch or /reels just opened.
+    pub(super) fn activity_open_when_ready(&mut self, room: String, cx: &mut Context<Self>) {
+        self.watch.open_activity = Some(room);
         cx.notify();
     }
 

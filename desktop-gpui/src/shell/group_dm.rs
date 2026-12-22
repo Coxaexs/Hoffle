@@ -346,7 +346,7 @@ impl Shell {
                             .flex()
                             .flex_col()
                             .child(
-                                div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(if adding {
+                                div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(if adding {
                                     tv("groupDmDialog.addTitleToGroup", &[("group", &dialog.group_name)])
                                 } else {
                                     t("groupDmDialog.createGroupTitle")
@@ -435,7 +435,7 @@ impl Shell {
                                     .flex_col()
                                     .min_w_0()
                                     .flex_1()
-                                    .child(div().truncate().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(gpui::white()).child(friend.display_name.clone()))
+                                    .child(div().truncate().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(crate::theme::skin_white()).child(friend.display_name.clone()))
                                     .child(div().truncate().text_size(px(11.)).line_height(px(16.5)).text_color(muted).child(if already { t("groupDmDialog.alreadyInGroup") } else { format!("@{}", friend.username) })),
                             ),
                     )

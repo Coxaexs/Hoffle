@@ -1022,7 +1022,7 @@ impl Shell {
                             .gap(px(8.))
                             .min_w_0()
                             .child(action("pip-back", "arrow-left", 14.).size(px(22.)).tooltip(ui::tooltip(t("voice.floating.returnChannel"))).on_click(cx.listener(move |this, _, window, cx| go_a(this, window, cx))))
-                            .child(div().min_w_0().truncate().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(channel_name)),
+                            .child(div().min_w_0().truncate().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(channel_name)),
                     )
                     .child(
                         div()

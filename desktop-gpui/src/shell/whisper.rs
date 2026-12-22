@@ -75,6 +75,20 @@ impl Shell {
         Some(format!("{}|{}", p.id, p.connection_id))
     }
 
+    /// Someone who left is no longer whispered to (use-voice.ts prunes the target and the latched seats
+    /// with the roster); switching rooms leaves all of them behind.
+    pub(super) fn whisper_tick(&mut self, cx: &mut Context<Self>) {
+        let here: Vec<String> = self.call.as_ref().and_then(|c| self.rooms.get(&c.channel_id)).map(|l| l.iter().map(|p| p.connection_id.clone()).collect()).unwrap_or_default();
+        let w = &mut self.extras.whisper;
+        if w.target.as_ref().is_some_and(|t| !here.contains(t)) {
+            w.target = None;
+        }
+        w.latched.retain(|c| here.contains(c));
+        if w.held || !w.latched.is_empty() || !w.sent.is_empty() {
+            self.whisper_sync(cx);
+        }
+    }
+
     /// Reconciles the restriction with what is wanted: restrict first, open the microphone after, and on
     /// release close it first and lift the restriction after.
     fn whisper_sync(&mut self, cx: &mut Context<Self>) {
@@ -82,6 +96,7 @@ impl Shell {
         if wanted == self.extras.whisper.sent {
             return;
         }
+        crate::trace(format!("whisper: now wanted for {} seat(s)", wanted.len()));
         let previous = std::mem::replace(&mut self.extras.whisper.sent, wanted.clone());
         self.extras.whisper.epoch += 1;
         let epoch = self.extras.whisper.epoch;
@@ -187,6 +202,7 @@ impl Shell {
         if self.extras.whisper.held == down {
             return;
         }
+        crate::trace(format!("whisper key {}", if down { "down" } else { "up" }));
         self.extras.whisper.held = down;
         self.whisper_sync(cx);
     }
@@ -343,3 +359,54 @@ impl Shell {
         )
     }
 }
+
+/// HOFFLE_DEV_KEYS="<seconds>:<key code>:down|up;…" (tests): key events handed straight to this
+/// window, so nothing is typed into whatever else is in front. Codes: 5 is G, 53 Escape.
+#[cfg(target_os = "macos")]
+pub(super) fn dev_keys(window: &gpui::Window, cx: &mut Context<Shell>) {
+    use cocoa::base::{id, nil};
+    use cocoa::foundation::{NSPoint, NSString};
+    use objc::{class, msg_send, sel, sel_impl};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let Ok(spec) = std::env::var("HOFFLE_DEV_KEYS") else { return };
+    if DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else { return };
+    let view = handle.ns_view.as_ptr() as id;
+    window
+        .spawn(cx, async move |cx| {
+            let mut waited = 0.;
+            for step in spec.split(';') {
+                let parts: Vec<&str> = step.split(':').collect();
+                let [at, code, dir] = parts.as_slice() else { continue };
+                let (Ok(at), Ok(code)) = (at.parse::<f32>(), code.parse::<u16>()) else { continue };
+                cx.background_executor().timer(Duration::from_secs_f32((at - waited).max(0.))).await;
+                waited = at;
+                let down = *dir == "down";
+                crate::trace(format!("dev key {code} {dir}"));
+                // Outside any update: the view's handlers borrow the app themselves.
+                unsafe {
+                    let ns_window: id = msg_send![view, window];
+                    let number: i64 = msg_send![ns_window, windowNumber];
+                    let text = NSString::alloc(nil).init_str(match code {
+                        53 => "\u{1b}",
+                        _ => "g",
+                    });
+                    let kind: u64 = if down { 10 } else { 11 };
+                    let event: id = msg_send![class!(NSEvent), keyEventWithType: kind location: NSPoint::new(0., 0.) modifierFlags: 0u64 timestamp: 0f64 windowNumber: number context: nil characters: text charactersIgnoringModifiers: text isARepeat: cocoa::base::NO keyCode: code];
+                    if down {
+                        let _: () = msg_send![view, keyDown: event];
+                    } else {
+                        let _: () = msg_send![view, keyUp: event];
+                    }
+                }
+            }
+        })
+        .detach();
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn dev_keys(_: &gpui::Window, _: &mut Context<Shell>) {}

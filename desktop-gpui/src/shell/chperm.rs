@@ -176,7 +176,7 @@ impl Shell {
             .child(
                 div()
                     .min_w_0()
-                    .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(tv("channelPerms.title", &[("channel", &p.name)])))
+                    .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(tv("channelPerms.title", &[("channel", &p.name)])))
                     .child(div().mt(px(2.)).text_size(px(12.)).line_height(px(18.)).text_color(rgb(0xa19bb6)).child(t("channelPerms.subtitle"))),
             )
             .child(div().id("cp-close").flex_none().size(px(24.)).p(px(4.)).rounded(px(6.)).cursor_pointer().hover(|s| s.bg(rgba(0xffffff14))).child(ui::icon("x", 16., quiet)).on_click(cx.listener(|this, _, _, cx| {

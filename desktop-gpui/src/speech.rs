@@ -192,7 +192,7 @@ impl Captioner {
             // A format clash (AirPods switching to call mode as the mic opens) raises an
             // Objective-C exception that would abort the app; treat it as "would not start".
             let mut error: id = nil;
-            let started = objc_exception::r#try(|| {
+            let started = crate::objc_guard::try_objc(|| {
                 let _: () = msg_send![input, installTapOnBus: 0usize bufferSize: 1024u32 format: nil block: &*tap];
                 let _: () = msg_send![engine, prepare];
                 let ok: bool = msg_send![engine, startAndReturnError: &mut error];

@@ -98,6 +98,7 @@ mod simple;
 mod simple_settings;
 mod switcher;
 mod help;
+mod topbar;
 mod role_picker;
 mod conn_modal;
 mod dmove;
@@ -589,6 +590,8 @@ pub struct Shell {
     stage: Option<stage::Stage>,
     /// Pins, saved, mentions and search.
     panels: side_panels::Panels,
+    /// The window's top bar: the places visited, for back and forward (topbar.rs).
+    topbar: topbar::TopBar,
     /// The profile card that is open.
     profile: Option<profile_card::OpenProfile>,
     profile_seq: u64,
@@ -649,7 +652,7 @@ impl Shell {
             }
             _ => {}
         });
-        let composer = cx.new(|cx| TextArea::new("Message", cx).text(14., 20.3).placeholder_color(crate::theme::skin_rgb(0x5a5275)));
+        let composer = cx.new(|cx| TextArea::new("Message", cx).text(14., 20.3).placeholder_color(if crate::theme::doodle() { gpui::rgb(0x9a93a8) } else { gpui::rgb(0x5a5275) }));
         // The friends view's fields: Enter sends, like their forms.
         // text-sm and text-xs, the placeholder at --muted 50%.
         let faint = gpui::Hsla::from(crate::theme::Theme::muted()).opacity(0.5);
@@ -904,6 +907,7 @@ impl Shell {
             profile: None,
             profile_seq: 0,
             panels: Default::default(),
+            topbar: Default::default(),
             stage: None,
             pending_files: Vec::new(),
             gif_picker: None,

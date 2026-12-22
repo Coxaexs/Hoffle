@@ -334,7 +334,7 @@ impl Shell {
                                             .flex()
                                             .items_center()
                                             .gap(px(6.))
-                                            .child(div().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(gpui::white()).child(ui::fit(window, &dest.name, FontWeight::SEMIBOLD, 13., px(if is_current { 298. } else { 350. }))))
+                                            .child(div().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::SEMIBOLD).text_color(crate::theme::skin_white()).child(ui::fit(window, &dest.name, FontWeight::SEMIBOLD, 13., px(if is_current { 298. } else { 350. }))))
                                             .when(is_current, |d| {
                                                 d.child(div().flex_none().px(px(5.)).py(px(1.)).rounded(px(4.)).bg(rgba(0xffffff14)).text_size(px(10.)).line_height(px(15.)).font_weight(FontWeight::MEDIUM).text_color(rgb(0xa19bb6)).child(t("forward.current")))
                                             }),

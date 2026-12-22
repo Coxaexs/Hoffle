@@ -354,7 +354,7 @@ impl Shell {
                                     .flex()
                                     .items_center()
                                     .justify_between()
-                                    .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(pin.author.clone()))
+                                    .child(div().text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_white()).child(pin.author.clone()))
                                     .when(can_pin, |d| {
                                         d.child(
                                             div()

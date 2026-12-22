@@ -338,6 +338,7 @@ impl Shell {
             self.conn_modal_toggle(cx);
         }
         self.relay_tick(cx);
+        self.whisper_tick(cx);
         // Development: HOFFLE_DEV_WHISPER=1 keeps whispering to the first other person once in a call.
         if std::env::var_os("HOFFLE_DEV_WHISPER").is_some() && self.call.as_ref().is_some_and(|c| matches!(c.state, super::CallState::Connected)) {
             self.whisper_dev(cx);

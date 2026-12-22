@@ -24,7 +24,7 @@ impl Shell {
         let mut rail = div()
             .id("rail")
             .track_scroll(&self.arrange.rail)
-            .on_drag_move::<super::folders::DraggedServer>(cx.listener(|this, e: &gpui::DragMoveEvent<super::folders::DraggedServer>, _, cx| this.server_drag_move(e, cx)))
+            .on_drag_move::<super::folders::DraggedServer>(cx.listener(|this, e: &gpui::DragMoveEvent<super::folders::DraggedServer>, window, cx| this.server_drag_move(e, window, cx)))
             .on_drop(cx.listener(|this, d: &super::folders::DraggedServer, _, cx| this.drop_on_rail(d.id.clone(), cx)))
             .w(px(rail_w()))
             .h_full()
@@ -228,7 +228,7 @@ impl Shell {
                 color: css_color(&server.color).unwrap_or(Theme::lavender().into()),
             };
             let mark = mark
-                .when(merge, |d| d.rounded(px(12.)).shadow(vec![gpui::BoxShadow { color: Theme::lavender().into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(3.) }]))
+                .when(merge, |d| d.child(super::arrange::merge_ring(tile() + 6., 4.)))
                 .when(self.arrange.carries(&server.id, cx), |d| d.opacity(0.35))
                 .on_drag(dragged, |d, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| d.clone()) });
             let key = format!("srv:{}", server.id);
