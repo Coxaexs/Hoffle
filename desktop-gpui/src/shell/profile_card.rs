@@ -1138,6 +1138,8 @@ impl Shell {
             Some(l) => ui::css_background(ui::css_static(l.bg.clone()), 16. - inset).into_any_element(),
             None => div()
                 .size_full()
+                // gpui's overflow clip is square: the fill rounds itself.
+                .rounded(px(16. - inset))
                 .bg(gpui::linear_gradient(180., gpui::linear_color_stop(mix(accent, 0.22, rgb(0x17181d)), 0.), gpui::linear_color_stop(mix(accent, 0.08, rgb(0x101115)), 1.)))
                 .into_any_element(),
         }).children(lights).children(pattern);

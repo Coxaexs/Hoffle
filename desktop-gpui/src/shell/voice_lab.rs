@@ -344,6 +344,7 @@ impl Shell {
             let Ok(Some((samples, rate))) = this.update(cx, |this, _| this.extras.lab.measurer.take().map(|m| {
                 let (mut samples, rate) = m.finish_recording();
                 test_tone(&mut samples, rate);
+                crate::trace(format!("measure voice: {} samples at {rate} Hz", samples.len()));
                 (samples, rate)
             })) else { return };
             let (pitch, bright, voiced) = cx.background_executor().spawn(async move { crate::mic_chain::measure_voice(&samples, rate) }).await;
@@ -514,7 +515,7 @@ impl Shell {
         let lab = &self.extras.lab;
         let detail = if lab.relay.is_empty() { "Not checked yet. Join a voice room to test the relay.".to_string() } else { lab.relay.clone() };
         div().flex().flex_col().child(Self::hint(detail)).child(
-            div().flex().child(
+            div().flex().justify_center().mt(px(20.)).child(
                 div()
                     .id("conn-check")
                     .text_size(px(16.))
@@ -530,10 +531,12 @@ impl Shell {
 
 /// HOFFLE_DEV_MIC_TONE (tests): what the microphone heard is thrown away for a made-up 150 Hz voice, so
 /// recording and measuring can be tried without any real sound.
-fn test_tone(samples: &mut [f32], rate: u32) {
+fn test_tone(samples: &mut Vec<f32>, rate: u32) {
     if std::env::var_os("HOFFLE_DEV_MIC_TONE").is_none() {
         return;
     }
+    // A silent loopback device hands over nothing at all.
+    samples.resize((rate as f32 * SECONDS) as usize, 0.);
     for (i, s) in samples.iter_mut().enumerate() {
         let t = i as f32 * std::f32::consts::TAU / rate as f32;
         *s = ((150. * t).sin() + 0.5 * (300. * t).sin() + 0.3 * (450. * t).sin()) * 0.2;

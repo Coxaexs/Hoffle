@@ -34,6 +34,14 @@ impl Shell {
         if std::env::var_os("HOFFLE_DEV_CONN_STREAM").is_none() || self.extras.conn.open || self.call.is_none() {
             return;
         }
+        // The share is focused first (HOFFLE_DEV_HIDE=tune receives it).
+        let first = self.videos.keys().find(|k| k.1).cloned();
+        if let (Some(stage), Some(first)) = (self.stage.as_mut(), first)
+            && stage.focused.is_none()
+        {
+            stage.focused = Some(first);
+            cx.notify();
+        }
         let Some(key) = self.stage.as_ref().and_then(|s| s.focused.clone()).filter(|k| k.1) else { return };
         let m = &mut self.extras.conn;
         m.below = true;
@@ -365,11 +373,11 @@ impl Shell {
             let row = |l: String, v: String, green: bool| {
                 div()
                     .flex()
-                    .justify_between()
+                    .gap(px(6.))
                     .text_size(px(13.))
                     .line_height(px(17.5))
-                    .child(div().text_color(rgb(0x949ba4)).font_weight(FontWeight::MEDIUM).child(l))
-                    .child(div().text_color(if green { rgb(0x34d399) } else { rgb(0xf2f3f5) }).font_weight(FontWeight::BOLD).child(v))
+                    .child(div().flex_none().text_color(rgb(0x949ba4)).font_weight(FontWeight::MEDIUM).child(l))
+                    .child(div().min_w_0().text_color(if green { rgb(0x34d399) } else { rgb(0xf2f3f5) }).font_weight(FontWeight::BOLD).child(v))
             };
             div()
                 .px(px(16.))

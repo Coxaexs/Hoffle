@@ -204,6 +204,7 @@ impl Shell {
         let ink: Hsla = Theme::ink().into();
         let mut highlights: Vec<_> = bold.iter().map(|r| (r.clone(), HighlightStyle { color: Some(ink), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })).collect();
         highlights.push((slot_at..text.len(), HighlightStyle { fade_out: Some(1.), ..Default::default() }));
+        let wraps = text.contains('\n');
         let styled = StyledText::new(text).with_highlights(highlights);
         let layout = styled.layout().clone();
         let links = bold.clone();
@@ -292,8 +293,8 @@ impl Shell {
             .text_color(muted)
             .hover(|s| s.bg(rgba(0x0000000f)))
             .child(div().flex_none().w(px(20.)).pt(px(2.)).flex().justify_center().child(ui::icon(icon, 15., icon_color)))
-            // `<p>` is only as wide as its words, so the button follows them.
-            .child(div().relative().when(!deletable, |d| d.flex_1()).min_w_0().child(paragraph).child(painter))
+            // `<p>` is only as wide as its words, so the button follows them; wrapped, it takes the row.
+            .child(div().relative().when(!deletable || wraps, |d| d.flex_1()).min_w_0().child(paragraph).child(painter))
             .children(delete)
             .into_any_element()
     }

@@ -321,6 +321,19 @@ pub(super) fn dev_hooks(cx: &mut Context<Shell>) {
         *DRAFT.lock().unwrap() = Some(font_now());
         DIALOG.store(n, Ordering::Relaxed);
     }
+    // HOFFLE_DEV_MSN_SEND=<text>: picks a font (not saved) and sends the text in the open channel.
+    if let Ok(text) = std::env::var("HOFFLE_DEV_MSN_SEND") {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(6)).await;
+            *MSN_FONT.lock().unwrap() = Some(MsnFont { font: "comic".into(), color: "#d4352b".into(), bold: true, ..MsnFont::default() });
+            this.update(cx, |this, cx| {
+                this.composer.update(cx, |input, cx| input.set_value(text, cx));
+                this.send_composer(cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
     if std::env::var_os("HOFFLE_DEV_MSN_WINK").is_some() {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(7)).await;

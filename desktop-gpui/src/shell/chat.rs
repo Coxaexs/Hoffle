@@ -239,7 +239,7 @@ impl Shell {
                 "users" => self.members_open,
                 _ => false,
             };
-            right = right.child(header_button(name, title, active).w(px(button_w)).on_click(cx.listener(move |this, _, window, cx| match name {
+            right = right.child(header_button(name, title, active).when(crate::theme::retro_skin() != Some("winamp"), |d| d.w(px(button_w))).on_click(cx.listener(move |this, _, window, cx| match name {
                 "monitor" => this.open_second_screen(cx),
                 "award" => this.open_achievements(cx),
                 "at-sign" => this.toggle_panel(super::side_panels::Panel::Mentions, cx),
@@ -411,11 +411,32 @@ impl Shell {
         let content = self.chat_panel_width(window) - px(2.) - px(16.) - px(12.);
         let room = (content - px(22.) - px(11.) - heading - px(11.)).max(px(0.));
         // 2nd Screen, Mentions, Pins, Saved, Achievements (module on), the member list (not in your
-        // notes), Help.
+        // notes), Help; those Customize → Buttons hides sit in the ⋯ menu.
         let achievements = !self.me.disabled_modules.iter().any(|m| m == "achievements");
-        let tool_count = 5 + usize::from(achievements) + usize::from(!mine);
+        let mut tools: Vec<(&'static str, &'static str)> = vec![("monitor", "tb.header.secondScreen"), ("at-sign", "header.mentions"), ("pin", "header.pinnedMessages"), ("bookmark", "header.savedMessages")];
+        if achievements {
+            tools.push(("award", "header.achievements"));
+        }
+        if !mine {
+            tools.push(("users", "header.toggleMemberList"));
+        }
+        tools.push(("circle-question-mark", "help.title"));
+        let (tb_order, tb_hidden) = self.layout_toolbar("header");
+        let tool_id = |name: &str| match name {
+            "monitor" => "secondScreen",
+            "at-sign" => "mentions",
+            "pin" => "pins",
+            "bookmark" => "saved",
+            "award" => "achievements",
+            "users" => "members",
+            _ => "help",
+        };
+        let more_moved = tools.iter().any(|(n, _)| tb_hidden.contains(tool_id(n)));
+        tools.retain(|(n, _)| !tb_hidden.contains(tool_id(n)));
+        tools.sort_by_key(|(n, _)| tb_order.iter().position(|o| o == tool_id(n)).map_or(0, |p| p + 1));
+        let tool_count = tools.len();
         let has_calls = !labels.is_empty();
-        let items = tool_count + usize::from(has_calls) + 1;
+        let items = tool_count + usize::from(has_calls) + usize::from(more_moved) + 1;
         let mut wants = Vec::new();
         let mut floors = Vec::new();
         if has_calls {
@@ -428,7 +449,7 @@ impl Shell {
             wants.push(px(34.));
             floors.push(px(18.));
         }
-        let inside = ui::css_shrink(&wants, &floors, room - px(148.) - px(3. * (items - 1) as f32));
+        let inside = ui::css_shrink(&wants, &floors, room - px(148.) - px(3. * (items - 1) as f32) - px(if more_moved { 34. } else { 0. }));
         let tool_w = *inside.last().unwrap_or(&px(34.));
         let calls_w = if has_calls { inside[0] } else { px(0.) };
         let widths: Vec<gpui::Pixels> = std::iter::once(px(0.)).chain(natural.iter().copied()).collect();
@@ -486,14 +507,6 @@ impl Shell {
                         .child(div().flex_none().w(px(text_w + 1.5)).text_center().when(over <= 0., |d| d.whitespace_nowrap()).child(label))
                 })
         };
-        let mut tools: Vec<(&'static str, &'static str)> = vec![("monitor", "tb.header.secondScreen"), ("at-sign", "header.mentions"), ("pin", "header.pinnedMessages"), ("bookmark", "header.savedMessages")];
-        if achievements {
-            tools.push(("award", "header.achievements"));
-        }
-        if !mine {
-            tools.push(("users", "header.toggleMemberList"));
-        }
-        tools.push(("circle-question-mark", "help.title"));
         let mut right = div().flex_1().min_w_0().flex().items_center().justify_end().gap(px(3.));
         right = right.when(!mine, |right| right.child({
 
@@ -556,6 +569,9 @@ impl Shell {
             })));
         }
         right = right.child(self.render_header_search(window, cx));
+        if more_moved {
+            right = right.child(self.render_header_more(cx));
+        }
         // The other person's picture in the hash's place (your notes keep the note icon).
         let face: AnyElement = if mine {
             icon("sticky-note", 20., gpui::rgb(0xa39fa7)).into_any_element()
@@ -1886,7 +1902,28 @@ pub(super) fn header_button(name: &'static str, title: &'static str, active: boo
         .when(active, |d| d.bg(Theme::lavender_soft()))
         .hover(|s| s.bg(Theme::hover()))
         .tooltip(ui::tooltip(t(title)))
-        .child(icon(name, 18., if active { Theme::lavender() } else { Theme::quiet() }))
+        .when(crate::theme::retro_skin() != Some("winamp"), |d| d.child(icon(name, 18., if active { Theme::lavender() } else { Theme::quiet() })))
+        // winamp.css `.chat-header .icon-button`: a 24x20 silver key, pressed while its panel is open.
+        .when(crate::theme::retro_skin() == Some("winamp"), |d| {
+            let (top, bottom) = if active { (0x8a8a9c, 0xb4b4c4) } else { (0xd4d4de, 0x8a8a9c) };
+            let (light, dark) = if active { (0x5c5c6c, 0xb4b4c4) } else { (0xf2f2f8, 0x5c5c6c) };
+            let edge = |c: u32| div().absolute().bg(gpui::rgb(c));
+            d.relative()
+                .w(px(24.))
+                .h(px(20.))
+                .flex_none()
+                .rounded(px(0.))
+                .border_1()
+                .border_color(gpui::rgb(0x0a0a10))
+                .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(top), 0.), gpui::linear_color_stop(gpui::rgb(bottom), 1.)))
+                .hover(|s| s.bg(gpui::rgb(0xc4c4d0)))
+                .child(edge(light).top_0().left_0().right_0().h(px(1.)))
+                .child(edge(light).top_0().left_0().bottom_0().w(px(1.)))
+                .child(edge(dark).bottom_0().left_0().right_0().h(px(1.)))
+                .child(edge(dark).top_0().right_0().bottom_0().w(px(1.)))
+                // Over the child drawn above, in the key's ink.
+                .child(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().child(icon(name, 13., gpui::rgb(0x1a1a24))))
+        })
 }
 
 /// message-row.tsx: same author (or same bot), under 7 minutes apart, not a reply, no rich card, and

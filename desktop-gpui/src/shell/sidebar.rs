@@ -54,7 +54,11 @@ impl Shell {
                     .tooltip(ui::tooltip(t("sidebar.serverMenu")))
                     .when(crate::theme::retro_skin() != Some("msn"), |d| d.child(icon(if server.is_public { "globe" } else { "sparkles" }, 15., Theme::muted())))
                     .when(crate::theme::retro_skin() == Some("msn"), |d| d.pt(px(14.)))
-                    .child(crate::theme::style_title(
+                    // winamp.css: "Playlist:" in small green, the name in small white.
+                    .when(crate::theme::retro_skin() == Some("winamp"), |d| {
+                        d.child(div().min_w_0().flex().gap(px(4.)).text_size(px(12.)).line_height(px(18.)).child(div().flex_none().text_color(rgb(0x00e800)).child("Playlist:")).child(div().min_w_0().truncate().font_weight(FontWeight::BOLD).text_color(gpui::white()).child(server.name.clone())))
+                    })
+                    .when(crate::theme::retro_skin() != Some("winamp"), |d| d.child(crate::theme::style_title(
                         div()
                             .min_w_0()
                             .truncate()
@@ -63,9 +67,9 @@ impl Shell {
                             .line_height(px(18.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(rgb(if crate::theme::msn_dark() { 0xe6eefc } else { 0x000000 })) } else { Theme::ink().into() }),
-                        if crate::theme::retro_skin() == Some("winamp") { format!("Playlist: {}", server.name) } else { server.name.clone() },
+                        server.name.clone(),
                         true,
-                    ))
+                    )))
                     .child(div().flex_none().child(icon("chevron-down", 16., Theme::muted())))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_server_menu(cx))),
             )
@@ -118,8 +122,10 @@ impl Shell {
         let manage = self.my_permissions() & (1 << 1) != 0;
         // `.server-banner-header`: inside the list (it scrolls away with the channels), 120px tall, the
         // picture covering it; Customize → Show → Banner switches it off.
-        if let Some(url) = server.banner_url.as_deref().filter(|u| !u.is_empty() && !self.layout_hides("banner") && crate::theme::retro_skin() != Some("winamp")) {
-            nav = nav.child(div().flex_none().w_full().h(px(120.)).mt(px(6.)).mb(px(-4.)).rounded(px(14.)).overflow_hidden().child(gpui::img(self.client.absolute(url)).size_full().rounded(px(14.)).object_fit(gpui::ObjectFit::Cover)));
+        if let Some(url) = server.banner_url.as_deref().filter(|u| !u.is_empty() && !self.layout_hides("banner") && !matches!(crate::theme::retro_skin(), Some("winamp" | "teamspeak"))) {
+            // Cut to the box's shape first: `Cover` would put the rounded corners outside it.
+            let picture = ui::cover(gpui::Resource::Uri(self.client.absolute(url).into()), 216. / 120.);
+            nav = nav.child(div().flex_none().w_full().h(px(120.)).mt(px(6.)).mb(px(-4.)).rounded(px(14.)).overflow_hidden().child(gpui::img(picture).size_full().rounded(px(14.)).object_fit(gpui::ObjectFit::Cover)));
         }
         nav = nav
             // Measured: the label's text box is 109–127 and the events chip starts at 134.
@@ -182,7 +188,28 @@ impl Shell {
                         )
                     }),
             )
-            .children((!self.layout_hides("events")).then(|| self.render_events_chip(cx)));
+            .children((!self.layout_hides("events")).then(|| {
+                if crate::theme::retro_skin() != Some("winamp") {
+                    return self.render_events_chip(cx);
+                }
+                // winamp.css: Events is the playlist's first line.
+                div()
+                    .id("events")
+                    .flex_none()
+                    .h(px(19.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(5.))
+                    .cursor_pointer()
+                    .text_size(px(12.))
+                    .text_color(rgb(0x00e800))
+                    .hover(|s| s.bg(rgb(0x0a0a2e)))
+                    .child("1.")
+                    .child(t("sidebar.events"))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_events(cx)))
+                    .into_any_element()
+            }));
 
         let mut categories = server.categories.clone();
         categories.sort_by_key(|c| c.position);
@@ -364,6 +391,7 @@ impl Shell {
                 move |d: &DraggedVoiceMember| !here.contains(&d.id)
             };
             return div()
+                .flex_none()
                 .drag_over::<DraggedVoiceMember>(move |s, d, _, _| if ok(d) { s.bg(gpui::Hsla::from(Theme::lavender()).opacity(0.14)).rounded(px(12.)) } else { s })
                 .on_drop(cx.listener(move |this, d: &DraggedVoiceMember, _, cx| {
                     if !here.contains(&d.id) {
@@ -585,7 +613,7 @@ impl Shell {
         // The retro skins draw voice rooms as lines of their channel list, like the text channels.
         let row = match crate::theme::retro_skin() {
             Some("teamspeak") => row.h(px(20.)).px(px(4.)).mx(px(0.)).rounded(px(0.)).gap(px(5.)).font_family("Tahoma").text_size(px(11.)).line_height(px(18.)).font_weight(FontWeight::NORMAL).text_color(gpui::black()),
-            Some("msn") => row.h(px(22.)).px(px(6.)).mx(px(0.)).rounded(px(2.)).gap(px(6.)).font_family("Tahoma").text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::NORMAL).text_color(if crate::theme::msn_dark() { rgb(0xe6eefc) } else { rgb(0x000000) }),
+            Some("msn") => row.rounded(px(2.)).font_family("Tahoma").text_color(if crate::theme::msn_dark() { rgb(0xe6eefc) } else { rgb(0x000000) }),
             _ => row,
         };
         let row = self.arrangeable(row, channel, cx);
@@ -809,7 +837,19 @@ impl Shell {
             .bg(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(gpui::rgba(if crate::theme::msn_dark() { 0x00000033 } else { 0xffffff66 })) } else { Theme::card().into() })
             .border_1()
             .border_color(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(gpui::rgba(0x00000000)) } else { Theme::line().into() })
-            .when(crate::theme::retro_skin() != Some("msn") && !crate::theme::linen(), |d| d.shadow(card_shadow()))
+            .when(crate::theme::retro_skin() != Some("msn") && !crate::theme::linen() && crate::theme::active_theme() != "minecraft", |d| d.shadow(card_shadow()))
+            // minecraft.css `.discord-user-footer`: a square black-edged box with the stone bevel.
+            .when(crate::theme::active_theme() == "minecraft", |d| {
+                let edge = |light: bool| div().absolute().bg(if light { gpui::hsla(0., 0., 1., 0.3) } else { gpui::hsla(0., 0., 0., 0.45) });
+                d.rounded(px(0.))
+                    .bg(gpui::hsla(0., 0., 0., 0.55))
+                    .border_2()
+                    .border_color(gpui::black())
+                    .child(edge(true).top_0().left_0().right_0().h(px(2.)))
+                    .child(edge(true).top_0().left_0().bottom_0().w(px(2.)))
+                    .child(edge(false).bottom_0().left_0().right_0().h(px(3.)))
+                    .child(edge(false).top_0().right_0().bottom_0().w(px(2.)))
+            })
             // linen.css `.discord-user-footer`: the foot of the channel card, behind a hairline.
             .when(crate::theme::linen() && self.strip_side().is_empty(), |d| {
                 d.bottom(px(11.)).left(px(61.)).w(px(238.)).bg(Theme::panel()).border_0().border_t_1().rounded(px(0.)).rounded_bl(px(11.)).rounded_br(px(11.))

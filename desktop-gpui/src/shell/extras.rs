@@ -109,7 +109,7 @@ pub(super) struct Extras {
     gs_loop: bool,
     // Remote servers on the rail.
     remote_started: bool,
-    remote: Vec<Value>,
+    pub(super) remote: Vec<Value>,
     // Server Settings -> Access.
     fed_for: Option<String>,
     fed: Option<(String, bool)>,
@@ -851,7 +851,7 @@ impl Shell {
                 let letters: String = name.split_whitespace().filter_map(|w| w.chars().next()).collect::<String>().chars().take(2).collect::<String>().upper();
                 let letters = if letters.is_empty() { "SV".to_string() } else { letters };
                 let face: AnyElement = match server["iconUrl"].as_str().filter(|u| !u.is_empty()) {
-                    Some(u) => img(ui::square(self.picture(&Some(u.to_string())).unwrap_or_else(|| u.to_string()))).size(px(42.)).rounded(px(14.)).object_fit(ObjectFit::Cover).into_any_element(),
+                    Some(u) => img(ui::square(self.picture(&Some(u.to_string())).unwrap_or_else(|| u.to_string()))).size(px(42.)).rounded(px((crate::theme::tile_radius() - 2.).max(0.))).object_fit(ObjectFit::Cover).into_any_element(),
                     None => div().text_size(px(15.)).font_weight(FontWeight::EXTRA_BOLD).text_color(Theme::muted()).child(letters).into_any_element(),
                 };
                 let forget = tv("federation.rail.forget", &[("server", &name)]);
@@ -860,7 +860,8 @@ impl Shell {
                     .id(key)
                     .relative()
                     .size(px(44.))
-                    .rounded(px(16.))
+                    .rounded(px(crate::theme::tile_radius()))
+                    .shadow(crate::theme::tile_ring(false))
                     .border_1()
                     .border_color(gpui::transparent_black())
                     .bg(Theme::ink_faint())
@@ -868,9 +869,10 @@ impl Shell {
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
-                    .hover(|s| s.rounded(px(12.)))
+                    .hover(|s| s.rounded(px(crate::theme::tile_radius().min(12.))))
                     .tooltip(ui::tooltip(label))
                     .child(face)
+                    .children(crate::theme::tile_cut())
                     .child(
                         div()
                             .absolute()

@@ -11,6 +11,9 @@ use gpui::{AnimationExt as _, AnyElement, Context, FontWeight, Hsla, SharedStrin
 use serde_json::{Value, json};
 
 use super::Shell;
+
+#[path = "lyrics_pick.rs"]
+mod pick;
 use crate::theme::{DISPLAY_FONT, MONO_FONT, Theme};
 use crate::ui;
 
@@ -61,6 +64,8 @@ struct Lyrics {
     plain: String,
     /// The word timing is another upload's: (borrowed by hand, its title, marked as right).
     words_from: Option<(bool, String, bool)>,
+    /// Someone in this server picked these by hand.
+    picked: bool,
 }
 
 /// A timed version of the song to borrow word timing from: (id, title, match 0..1, seconds).
@@ -121,6 +126,8 @@ pub(super) struct MusicPlayer {
     /// "Word by word…", for the song it was opened on.
     borrow: Option<(String, Borrow)>,
     saving_timing: bool,
+    /// "Wrong lyrics?", for the song it was opened on.
+    pick: Option<pick::Pick>,
     /// The blurred cover behind the player: (cover and window shape, the picture once made).
     art: std::cell::RefCell<Option<(String, Option<std::sync::Arc<gpui::RenderImage>>)>>,
     last_line: Cell<Option<usize>>,
@@ -416,6 +423,7 @@ impl Shell {
             tap: None,
             borrow: None,
             saving_timing: false,
+            pick: None,
             art: Default::default(),
             last_line: Cell::new(None),
             lyrics_asked: std::cell::RefCell::new(None),
@@ -1265,6 +1273,21 @@ impl Shell {
                         if body.get("unavailable").and_then(Value::as_bool).unwrap_or(false) {
                             p.lyrics_error = Some("The lyrics site didn't answer just now. Try again in a moment.".into());
                         } else {
+                            this.apply_lyrics(key, &body);
+                        }
+                    }
+                    Err(e) => p.lyrics_error = Some(e.to_string()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// A lyrics answer (saved, searched or picked by hand) becomes what the player shows.
+    fn apply_lyrics(&mut self, key: String, body: &Value) {
                             let words_of = |n: usize| -> Option<Vec<Word>> {
                                 let list: Vec<Word> = body.get("words")?.get(n)?.as_array()?.iter().filter_map(|w| {
                                     Some(Word {
@@ -1295,18 +1318,10 @@ impl Shell {
                             let words_from = body.get("wordsFrom").filter(|w| w.is_object()).map(|w| {
                                 (w["borrowed"].as_bool().unwrap_or(false), w["title"].as_str().unwrap_or_default().to_string(), w["confirmed"].as_bool().unwrap_or(false))
                             });
-                            p.lyrics = Some(Lyrics { track: key, lines, plain, words_from });
-                            p.last_line.set(None);
-                        }
-                    }
-                    Err(e) => p.lyrics_error = Some(e.to_string()),
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-        cx.notify();
+                            let picked = body.get("picked").and_then(Value::as_bool).unwrap_or(false);
+        let Some(p) = self.music_player.as_mut() else { return };
+        p.lyrics = Some(Lyrics { track: key, lines, plain, words_from, picked });
+        p.last_line.set(None);
     }
 
     /// MiniMusicBar: above the voice card while your room's bot plays.
@@ -2859,6 +2874,7 @@ impl Shell {
                 ],
                 plain: String::new(),
                 words_from: Some((true, "City Lights (Official Audio)".into(), false)),
+                picked: false,
             };
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
@@ -2874,6 +2890,17 @@ impl Shell {
         let Some(lyrics) = have else {
             return div().flex_1().flex().items_center().justify_center().child(ui::icon("loader-2", 22., Theme::muted())).into_any_element();
         };
+        let track_id = self.players.get(&room).and_then(|v| v["track"]["id"].as_str()).unwrap_or_default().to_string();
+        // Development: HOFFLE_DEV_PLAYER_PICK=1 opens the picker.
+        if std::env::var_os("HOFFLE_DEV_PLAYER_PICK").is_some() && p.pick.is_none() {
+            cx.spawn(async move |this, cx| {
+                this.update(cx, |this, cx| this.open_lyrics_pick(cx)).ok();
+            })
+            .detach();
+        }
+        if let Some(view) = self.render_lyrics_pick(p, &track_id, track.duration.unwrap_or(0.), lyrics.picked, cx) {
+            return view;
+        }
         if lyrics.lines.is_empty() && lyrics.plain.trim().is_empty() {
             let finding = p.finding;
             let lavender: Hsla = Theme::lavender().into();
@@ -2886,7 +2913,7 @@ impl Shell {
                 .underline()
                 .cursor_pointer()
                 .child(t("music.player.pickByHand"))
-                .on_click(cx.listener(|this, _, _, cx| this.music_note("Picking lyrics by hand is not in this app yet; use the web player.".into(), cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.open_lyrics_pick(cx)))
                 .into_any_element();
             let mut el = empty_state_with(
                 "mic-vocal",
@@ -2912,10 +2939,27 @@ impl Shell {
                 .overflow_y_scroll()
                 .px(px(side))
                 .pb(px(32.))
+                .child(div().mt(px(14.)).px(px(12.)).py(px(8.)).rounded(px(10.)).bg(Hsla::from(Theme::coral()).opacity(0.14)).flex().flex_wrap().items_center().gap(px(10.)).text_size(px(13.)).text_color(ink).child(t("music.player.notSynced")).child(mp_link("mp-wrong-song", t("music.player.wrongSong")).on_click(cx.listener(|this, _, _, cx| this.open_lyrics_pick(cx)))))
                 .child(div().mt(px(16.)).text_size(px(18.)).line_height(px(30.6)).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(lyrics.plain.clone()))
                 .into_any_element();
         }
-        let track_id = self.players.get(&room).and_then(|v| v["track"]["id"].as_str()).unwrap_or_default().to_string();
+        // Development: HOFFLE_DEV_PLAYER_TAP=1 opens "Correct timing" on the line with timed words.
+        if std::env::var_os("HOFFLE_DEV_PLAYER_TAP").is_some()
+            && p.tap.is_none()
+            && let Some(n) = lyrics.lines.iter().position(|l| l.2.is_some())
+        {
+            let id = track_id.clone();
+            cx.spawn(async move |this, cx| {
+                this.update(cx, |this, cx| {
+                    if let Some(p) = this.music_player.as_mut() {
+                        p.tap = Some((id, n));
+                    }
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
         // Development: HOFFLE_DEV_PLAYER_BORROW=1 shows the borrow view with made-up versions.
         if std::env::var_os("HOFFLE_DEV_PLAYER_BORROW").is_some() && p.borrow.is_none() {
             cx.spawn(async move |this, cx| {
@@ -3151,7 +3195,7 @@ impl Shell {
             bar = bar.child(pill("mp-borrow", t("music.player.wordByWordBtn"), Some(t("music.player.wordByWordTitleTip"))).on_click(cx.listener(|this, _, _, cx| this.open_words_borrow(cx))));
         }
         bar = bar
-            .child(pill("mp-wrong", t("music.lyrics.wrong"), Some(t("music.lyrics.wrongTitle"))).on_click(cx.listener(|this, _, _, cx| this.music_note("Picking lyrics by hand is not in this app yet; use the web player.".into(), cx))))
+            .child(pill("mp-wrong", t("music.lyrics.wrong"), Some(t("music.lyrics.wrongTitle"))).on_click(cx.listener(|this, _, _, cx| this.open_lyrics_pick(cx))))
             .child(div().ml_auto().text_size(px(10.)).child(format!("{}{}LRCLIB", if can_seek { t("music.player.clickToJump") } else { t("music.player.joinToJump") }, t("music.player.lyricsFromSep"))));
         wrap.child(bar).into_any_element()
     }

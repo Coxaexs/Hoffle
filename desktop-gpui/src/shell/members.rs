@@ -54,6 +54,7 @@ impl Shell {
         if crate::theme::retro_skin() == Some("winamp") {
             return self.wa_members(&online, &offline, cx);
         }
+        let teamspeak = crate::theme::retro_skin() == Some("teamspeak");
         let mut list = div()
             .id("members")
             .flex_1()
@@ -74,6 +75,36 @@ impl Shell {
             list = list.child(self.render_member(member, false, window, cx));
         }
 
+        // teamspeak.css `.member-panel`: a "Players" column header and a plain boxed search field.
+        if teamspeak {
+            return div()
+                .w(px(250.))
+                .h_full()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .bg(gpui::white())
+                .font_family("Tahoma")
+                .child(
+                    div()
+                        .flex_none()
+                        .h(px(23.))
+                        .px(px(6.))
+                        .flex()
+                        .items_center()
+                        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0xffffff), 0.), gpui::linear_color_stop(gpui::rgb(0xece9d8), 1.)))
+                        .border_b_1()
+                        .border_color(gpui::rgb(0xaca899))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(gpui::black())
+                        .child("Players"),
+                )
+                .child(div().flex_none().mx(px(12.)).mt(px(8.)).mb(px(14.)).h(px(22.)).border_1().border_color(gpui::rgb(0x7f9db9)))
+                .children(self.render_widget_area("members-top", window, cx))
+                .child(list.px(px(8.)))
+                .into_any_element();
+        }
         div()
             .w(px(250.))
             .h_full()
@@ -117,7 +148,9 @@ impl Shell {
     fn render_member(&self, member: &Member, online: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let style = self.name_style(&member.id);
         // Styled names in the list come out at 8px for a 0.92 font (an 8.7px base), as on the web.
-        let name = crate::names::styled_name(member.name(), style.as_ref(), if style.is_some() { 8.7 } else { 11. }, if online { FontWeight::BOLD } else { FontWeight::MEDIUM }, self.role_color(member).unwrap_or_else(|| if online { Theme::ink().into() } else { Theme::muted().into() }), window, cx);
+        // roleColorFor: the name takes their highest role's colour.
+        let name_color: gpui::Hsla = self.role_color(member).unwrap_or_else(|| if online { Theme::ink().into() } else { Theme::muted().into() });
+        let name = crate::names::styled_name(member.name(), style.as_ref(), if style.is_some() { 8.7 } else { 11. }, if online { FontWeight::BOLD } else { FontWeight::MEDIUM }, name_color, window, cx);
         let size = if online { 34. } else { 28. };
         let picture = member.picture().map(|p| self.client.absolute(p));
         let status = self.presence_of(&member.id);
@@ -199,7 +232,7 @@ impl Shell {
                                     .text_size(px(11.))
                                     .line_height(px(16.5))
                                     .font_weight(if online { FontWeight::BOLD } else { FontWeight::MEDIUM })
-                                    .text_color(if online { Theme::ink() } else { Theme::muted() })
+                                    .text_color(name_color)
                                     .child(name),
                             )
                             .children(super::profile_editor::pride_mini(&member.pride_badges, window.scale_factor())),
@@ -276,7 +309,7 @@ fn group_label(text: String) -> impl IntoElement {
         .line_height(px(15.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(Theme::muted())
-        .map(|d| if crate::theme::active_theme() == "cyberpunk" { d.child(text) } else { d.child(crate::theme::label(text)) })
+        .map(|d| if matches!(crate::theme::active_theme().as_str(), "cyberpunk" | "matrix" | "star-wars") { d.child(text) } else { d.child(crate::theme::label(text)) })
 }
 
 impl gpui::Render for Shell {
@@ -731,6 +764,10 @@ impl gpui::Render for Shell {
         {
             self.dev_ss_done = true;
             self.open_server_settings(window, cx);
+            // HOFFLE_DEV_SS_SCROLL=<points>: the tab starts scrolled that far down.
+            if let (Some(y), Some(ss)) = (std::env::var("HOFFLE_DEV_SS_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()), self.server_settings.as_ref()) {
+                ss.main_scroll.set_offset(gpui::point(px(0.), px(-y)));
+            }
             // HOFFLE_DEV_SS_ROLE=<n> opens the nth role in the Roles editor.
             if let Some(n) = std::env::var("HOFFLE_DEV_SS_ROLE").ok().and_then(|v| v.parse::<usize>().ok()) {
                 self.dev_ss_role(n);

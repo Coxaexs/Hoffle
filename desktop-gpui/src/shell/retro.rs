@@ -264,7 +264,11 @@ impl Shell {
             .gap(px(8.))
             .pl(px(5.))
             .pr(px(6.))
-            .child(div().absolute().top_0().left_0().right_0().bottom_0().child(blue_bar(28., [(2., 0x0997ff, 0x0053ee), (9., 0x0053ee, 0x0050ee), (13., 0x0050ee, 0x0066ff), (4., 0x0066ff, 0x0053ee)])))
+            .child(div().absolute().top_0().left_0().right_0().bottom_0().child(blue_bar(28., if skin == "msn" && crate::theme::msn_dark() {
+                [(2., 0x1e3f76, 0x122e5d), (9., 0x122e5d, 0x0f2b56), (13., 0x0f2b56, 0x122f5e), (4., 0x122f5e, 0x16376d)]
+            } else {
+                [(2., 0x0997ff, 0x0053ee), (9., 0x0053ee, 0x0050ee), (13., 0x0050ee, 0x0066ff), (4., 0x0066ff, 0x0053ee)]
+            })))
             .child(
                 div()
                     .flex()
@@ -280,7 +284,9 @@ impl Shell {
     /// A Win32 menu bar; the open menu's drop-down is deferred so it paints over the window.
     fn retro_menubar(&self, skin: &str, cx: &mut Context<Self>) -> gpui::Div {
         let open = MENU.load(Ordering::Relaxed);
-        let mut bar = div().h(px(22.)).w_full().flex_none().flex().px(px(2.)).bg(rgb(TS_FACE)).border_b_1().border_color(rgb(TS_SHADOW)).font_family(TS_FONT).text_size(px(11.)).text_color(gpui::black());
+        let dark = skin == "msn" && crate::theme::msn_dark();
+        let (face, edge, ink): (u32, u32, u32) = if dark { (0x16233f, 0x2c4675, 0xe6eefc) } else { (TS_FACE, TS_SHADOW, 0x000000) };
+        let mut bar = div().h(px(22.)).w_full().flex_none().flex().px(px(2.)).bg(rgb(face)).border_b_1().border_color(rgb(edge)).font_family(TS_FONT).text_size(px(11.)).text_color(rgb(ink));
         for (i, (name, items)) in self.retro_menus(skin).into_iter().enumerate() {
             let n = i + 1;
             let mut chars = name.chars();
@@ -305,7 +311,7 @@ impl Shell {
                     })),
             );
             if open == n {
-                let mut drop = div().absolute().top(px(22.)).left_0().min_w(px(170.)).py(px(2.)).bg(gpui::white()).border_1().border_color(rgb(TS_SHADOW)).flex().flex_col().occlude();
+                let mut drop = div().absolute().top(px(22.)).left_0().min_w(px(170.)).py(px(2.)).bg(rgb(if dark { 0x101d36 } else { 0xffffff })).border_1().border_color(rgb(edge)).flex().flex_col().occlude();
                 for (j, it) in items.into_iter().enumerate() {
                     if it.label.is_empty() {
                         drop = drop.child(div().h(px(1.)).mx(px(2.)).my(px(2.)).bg(rgb(TS_SHADOW)));
@@ -322,7 +328,7 @@ impl Shell {
                             .flex()
                             .items_center()
                             .whitespace_nowrap()
-                            .text_color(if on { gpui::black() } else { rgb(TS_SHADOW).into() })
+                            .text_color(rgb(if on { ink } else if dark { 0x5a6f96 } else { TS_SHADOW }))
                             .when(on, |d| d.hover(|s| s.bg(rgb(0x316ac5)).text_color(gpui::white())))
                             .child(div().w(px(18.)).flex_none().child(if it.checked == Some(true) { "✓" } else { "" }))
                             .child(it.label)
@@ -391,13 +397,11 @@ impl Shell {
             .border_1()
             .border_color(rgb(0x7f9db9))
             .overflow_hidden()
-            .px(px(10.))
-            .py(px(8.))
             .font_family(TS_FONT)
             .text_size(px(11.))
             .text_color(gpui::black())
             .flex()
-            .flex_col()
+            .child(div().flex_1().min_w_0().px(px(10.)).py(px(8.)).flex().flex_col()
             .child(
                 div()
                     .flex()
@@ -417,7 +421,11 @@ impl Shell {
             .children(channel.filter(|c| !c.topic.is_empty()).map(|c| row(t("retro.ts.topic"), c.topic.clone())))
             .child(row(t("retro.ts.clients"), format!("{online} / {total}")))
             .child(row(t("retro.ts.nickname"), self.me.name().to_string()))
-            .child(row(t("retro.ts.voice"), voice))
+            .child(row(t("retro.ts.voice"), voice)))
+            .children(server.and_then(|s| s.banner_url.as_deref()).filter(|u| !u.is_empty() && !self.layout_hides("banner")).map(|url| {
+                let picture = crate::ui::cover(gpui::Resource::Uri(self.client.absolute(url).into()), 300. / 126.);
+                div().w(px(300.)).h_full().flex_none().overflow_hidden().child(gpui::img(picture).size_full().object_fit(gpui::ObjectFit::Cover))
+            }))
     }
 
     fn retro_statusbar(&self) -> gpui::Div {
@@ -460,14 +468,15 @@ impl Shell {
             .child(cell(time))
     }
 
-    /// A row of the user's servers, in TeamSpeak's toolbar strip beside the tool buttons.
+    /// The rail laid along TeamSpeak's toolbar: home, servers, linked servers, add, explore and DMs.
     fn retro_server_strip(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let chip = |id: SharedStr, label: String, active: bool| {
+        let chip = |id: SharedStr, active: bool| {
             div()
                 .id(id)
+                .relative()
                 .h(px(26.))
                 .min_w(px(26.))
-                .px(px(6.))
+                .px(px(4.))
                 .flex_none()
                 .flex()
                 .items_center()
@@ -482,16 +491,52 @@ impl Shell {
                 .text_size(px(11.))
                 .text_color(rgb(0x1d3f8f))
                 .cursor_pointer()
-                .child(label)
         };
+        let sep = || div().w(px(1.)).h(px(22.)).mx(px(3.)).flex_none().bg(rgb(TS_SHADOW));
+        let badge = |count: u32| div().absolute().right(px(-2.)).bottom(px(-2.)).child(crate::ui::rail_badge(count));
+        let corner = |name: &'static str| div().absolute().left(px(-1.)).bottom(px(-1.)).size(px(12.)).rounded_full().bg(Theme::voice_badge()).flex().items_center().justify_center().child(icon(name, 8., gpui::white()));
         let mut strip = div().flex_1().min_w_0().h(px(34.)).flex().items_center().gap(px(2.)).px(px(6.)).overflow_hidden().border_l_1().border_color(rgb(TS_SHADOW));
         let home = self.home;
-        strip = strip.child(chip("ts-home".into(), "h".into(), home).on_click(cx.listener(|this, _, _, cx| this.open_home(cx))));
+        let dm_unread: u32 = self.dms.iter().map(|d| self.reads.get(&d.channel_id).map_or(0, |r| r.count)).sum();
+        strip = strip.child(chip("ts-home".into(), home).child("h").when(dm_unread > 0 && !home, |d| d.child(badge(dm_unread))).on_click(cx.listener(|this, _, _, cx| this.open_home(cx)))).child(sep());
         for s in &self.servers {
             let id = s.id.clone();
             let active = !self.home && self.server_id.as_deref() == Some(s.id.as_str());
-            let label = if s.icon.is_empty() { s.name.chars().take(2).collect::<String>().to_uppercase() } else { s.icon.clone() };
-            strip = strip.child(chip(format!("ts-srv-{}", s.id).into(), label, active).on_click(cx.listener(move |this, _, _, cx| this.open_server(id.clone(), cx))));
+            let label = if s.icon.is_empty() { s.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase() } else { s.icon.clone() };
+            let mentions: u32 = s.channels.iter().map(|c| self.reads.get(&c.id).map_or(0, |r| r.mentions)).sum();
+            let voice = s.channels.iter().any(|c| c.is_voice() && self.rooms.get(&c.id).is_some_and(|r| !r.is_empty()));
+            strip = strip.child(
+                chip(format!("ts-srv-{}", s.id).into(), active)
+                    .child(label)
+                    .when(voice, |d| d.child(corner("volume-2")))
+                    .when(mentions > 0, |d| d.child(badge(mentions)))
+                    .tooltip(crate::ui::tooltip(s.name.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_server(id.clone(), cx))),
+            );
+        }
+        for (i, server) in self.extras.remote.iter().enumerate() {
+            let name = server["name"].as_str().unwrap_or_default().to_string();
+            let url = server["url"].as_str().unwrap_or_default().to_string();
+            let letters = name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
+            strip = strip.child(chip(format!("ts-remote-{i}").into(), false).child(letters).child(corner("globe")).tooltip(crate::ui::tooltip(name)).on_click(move |_, _, cx| cx.open_url(&url)));
+        }
+        strip = strip
+            .child(chip("ts-add".into(), false).child("+").tooltip(crate::ui::tooltip(t("rail.createServer"))).on_click(cx.listener(|this, _, window, cx| this.open_directory(crate::shell::directory::DirTab::Create, window, cx))))
+            .child(chip("ts-explore".into(), false).child(icon("compass", 15., rgb(0x1d3f8f))).tooltip(crate::ui::tooltip(t("rail.explore"))).on_click(cx.listener(|this, _, window, cx| this.open_directory(crate::shell::directory::DirTab::Discover, window, cx))))
+            .child(sep());
+        let mut dms: Vec<_> = self.dms.iter().filter(|d| !d.hidden).collect();
+        dms.sort_by(|a, b| b.pinned.cmp(&a.pinned).then(b.last_at.cmp(&a.last_at)));
+        for dm in dms.into_iter().take(4) {
+            let count = self.reads.get(&dm.channel_id).map_or(0, |r| r.count);
+            let open = dm.channel_id.clone();
+            let picture = self.picture(&dm.user.avatar_url);
+            strip = strip.child(
+                chip(format!("ts-dm-{}", dm.channel_id).into(), home && self.channel_id.as_deref() == Some(dm.channel_id.as_str()))
+                    .child(crate::shell::members::retro::square_picture(picture, &dm.user.avatar, &dm.user.color, dm.user.name(), 20., 10., 2.))
+                    .when(count > 0, |d| d.child(badge(count)))
+                    .tooltip(crate::ui::tooltip(dm.user.name().to_string()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_dm(open.clone(), cx))),
+            );
         }
         strip
     }

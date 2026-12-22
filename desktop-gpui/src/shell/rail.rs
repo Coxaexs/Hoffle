@@ -45,11 +45,11 @@ impl Shell {
                 .id("brand")
                 .relative()
                 .size(px(tile()))
-                .rounded(px(if tile() < 44. || crate::theme::square_tiles() { 0. } else { 16. }))
+                .rounded(px(if tile() < 44. { 0. } else { crate::theme::tile_radius() }))
                 .bg(Theme::lavender_soft())
-                .when(crate::theme::square_tiles(), |d| d.shadow(crate::theme::tile_ring(false)))
+                .shadow(crate::theme::tile_ring(false))
                 .border_1()
-                .border_color(gpui::rgba(0xa78bfa4d))
+                .border_color(gpui::Hsla::from(Theme::lavender()).opacity(0.3))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -63,6 +63,7 @@ impl Shell {
                 .tooltip(ui::tooltip(t("rail.dms")))
                 .on_click(cx.listener(|this, _, _, cx| this.open_home(cx)))
                 .child("h")
+                .children(crate::theme::tile_cut())
                 .when(dm_unread > 0 && !home, |d| d.child(div().absolute().right(px(-2.)).bottom(px(-2.)).child(rail_badge(dm_unread))))
                 .into_any_element(),
         ));
@@ -154,7 +155,7 @@ impl Shell {
             let picture = self.picture(&server.icon_url);
             let lettered = picture.is_none();
             let face: AnyElement = match picture {
-                Some(url) => img(crate::ui::square(url)).size(px(tile() - 2.)).rounded(px(if tile() < 44. || crate::theme::square_tiles() { 0. } else { 14. })).object_fit(ObjectFit::Cover).into_any_element(),
+                Some(url) => img(crate::ui::square(url)).size(px(tile() - 2.)).rounded(px(if tile() < 44. { 0. } else { (crate::theme::tile_radius() - 2.).max(0.) })).object_fit(ObjectFit::Cover).into_any_element(),
                 None => div()
                     .text_size(px(15.))
                     .font_weight(FontWeight::EXTRA_BOLD)
@@ -167,7 +168,7 @@ impl Shell {
                 .id(SharedString::from(format!("server-{}", server.id)))
                 .relative()
                 .size(px(tile()))
-                .rounded(px(if tile() < 44. { 0. } else { 16. }))
+                .rounded(px(if tile() < 44. { 0. } else { crate::theme::tile_radius() }))
                 .border_1()
                 .flex()
                 .items_center()
@@ -175,15 +176,16 @@ impl Shell {
                 .cursor_pointer()
                 // redesign.css "neutral tiles": a lettered tile is ink at 7% (lavender at 22% when open),
                 // its colour comes only from a picture.
-                .when(active && lettered, |d| d.bg(gpui::Hsla::from(Theme::lavender()).opacity(0.22)).border_color(gpui::rgba(0xa78bfa73)))
-                .when(active && !lettered, |d| d.bg(color).border_color(gpui::rgba(0xa78bfa73)))
+                .when(active && lettered, |d| d.bg(gpui::Hsla::from(Theme::lavender()).opacity(0.22)).border_color(gpui::Hsla::from(Theme::lavender()).opacity(0.45)))
+                .when(active && !lettered, |d| d.bg(color).border_color(gpui::Hsla::from(Theme::lavender()).opacity(0.45)))
                 .when(!active && lettered, |d| d.bg(Theme::ink_faint()).border_color(gpui::transparent_black()).hover(|s| s.rounded(px(12.))))
                 .when(!active && !lettered, |d| d.bg(Theme::ink_faint()).border_color(gpui::transparent_black()).hover(|s| s.bg(Theme::lavender()).rounded(px(12.))))
-                .when(crate::theme::square_tiles(), |d| d.rounded(px(0.)).shadow(crate::theme::tile_ring(active)))
+                .shadow(crate::theme::tile_ring(active))
                 .when(wa_skin(), |d| d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_color(gpui::rgb(0x0a0a10)).text_color(gpui::rgb(0xc8c8d8)))
                 .when(wa_skin() && active, |d| d.border_color(gpui::rgb(0x00e800)).text_color(gpui::rgb(0x00e800)))
                 .tooltip(ui::tooltip(title))
                 .child(face)
+                .children(crate::theme::tile_cut())
                 .when(mentions > 0, |d| d.child(div().absolute().right(px(-2.)).bottom(px(-2.)).child(rail_badge(mentions))))
                 .when(!occupied.is_empty(), |d| {
                     d.child(
@@ -297,7 +299,10 @@ fn square_button(id: &'static str, title: String) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .size(px(tile()))
-        .rounded(px(if tile() < 44. { 0. } else { 16. }))
+        .relative()
+        .rounded(px(if tile() < 44. { 0. } else { crate::theme::tile_radius() }))
+        .shadow(crate::theme::tile_ring(false))
+        .children(crate::theme::tile_cut())
         .bg(Theme::ink_faint())
         .border_1()
         .border_color(gpui::transparent_black())

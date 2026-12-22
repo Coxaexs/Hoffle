@@ -147,7 +147,7 @@ pub fn avatar(picture: Option<String>, glyph: &str, color: &str, name: &str, siz
                 .child(
                     img(square(url))
                         .size(px(size))
-                        .rounded_full()
+                        .rounded(crate::theme::avatar_radius())
                         .object_fit(ObjectFit::Cover)
                         .with_fallback(move || letter_avatar(&glyph, &color, &name, size)),
                 )
@@ -160,7 +160,7 @@ pub fn avatar(picture: Option<String>, glyph: &str, color: &str, name: &str, siz
 /// An offline member's avatar: the web greys these out (`filter: grayscale(1)`).
 pub fn grey_avatar(picture: Option<String>, glyph: &str, color: &str, name: &str, size: f32) -> AnyElement {
     match picture.filter(|p| !p.is_empty()) {
-        Some(url) => img(square(url)).size(px(size)).flex_none().rounded_full().object_fit(ObjectFit::Cover).grayscale(true).into_any_element(),
+        Some(url) => img(square(url)).size(px(size)).flex_none().rounded(crate::theme::avatar_radius()).object_fit(ObjectFit::Cover).grayscale(true).into_any_element(),
         None => grey_letter_avatar(glyph, color, name, size),
     }
 }
@@ -178,7 +178,7 @@ fn grey_letter_avatar(glyph: &str, color: &str, name: &str, size: f32) -> AnyEle
     div()
         .size(px(size))
         .flex_none()
-        .rounded_full()
+        .rounded(crate::theme::avatar_radius())
         .bg(grey(bg))
         // `.member-avatar` is ink on every colour (only offline members are greyed).
         .text_color(grey(Theme::ink().into()))
@@ -202,7 +202,7 @@ pub fn letter_avatar(glyph: &str, color: &str, name: &str, size: f32) -> AnyElem
     div()
         .size(px(size))
         .flex_none()
-        .rounded_full()
+        .rounded(crate::theme::avatar_radius())
         .bg(bg)
         .text_color(on_color(bg))
         .flex()

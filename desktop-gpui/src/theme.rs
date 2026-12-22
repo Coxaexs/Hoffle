@@ -426,6 +426,11 @@ impl Theme {
 
 /// A CSS colour from the API ("#a78bfa", "#abc") as a gpui colour.
 pub fn css_color(value: &str) -> Option<Hsla> {
+    // The built-in themes write their see-through lines and soft accents as rgba().
+    if let Some(body) = value.trim().strip_prefix("rgba(").or_else(|| value.trim().strip_prefix("rgb(")).and_then(|v| v.strip_suffix(')')) {
+        let n: Vec<f32> = body.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+        return (n.len() >= 3).then(|| Rgba { r: n[0] / 255., g: n[1] / 255., b: n[2] / 255., a: n.get(3).copied().unwrap_or(1.) }.into());
+    }
     let hex = value.trim().strip_prefix('#')?;
     let full = match hex.len() {
         3 => hex.chars().flat_map(|c| [c, c]).collect::<String>(),
@@ -864,13 +869,60 @@ pub fn lightsaber() -> gpui::Div {
     gpui::div().absolute().top_0().left_0().size_full().child(grip).child(blade)
 }
 
-/// minecraft.css `.space-mark`: square tiles in a 2px black ring, the open one in a white ring too.
-pub fn square_tiles() -> bool {
-    active_theme() == "minecraft"
+/// `.space-mark` corners per theme: square in minecraft and cyberpunk, tighter in a few others.
+pub fn tile_radius() -> f32 {
+    match active_theme().as_str() {
+        "minecraft" | "cyberpunk" => 0.,
+        "matrix" | "zombie" => 4.,
+        "vampire" => 8.,
+        _ => 16.,
+    }
 }
 
+/// The ring round a rail tile: minecraft rings every one in black (the open one in white outside it),
+/// the neon themes make the open one glow.
 pub fn tile_ring(active: bool) -> Vec<gpui::BoxShadow> {
-    let ring = |color: gpui::Hsla, spread: f32| gpui::BoxShadow { color, offset: gpui::point(gpui::px(0.), gpui::px(0.)), blur_radius: gpui::px(0.), spread_radius: gpui::px(spread) };
-    let black = ring(gpui::black(), 2.);
-    if active { vec![ring(gpui::white(), 5.), black] } else { vec![black] }
+    let ring = |color: gpui::Hsla, blur: f32, spread: f32| gpui::BoxShadow { color, offset: gpui::point(gpui::px(0.), gpui::px(0.)), blur_radius: gpui::px(blur), spread_radius: gpui::px(spread) };
+    let glow = |c: u32| {
+        let c = gpui::Hsla::from(rgb(c));
+        vec![ring(c.opacity(0.45), 14., 0.), ring(c, 0., 2.)]
+    };
+    match active_theme().as_str() {
+        "minecraft" if active => vec![ring(gpui::white(), 0., 5.), ring(gpui::black(), 0., 2.)],
+        "minecraft" => vec![ring(gpui::black(), 0., 2.)],
+        "matrix" if active => glow(0x00ff66),
+        "zombie" if active => glow(0x9ad53b),
+        "vampire" if active => glow(0xc8102e),
+        "star-wars" if active => glow(0xffe81f),
+        _ => Vec::new(),
+    }
+}
+
+/// cyberpunk.css `.space-mark { clip-path }`: the bottom-right corner cut away, painted in the rail's colour.
+pub fn tile_cut() -> Option<gpui::AnyElement> {
+    use gpui::{IntoElement, Styled};
+    (active_theme() == "cyberpunk").then(|| {
+        let bg = Theme::rail_bg();
+        gpui::canvas(|_, _, _| (), move |b, _, window, _| {
+            let (r, bt) = (b.right(), b.bottom());
+            let mut path = gpui::PathBuilder::fill();
+            path.move_to(gpui::point(r, bt - gpui::px(11.)));
+            path.line_to(gpui::point(r, bt));
+            path.line_to(gpui::point(r - gpui::px(11.), bt));
+            path.close();
+            if let Ok(path) = path.build() {
+                window.paint_path(path, bg);
+            }
+        })
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .into_any_element()
+    })
+}
+
+/// minecraft squares every avatar.
+pub fn avatar_radius() -> gpui::Pixels {
+    gpui::px(if active_theme() == "minecraft" { 0. } else { 9999. })
 }

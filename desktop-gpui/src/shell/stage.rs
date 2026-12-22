@@ -30,6 +30,7 @@ pub(super) struct Stage {
     composer: Entity<TextArea>,
     _sub: Subscription,
     full_keys: gpui::FocusHandle,
+    full_grabbed: std::cell::Cell<bool>,
 }
 
 impl Shell {
@@ -79,7 +80,7 @@ impl Shell {
         if !self.messages.contains_key(&channel_id) {
             self.fetch_messages(channel_id.clone(), None, cx);
         }
-        self.stage = Some(Stage { channel_id, chat_open: true, view: "grid", focused: None, hidden: Default::default(), theater: theater_saved(), full: false, full_keys: cx.focus_handle(), composer, _sub: sub });
+        self.stage = Some(Stage { channel_id, chat_open: true, view: "grid", focused: None, hidden: Default::default(), theater: theater_saved(), full: false, full_keys: cx.focus_handle(), full_grabbed: Default::default(), composer, _sub: sub });
         cx.notify();
     }
 
@@ -665,7 +666,14 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .items_center()
-                    .child(div().mt(px(-2.5)).child(ui::avatar_with(self.picture(&person.avatar_url), &person.avatar, &person.color, person.name(), 44., 16., FontWeight::NORMAL, Theme::ink().into())))
+                    .child(div().mt(px(-2.5)).child(crate::voice_aura::voice_aura(
+                        ui::avatar_with(self.picture(&person.avatar_url), &person.avatar, &person.color, person.name(), 44., 16., FontWeight::NORMAL, Theme::ink().into()).into_any_element(),
+                        self.member_anywhere(&person.id).and_then(|m| m.profile_style.as_ref()),
+                        &person.color,
+                        self.call.as_ref().is_some_and(|c| c.speaking.contains(&format!("{}|{}", person.id, person.connection_id))),
+                        (self.hub_now() - person.joined_at < 6000.).then(|| format!("{}:{}", person.connection_id, person.joined_at)).as_deref(),
+                        44.,
+                    )))
                     .child(div().mt(px(6.)).max_w_full().truncate().text_size(px(11.)).line_height(px(16.5)).font_weight(FontWeight::BOLD).text_color(Theme::ink()).child(if me { crate::i18n::t("voiceStage.you").to_string() } else { person.name().to_string() }))
                     .child(div().mt(px(6.)).text_size(px(11.)).line_height(px(16.5)).text_color(Theme::ink()).opacity(0.8).child(super::sidebar::duration(elapsed))),
             );
@@ -956,6 +964,11 @@ impl Shell {
         let me = self.connection_id.as_deref() == Some(person.connection_id.as_str());
         let elapsed = ((self.hub_now() - person.joined_at) / 1000.).max(0.) as u64;
         let face = ui::avatar_with(self.picture(&person.avatar_url), &person.avatar, &person.color, person.name(), 88., 34., FontWeight::BOLD, rgb(0x1c1c22).into());
+        // VoiceAura: their ring while speaking, and their flourish while the seat is seconds old.
+        let look = self.member_anywhere(&person.id).and_then(|m| m.profile_style.as_ref());
+        let seat = format!("{}:{}", person.connection_id, person.joined_at);
+        let fresh = self.hub_now() - person.joined_at < 6000.;
+        let face = crate::voice_aura::voice_aura(face.into_any_element(), look, &person.color, speaking, fresh.then_some(seat.as_str()), 88.);
         let name = if me { crate::i18n::t("voiceStage.you").to_string() } else { person.name().to_string() };
         let style = if me { None } else { self.name_style(&person.id) };
         // The ear: hold to whisper to this person (whisper.rs).
@@ -1788,6 +1801,9 @@ impl Shell {
 
     /// The focused picture over the whole window (`.voice-focus-main.window-full`).
     pub(super) fn render_stage_full(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if let Some(stage) = self.stage.as_ref().filter(|s| !s.full) {
+            stage.full_grabbed.set(false);
+        }
         let stage = self.stage.as_ref().filter(|s| s.full)?;
         let key = stage.focused.clone()?;
         let watch_on = self.watch_on_stage();
@@ -1797,8 +1813,9 @@ impl Shell {
         let people: Vec<VoiceParticipant> = self.rooms.get(&stage.channel_id).cloned().unwrap_or_default();
         let size = window.viewport_size();
         let (w, h) = (f32::from(size.width), f32::from(size.height));
-        // With nothing focused a key press reaches no handler: Escape needs a place to arrive.
-        if window.focused(cx).is_none() {
+        // What had the keyboard is under the picture now (or nothing did), so a key press would reach
+        // no handler: on the way in, the overlay takes it for Escape.
+        if !stage.full_grabbed.replace(true) {
             window.focus(&stage.full_keys);
         }
         Some(div().id("stage-full").track_focus(&stage.full_keys).absolute().top_0().left_0().size_full().bg(gpui::black()).occlude().child(self.focus_main(&key, &people, w, h, true, cx)).into_any_element())
