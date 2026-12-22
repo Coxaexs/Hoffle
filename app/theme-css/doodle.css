@@ -516,7 +516,7 @@
 
 /* ---- Dialogs, menus, popovers -------------------------------------- */
 
-:root[data-custom-theme-id="doodle"] :is(.modal, .settings-modal, .user-menu, .header-more-menu, .server-menu-dropdown, .mobile-composer-menu-popover, .context-menu, .s2-dialog-inner, .profile-card, .emoji-picker) {
+:root[data-custom-theme-id="doodle"] :is(.modal, .settings-modal, .user-menu, .header-more-menu, .server-menu-dropdown, .mobile-composer-menu-popover, .context-menu, .s2-dialog-inner, .emoji-picker) {
   background-color: #fffdf7 !important;
   border: var(--stroke) !important;
   border-radius: var(--wobble-card) !important;
@@ -591,6 +591,25 @@
   height: 18px !important;
 }
 
+/* Profile cards keep their owner's colours, but start from paper and ink
+   (without !important, so a card's own CSS still wins). */
+:root[data-custom-theme-id="doodle"] .user-profile-card-popover.profile-card {
+  background-color: #fffdf7;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--profile-accent, #7d5ce6) 16%, #fffdf7), #fffdf7 55%);
+  border: var(--stroke);
+  border-radius: var(--wobble-card);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink-line);
+}
+
+:root[data-custom-theme-id="doodle"] .user-profile-card-popover .discord-btn {
+  font-size: 15px !important;
+  padding-inline: 6px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---- Voice stage: polaroid-ish tiles --------------------------------- */
 
 :root[data-custom-theme-id="doodle"] :is(.voice-stage, .voice-stage-body) {
@@ -613,6 +632,7 @@
 :root[data-custom-theme-id="doodle"] .voice-grid > .stage-tile:nth-child(odd) { transform: scale(0.95) rotate(-0.6deg); }
 :root[data-custom-theme-id="doodle"] .voice-grid > .stage-tile:nth-child(even) { transform: scale(0.95) rotate(0.5deg); }
 :root[data-custom-theme-id="doodle"] .voice-grid.tiles-1 > .stage-tile { transform: rotate(-0.4deg); }
+
 
 :root[data-custom-theme-id="doodle"] .stage-tile figcaption {
   font-family: var(--font-hand) !important;
@@ -778,11 +798,8 @@
   color: var(--ink-line);
 }
 
-:root[data-custom-theme-id="doodle"] .member .presence-dot {
-  border-width: 2px !important;
-  width: 12px !important;
-  height: 12px !important;
-}
+:root[data-custom-theme-id="doodle"] .member .presence-dot { border-width: 1.5px !important; }
+:root[data-custom-theme-id="doodle"] .member > div > span { font-size: 13px; }
 
 :root[data-custom-theme-id="doodle"] .member-panel input {
   border-radius: var(--wobble) !important;
