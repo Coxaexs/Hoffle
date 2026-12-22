@@ -880,20 +880,25 @@ pub fn tile_radius() -> f32 {
 }
 
 /// The ring round a rail tile: minecraft rings every one in black (the open one in white outside it),
-/// the neon themes make the open one glow.
-pub fn tile_ring(active: bool) -> Vec<gpui::BoxShadow> {
-    let ring = |color: gpui::Hsla, blur: f32, spread: f32| gpui::BoxShadow { color, offset: gpui::point(gpui::px(0.), gpui::px(0.)), blur_radius: gpui::px(blur), spread_radius: gpui::px(spread) };
-    let glow = |c: u32| {
-        let c = gpui::Hsla::from(rgb(c));
-        vec![ring(c.opacity(0.45), 14., 0.), ring(c, 0., 2.)]
+/// the neon themes ring the open one. Overlays, not box shadows: the renderer fills a shadow under
+/// the tile, and these tiles are see-through.
+pub fn tile_ring(active: bool) -> Vec<gpui::AnyElement> {
+    use gpui::{IntoElement, Styled, px};
+    // `out`: how far outside the tile the ring's outer edge lies (the tile's own border is 1px).
+    let ring = |color: Rgba, out: f32, width: f32| {
+        let d = gpui::div().absolute().top(px(-out - 1.)).left(px(-out - 1.)).size(px(44. + 2. * out)).border_color(color);
+        let d = if width > 2. { d.border_3() } else { d.border_2() };
+        let r = tile_radius();
+        d.rounded(px(if r > 0. { r + out } else { 0. })).into_any_element()
     };
+    let white = rgb(0xffffff);
     match active_theme().as_str() {
-        "minecraft" if active => vec![ring(gpui::white(), 0., 5.), ring(gpui::black(), 0., 2.)],
-        "minecraft" => vec![ring(gpui::black(), 0., 2.)],
-        "matrix" if active => glow(0x00ff66),
-        "zombie" if active => glow(0x9ad53b),
-        "vampire" if active => glow(0xc8102e),
-        "star-wars" if active => glow(0xffe81f),
+        "minecraft" if active => vec![ring(white, 5., 3.), ring(rgb(0x000000), 2., 2.)],
+        "minecraft" => vec![ring(rgb(0x000000), 2., 2.)],
+        "matrix" if active => vec![ring(rgb(0x00ff66), 2., 2.)],
+        "zombie" if active => vec![ring(rgb(0x9ad53b), 2., 2.)],
+        "vampire" if active => vec![ring(rgb(0xc8102e), 2., 2.)],
+        "star-wars" if active => vec![ring(rgb(0xffe81f), 2., 2.)],
         _ => Vec::new(),
     }
 }

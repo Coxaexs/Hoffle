@@ -1,5 +1,5 @@
 //! GuestBanner (components/guest-banner.tsx): a guest (joined with just a name, `is_guest`) is one
-//! cleared cookie away from losing everything, so a bar at the bottom of the window says so until they
+//! cleared cookie away from losing everything, so a bar under the channel header says so until they
 //! save the account with a username and password (POST /api/auth/claim). "Later" hides the bar for
 //! this run (the web's sessionStorage). The save card is the web's forward-dialog look.
 
@@ -43,7 +43,8 @@ fn field(placeholder: String, masked: bool, cx: &mut Context<Shell>) -> Entity<T
 impl Shell {
     /// `.guest-bar` shows for a guest, until "Later" or while the tutorial is open.
     fn guest_bar_wanted(&self) -> bool {
-        self.me.is_guest && self.tutorial.is_none() && !self.prompts.guest.later
+        // HOFFLE_DEV_GUEST=1: show the bar to any account, to shoot it.
+        (self.me.is_guest || std::env::var_os("HOFFLE_DEV_GUEST").is_some()) && self.tutorial.is_none() && !self.prompts.guest.later
     }
 
     pub(super) fn guest_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -115,7 +116,8 @@ impl Shell {
         cx.notify();
     }
 
-    /// `.guest-bar`: centred at the bottom, as wide as half the window (the web's left:50% box).
+    /// `.guest-bar`: centred under the channel header (above the message box in a window 640px or
+    /// narrower), as wide as half the window (the web's left:50% box).
     pub(super) fn render_guest_bar(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = Vec::new();
         if !self.guest_bar_wanted() {
@@ -169,7 +171,8 @@ impl Shell {
                 .child(div().min_w_0().child(t("guest.bar")))
                 .child(save)
                 .child(later);
-            out.push(div().id("guest-bar").absolute().bottom(px(18.)).left_0().right_0().flex().justify_center().child(bar).into_any_element());
+            let narrow = window.viewport_size().width <= px(640.);
+            out.push(div().id("guest-bar").absolute().map(|d| if narrow { d.bottom(px(76.)) } else { d.top(px(58.)) }).left_0().right_0().flex().justify_center().child(bar).into_any_element());
         }
         if let Some(form) = self.prompts.guest.form.as_ref() {
             out.push(self.guest_card(form, window, cx));

@@ -4312,7 +4312,7 @@ impl Shell {
                 .cursor_pointer()
                 .child(div().text_size(px(16.)).line_height(px(24.)).text_color(Theme::ink()).child(title.to_string()))
                 .when_some(combo, |d, c| {
-                    d.child(div().px(px(8.)).py(px(3.)).rounded(px(6.)).bg(Hsla::from(Theme::ink()).opacity(0.1)).border_1().border_color(Theme::line()).text_size(px(12.)).line_height(px(18.)).text_color(Theme::muted()).child(if capturing { t("settings.voice.pressKeyClear") } else { c }))
+                    d.child(div().px(px(8.)).py(px(3.)).rounded(px(6.)).bg(Hsla::from(Theme::ink()).opacity(0.1)).border_1().border_color(Theme::line()).font_family(crate::theme::MONO_FONT).text_size(px(12.)).line_height(px(18.)).text_color(Theme::muted()).child(if capturing { t("settings.voice.pressKeyClear") } else { c }))
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(s) = this.settings.as_mut() {

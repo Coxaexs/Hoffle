@@ -240,7 +240,8 @@ impl Shell {
         let picker = if takeover { None } else { self.render_activities(Some((stage_total * 0.68).clamp(280., 760.))) };
         let tiles = if takeover {
             // The people fold away behind a pill above the call buttons (`.activity-people-pill`).
-            let people_open = self.activities.people_open;
+            // (HOFFLE_DEV_AURA screenshots unfold them: an activity may be up in the test room.)
+            let people_open = self.activities.people_open || std::env::var_os("HOFFLE_DEV_AURA").is_some();
             let vh = f32::from(window.viewport_size().height);
             let count = people.len();
             div()

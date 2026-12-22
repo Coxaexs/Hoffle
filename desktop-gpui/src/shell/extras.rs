@@ -861,7 +861,7 @@ impl Shell {
                     .relative()
                     .size(px(44.))
                     .rounded(px(crate::theme::tile_radius()))
-                    .shadow(crate::theme::tile_ring(false))
+                    .children(crate::theme::tile_ring(false))
                     .border_1()
                     .border_color(gpui::transparent_black())
                     .bg(Theme::ink_faint())

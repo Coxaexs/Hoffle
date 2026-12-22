@@ -50,23 +50,12 @@ impl Shell {
                 cx.background_executor().timer(std::time::Duration::from_secs(secs)).await;
                 this.update(cx, |this, _| {
                     if let Some(view) = &this.pdf.view {
-                        // TEMP DEV PROBE (remove after the PDF diagnosis)
-                        view.eval_with(
-                            r#"(() => { const c=document.querySelector('canvas'); let nw=-1; if(c&&c.width>0){ try{ const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; nw=0; for(let i=0;i<d.length;i+=4*31){ if(d[i]<250||d[i+1]<250||d[i+2]<250) nw++; } }catch(e){ nw='err'; } } return JSON.stringify({vis: document.visibilityState, hasFocus: document.hasFocus(), canvas: c ? c.width+'x'+c.height : null, nonWhite: nw, loading: document.querySelectorAll('.pdfv-page-loading').length}); })()"#,
-                            |s| crate::trace(format!("pdf probe: {s}")),
-                        );
                         view.snapshot(&path);
                     }
                 })
                 .ok();
             })
             .detach();
-        }
-        if self.pdf.open && self.pdf.view.is_some() && !self.pdf.ready {
-            static SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-            if !SEEN.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                crate::trace("pdf view waiting for ready".to_string());
-            }
         }
         if !self.pdf.open {
             if let Some(view) = &self.pdf.view {

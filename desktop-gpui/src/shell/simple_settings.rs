@@ -13,21 +13,6 @@ use crate::ui;
 /// The looks offered on the page itself; the rest are under "More looks".
 const QUICK_LOOKS: [&str; 4] = ["linen", "linen-dark", "cozy", "light"];
 
-/// `.tone-*`: (background, icon) on light themes, then on cozy / legacy / dark ones.
-fn tone(name: &str, dark: bool) -> (Rgba, Rgba) {
-    let (light, night) = match name {
-        "teal" => ((0xe1f5ee, 0x0f6e56), (0x085041, 0x9fe1cb)),
-        "amber" => ((0xfaeeda, 0x854f0b), (0x633806, 0xfac775)),
-        "blue" => ((0xe6f1fb, 0x185fa5), (0x0c447c, 0xb5d4f4)),
-        "purple" => ((0xeeedfe, 0x534ab7), (0x3c3489, 0xcecbf6)),
-        "green" => ((0xeaf3de, 0x3b6d11), (0x27500a, 0xc0dd97)),
-        "coral" => ((0xfaece7, 0x993c1d), (0x712b13, 0xf5c4b3)),
-        _ => ((0xfbeaf0, 0x993556), (0x72243e, 0xf4c0d1)),
-    };
-    let (bg, fg) = if dark { night } else { light };
-    (rgb(bg), rgb(fg))
-}
-
 impl Shell {
     /// SimpleSettingsHome: Hoffy says hello, then the tiles, then Show everything and Log out.
     pub(super) fn render_simple_home(&self, _s: &Settings, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -36,8 +21,6 @@ impl Shell {
         let line: Hsla = Theme::line().into();
         let active = crate::theme::active_theme();
         let themes = crate::theme::all_themes();
-        let base = themes.iter().find(|d| d.id == active).map(|d| if d.base_theme.is_empty() { d.id.clone() } else { d.base_theme.clone() }).unwrap_or_else(|| "cozy".into());
-        let dark = matches!(base.as_str(), "cozy" | "legacy" | "dark");
         let tile_hover_border = crate::theme::mix(Theme::lavender(), 0.55, Theme::line());
         let tile_hover_bg = crate::theme::mix(Theme::lavender(), 0.06, Theme::panel());
         let tile = |id: String| {
@@ -57,9 +40,10 @@ impl Shell {
                 .bg(Theme::panel())
                 .text_color(ink)
         };
-        let art = |icon: &'static str, tone_name: &str| {
-            let (bg, fg) = tone(tone_name, dark);
-            div().flex_none().size(px(52.)).rounded(px(16.)).bg(bg).flex().items_center().justify_center().child(ui::icon(icon, 26., fg))
+        // `.simple-tile-art`: one tint for every tile, in a 40px box.
+        let art = |icon: &'static str| {
+            let lavender = Theme::lavender();
+            div().flex_none().size(px(40.)).rounded(px(12.)).bg(crate::theme::mix(lavender, 0.14, gpui::transparent_black())).flex().items_center().justify_center().child(ui::icon(icon, 26., lavender))
         };
         let strong = |text: String| div().mt(px(6.)).text_size(px(15.)).line_height(px(22.5)).font_weight(FontWeight::SEMIBOLD).child(text);
         let small = |text: String| div().text_size(px(12.5)).line_height(px(17.5)).text_color(muted).child(text);
@@ -117,7 +101,7 @@ impl Shell {
             );
         }
         let look = tile("simple-look".into())
-            .child(art("palette", "pink"))
+            .child(art("palette"))
             .child(strong(t("simpleSettings.look")))
             .child(looks)
             .child(
@@ -133,22 +117,22 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| this.settings_tab(Tab::Appearance, cx))),
             );
 
-        let pages: [(Tab, &'static str, &'static str, &str, &str); 7] = [
-            (Tab::Voice, "mic", "teal", "simpleSettings.sound", "simpleSettings.soundHint"),
-            (Tab::Notifications, "bell", "amber", "simpleSettings.alerts", "simpleSettings.alertsHint"),
-            (Tab::Language, "languages", "blue", "simpleSettings.language", "simpleSettings.languageHint"),
-            (Tab::Accessibility, "eye", "purple", "simpleSettings.textSize", "simpleSettings.textSizeHint"),
-            (Tab::Password, "shield-check", "green", "simpleSettings.account", "simpleSettings.accountHint"),
-            (Tab::Privacy, "lock", "coral", "simpleSettings.privacy", "simpleSettings.privacyHint"),
-            (Tab::Tutorial, "graduation-cap", "pink", "simpleSettings.tour", "simpleSettings.tourHint"),
+        let pages: [(Tab, &'static str, &str, &str); 7] = [
+            (Tab::Voice, "mic", "simpleSettings.sound", "simpleSettings.soundHint"),
+            (Tab::Notifications, "bell", "simpleSettings.alerts", "simpleSettings.alertsHint"),
+            (Tab::Language, "languages", "simpleSettings.language", "simpleSettings.languageHint"),
+            (Tab::Accessibility, "eye", "simpleSettings.textSize", "simpleSettings.textSizeHint"),
+            (Tab::Password, "shield-check", "simpleSettings.account", "simpleSettings.accountHint"),
+            (Tab::Privacy, "lock", "simpleSettings.privacy", "simpleSettings.privacyHint"),
+            (Tab::Tutorial, "graduation-cap", "simpleSettings.tour", "simpleSettings.tourHint"),
         ];
         let mut items: Vec<(AnyElement, usize)> = vec![(you.into_any_element(), 1), (look.into_any_element(), look_span)];
-        for (tab, icon, tone_name, title, hint) in pages {
+        for (tab, icon, title, hint) in pages {
             items.push((
                 tile(format!("simple-tile-{title}"))
                     .cursor_pointer()
                     .hover(|s| s.border_color(tile_hover_border).bg(tile_hover_bg))
-                    .child(art(icon, tone_name))
+                    .child(art(icon))
                     .child(strong(t(title)))
                     .child(small(t(hint)))
                     .on_click(cx.listener(move |this, _, _, cx| this.settings_tab(tab, cx)))
@@ -161,7 +145,7 @@ impl Shell {
             tile("simple-tile-help".into())
                 .cursor_pointer()
                 .hover(|s| s.border_color(tile_hover_border).bg(tile_hover_bg))
-                .child(art("circle-question-mark", "blue"))
+                .child(art("circle-question-mark"))
                 .child(strong(t("help.title")))
                 .child(small(t("help.tileHint")))
                 .on_click(cx.listener(|this, _, window, cx| {

@@ -28,7 +28,8 @@ pub(super) const TOOLBARS: [ToolbarSpec; 3] = [
     ToolbarSpec {
         id: "call",
         items: &["table", "living", "important", "priority", "sep1", "mute", "deafen", "camera", "screen", "sep2", "focus", "activities", "more", "qa", "sep3", "leave", "sep4", "popout", "fullscreen"],
-        hidden: &[],
+        // Speak louder and priority speaker start in More (lib/layout-prefs.ts).
+        hidden: &["important", "priority"],
         locked: &["more"],
     },
 ];
