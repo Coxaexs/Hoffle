@@ -1,10 +1,11 @@
 //! Settings → Voice & Video: record a sample (voice-input.tsx MicRecordTest, mic-recording.ts), the
 //! character voice (character-voice.tsx) and the relay check (use-voice.ts checkRelay).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::process::Child;
 use std::time::{Duration, Instant};
 
-use gpui::{div, prelude::*, px, rgb, rgba, AnyElement, Context, FontWeight, Hsla};
+use gpui::{div, prelude::*, px, AnyElement, Context, FontWeight, Hsla};
 use livekit::webrtc::data_channel::DataChannelInit;
 use livekit::webrtc::peer_connection::{IceGatheringState, OfferOptions};
 use livekit::webrtc::peer_connection_factory::{ContinualGatheringPolicy, IceServer, IceTransportsType, PeerConnectionFactory, RtcConfiguration};
@@ -495,7 +496,9 @@ impl Shell {
             let line = cx
                 .background_executor()
                 .spawn(async move {
-                    match client.get_value("/api/voice/ice") {
+                    // HOFFLE_DEV_ICE=<the answer's JSON> (tests): a stand-in relay; the test copy has none.
+                    let dev = std::env::var("HOFFLE_DEV_ICE").ok().and_then(|j| serde_json::from_str::<Value>(&j).ok());
+                    match dev.map_or_else(|| client.get_value("/api/voice/ice"), Ok) {
                         Ok(v) => relay_line(v).await,
                         Err(e) => format!("The relay did not answer ({e}). Until it does, people behind strict networks cannot reach each other."),
                     }

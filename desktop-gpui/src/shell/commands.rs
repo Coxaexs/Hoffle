@@ -1,11 +1,12 @@
 //! Slash commands (app/lib/commands.ts, use-shell-commands.ts): the list "/" offers, matched the way
 //! matchCommands does, and runCommand, which sends each command where the web sends it.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::Upper;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-use gpui::{Context, FontWeight, Hsla, SharedString, div, prelude::*, px, rgb};
+use gpui::{Context, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -971,7 +972,7 @@ impl Shell {
                     .rounded(px(8.))
                     .bg(rgb(0x1e1f22))
                     .border_1()
-                    .border_color(gpui::rgba(0x5865f266))
+                    .border_color(crate::theme::skin_rgba(0x5865f266))
                     .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.2), offset: gpui::point(px(0.), px(4.)), blur_radius: px(12.), spread_radius: px(0.) }])
                     .flex()
                     .items_center()
@@ -979,7 +980,7 @@ impl Shell {
                     .text_size(px(13.))
                     .line_height(px(19.5))
                     .child(div().font_weight(FontWeight::BOLD).text_color(rgb(0x5865f2)).child(format!("/{}", command.name)))
-                    .children(command.args.clone().map(|args| div().px(px(6.)).py(px(1.)).rounded(px(4.)).bg(gpui::rgba(0xffffff14)).italic().text_color(rgb(0xa3a6aa)).child(args)))
+                    .children(command.args.clone().map(|args| div().px(px(6.)).py(px(1.)).rounded(px(4.)).bg(crate::theme::skin_rgba(0xffffff14)).italic().text_color(rgb(0xa3a6aa)).child(args)))
                     .child(div().text_color(rgb(0x949ba4)).child(format!("— {}", command.description)))
                     .into_any_element(),
             );
@@ -1000,7 +1001,7 @@ impl Shell {
             .bg(rgb(0x202129))
             .border_1()
             .border_color(rgb(0x41434f))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .overflow_y_scroll()
             .track_scroll(&self.slash_scroll)
             .flex()

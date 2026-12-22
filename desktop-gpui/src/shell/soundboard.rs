@@ -3,11 +3,12 @@
 //! previewed for you alone; the volume; search; uploading a clip (optionally to your own pack) and
 //! deleting one. Sounds anyone plays in your room arrive on the hub and play at that volume.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use crate::i18n::t;
 use std::sync::LazyLock;
 
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -234,7 +235,7 @@ impl Shell {
             .bg(Theme::panel())
             .border_1()
             .border_color(Theme::line())
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(20.)), blur_radius: px(25.), spread_radius: px(-5.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(20.)), blur_radius: px(25.), spread_radius: px(-5.) }]).map(crate::theme::doodle_popup)
             .flex()
             .flex_col()
             .gap(px(4.))

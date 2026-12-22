@@ -150,7 +150,7 @@ impl Shell {
             tile("dock-character", "user-round", ink, t("dock.myCharacter"), false).on_click(cx.listener(|this, _, _, cx| this.dock_pick("character", cx))).into_any_element(),
             tile("dock-battlemap", "map", ink, t("dock.battlemap2d"), battlemap_open).on_click(cx.listener(|this, _, _, cx| this.dock_pick("battlemap", cx))).into_any_element(),
             tile("dock-table", "box", ink, t("dock.table3d"), false).on_click(cx.listener(|this, _, _, cx| this.dock_pick("table", cx))).into_any_element(),
-            tile("dock-stash", "coins", gpui::rgb(0xfbbf24).into(), t("dock.partyStash"), false).on_click(cx.listener(|this, _, _, cx| this.dock_pick("stash", cx))).into_any_element(),
+            tile("dock-stash", "coins", crate::theme::skin_rgb(0xfbbf24).into(), t("dock.partyStash"), false).on_click(cx.listener(|this, _, _, cx| this.dock_pick("stash", cx))).into_any_element(),
             tile("dock-vtt", "external-link", ink, t("dock.tavernVtt"), false).on_click(cx.listener(|this, _, _, cx| this.dock_pick("vtt", cx))).into_any_element(),
             tile("dock-bard", "music", ink, t("dock.bardMusic"), false).on_click(cx.listener(|this, _, _, cx| this.dock_pick("bard", cx))).into_any_element(),
         ];
@@ -170,7 +170,7 @@ impl Shell {
             .text_color(ink)
             .text_size(px(12.))
             .line_height(px(16.))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
             .occlude()
             .flex()
             .flex_col()

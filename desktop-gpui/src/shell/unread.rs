@@ -2,8 +2,9 @@
 //! unread messages lands on the first of them, with "N new messages since …" stuck to the top of
 //! the list until the newest message is in view or "Mark as read" is pressed.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::t;
-use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px};
 
 use super::Shell;
 use crate::theme::Theme;
@@ -84,7 +85,7 @@ impl Shell {
                 .text_size(px(12.8))
                 .line_height(px(19.2))
                 .font_weight(FontWeight::SEMIBOLD)
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.3), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.3), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .child(button("unread-jump").flex_1().child(label).on_click(cx.listener(|this, _, _, cx| {
                     let target = this.channel_id.as_ref().and_then(|c| {
                         let list = this.messages.get(c)?;

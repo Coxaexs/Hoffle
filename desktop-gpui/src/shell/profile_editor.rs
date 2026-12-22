@@ -2,8 +2,9 @@
 //! cosmetics.css): the rail of decoration tiles, the live preview card, the details tabs and the
 //! save bar. At this window size the details sit under the preview (cosmetics.css ≤1380px).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::t;
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -425,7 +426,7 @@ impl Shell {
                 .border_color(ink.opacity(0.09))
                 .bg(ink.opacity(0.05))
                 .cursor_pointer()
-                .hover(|s| s.bg(gpui::white().opacity(0.08)))
+                .hover(|s| s.bg(crate::theme::skin_white().opacity(0.08)))
         };
         let hover_label = |group: &'static str, icon: &'static str, label: &'static str, right: bool| {
             div()
@@ -516,7 +517,7 @@ impl Shell {
                         // (gpui clips to rectangles, so each half is its own rounded picture)
                         .children(crate::cssbg::picture("linear-gradient(100deg, rgb(255, 122, 184), rgb(167, 139, 250))", 132., 34., 17., scale).map(|bg| gpui::img(gpui::ImageSource::Render(bg)).absolute().top_0().left_0().w(px(132.)).h(px(34.))))
                         .children(crate::cssbg::picture("linear-gradient(100deg, rgb(167, 139, 250), rgb(56, 189, 248))", 132., 34., 17., scale).map(|bg| gpui::img(gpui::ImageSource::Render(bg)).absolute().top_0().left_0().w(px(132.)).h(px(34.)).opacity(0.).group_hover("pe-looks", |s| s.opacity(1.))))
-                        .child(div().absolute().inset_0().rounded_full().border_1().border_color(gpui::white().opacity(0.2)))
+                        .child(div().absolute().inset_0().rounded_full().border_1().border_color(crate::theme::skin_white().opacity(0.2)))
                         .child(div().relative().child(ui::icon("sparkles", 14., gpui::white())))
                         .child(div().relative().text_size(px(13.)).line_height(px(19.5)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child("Browse looks"))
                         .on_click(cx.listener(not_here("Browsing looks"))),
@@ -726,7 +727,7 @@ impl Shell {
                     .py(px(10.))
                     .rounded(px(12.))
                     .bg(if e.warned && dirty { rgb(0xb4262b) } else if !dirty { rgb(0x1f6b3d) } else { rgb(0x111214) })
-                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(12.)), blur_radius: px(40.), spread_radius: px(0.) }])
+                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(12.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                     .flex()
                     .items_center()
                     .when(!dirty, |d| d.justify_center())
@@ -764,7 +765,7 @@ impl Shell {
         let panel = div().mt(px(12.)).p(px(14.)).rounded(px(14.)).border_1().border_color(Theme::line()).bg(ink.opacity(0.04)).flex().flex_col().gap(px(12.));
         if e.panel == Some("banner") {
             let chip = |id: &'static str, icon: &'static str, label: &'static str, danger: bool| {
-                div().id(id).h(px(32.)).px(px(12.)).rounded(px(8.)).bg(ink.opacity(0.1)).hover(|s| s.bg(gpui::white().opacity(0.16))).flex().items_center().gap(px(6.)).text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(if danger { rgb(0xff8f93).into() } else { ink }).cursor_pointer().child(ui::icon(icon, 14., if danger { rgb(0xff8f93).into() } else { ink })).child(label)
+                div().id(id).h(px(32.)).px(px(12.)).rounded(px(8.)).bg(ink.opacity(0.1)).hover(|s| s.bg(crate::theme::skin_white().opacity(0.16))).flex().items_center().gap(px(6.)).text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(if danger { rgb(0xff8f93).into() } else { ink }).cursor_pointer().child(ui::icon(icon, 14., if danger { rgb(0xff8f93).into() } else { ink })).child(label)
             };
             return panel
                 .child(
@@ -795,7 +796,7 @@ impl Shell {
                     .rounded_full()
                     .bg(parse(s))
                     .border_1()
-                    .border_color(gpui::white().opacity(0.18))
+                    .border_color(crate::theme::skin_white().opacity(0.18))
                     .when(chosen, |d| d.shadow(vec![gpui::BoxShadow { color: ink, offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(4.) }, gpui::BoxShadow { color: Theme::panel().into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(2.) }]))
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -813,7 +814,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(px(10.))
-                    .child(div().flex_none().size(px(42.)).rounded(px(10.)).bg(parse(&e.color)).border_1().border_color(gpui::white().opacity(0.2)))
+                    .child(div().flex_none().size(px(42.)).rounded(px(10.)).bg(parse(&e.color)).border_1().border_color(crate::theme::skin_white().opacity(0.2)))
                     .child(div().flex_1().min_h(px(42.)).px(px(12.)).py(px(10.)).rounded(px(10.)).border_1().border_color(ink.opacity(0.1)).bg(rgba(0x13101ab3)).child(e.hex.clone())),
             )
             .child(swatches)
@@ -902,7 +903,7 @@ impl Shell {
             .w(px(w))
             .rounded(px(18.))
             .overflow_hidden()
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(64.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(64.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .bg(bg)
             .child(div().relative().flex().flex_col().child(banner_el).child(head).child(body))
             .child(div().absolute().inset_0().rounded(px(18.)).border_1().border_color(white.opacity(0.07)))
@@ -952,7 +953,7 @@ impl Shell {
         };
         let hint = |h: &str| div().text_size(px(12.5)).line_height(px(18.75)).text_color(muted).child(h.to_string());
         let chip = |id: SharedString, label: String, active: bool| {
-            div().id(id).h(px(30.)).px(px(12.)).rounded_full().border_1().border_color(if active { accent } else { ink.opacity(0.12) }).bg(if active { accent.opacity(0.22) } else { ink.opacity(0.04) }).flex().items_center().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.1))).child(label)
+            div().id(id).h(px(30.)).px(px(12.)).rounded_full().border_1().border_color(if active { accent } else { ink.opacity(0.12) }).bg(if active { accent.opacity(0.22) } else { ink.opacity(0.04) }).flex().items_center().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.1))).child(label)
         };
         let mut body = div().pt(px(24.)).flex().flex_col().gap(px(22.));
         match e.details {
@@ -970,7 +971,7 @@ impl Shell {
                 let mut emojis = div().flex().flex_wrap().gap(px(2.));
                 for emoji in STATUS_EMOJIS {
                     emojis = emojis.child(
-                        div().id(SharedString::from(format!("pe-em-{emoji}"))).size(px(34.)).rounded(px(8.)).flex().items_center().justify_center().text_size(px(18.)).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.1))).child(emoji).on_click(cx.listener(move |this, _, _, cx| {
+                        div().id(SharedString::from(format!("pe-em-{emoji}"))).size(px(34.)).rounded(px(8.)).flex().items_center().justify_center().text_size(px(18.)).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.1))).child(emoji).on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(e) = this.profile_editor.as_ref() {
                                 let prev = e.status.read(cx).text();
                                 let next = if prev.is_empty() { format!("{emoji} ") } else { format!("{emoji} {prev}") };
@@ -997,7 +998,7 @@ impl Shell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(muted)
                     .cursor_pointer()
-                    .hover(|s| s.bg(gpui::white().opacity(0.04)))
+                    .hover(|s| s.bg(crate::theme::skin_white().opacity(0.04)))
                     .child(ui::icon("sparkles", 14., muted))
                     .child(div().flex_1().child("Style your name"))
                     .child(div().text_size(px(16.)).line_height(px(24.)).font_weight(FontWeight::BOLD).text_color(ink).child(name_text))

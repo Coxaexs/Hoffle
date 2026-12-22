@@ -1,10 +1,11 @@
 //! The music bot's cards (music-cards.tsx): room stats / Wrapped, the queue and the room settings.
 //! Their buttons run music commands in the card's voice room (`/api/music/command`).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::t;
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::Value;
 
 use super::Shell;
@@ -104,7 +105,7 @@ impl Shell {
             .rounded(px(16.))
             .border_1()
             .border_color(if wrapped { rgba(0xffa67a71) } else { rgba(0xb9a2fb46) })
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.094), offset: gpui::point(px(0.), px(14.)), blur_radius: px(34.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.094), offset: gpui::point(px(0.), px(14.)), blur_radius: px(34.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .overflow_hidden()
             .child(ui::css_background(css, 16.))
     }

@@ -2,7 +2,8 @@
 //! signed in on this computer in the presence menu, switching with one click, removing one,
 //! signing every one out, and Add account (a sign-in that keeps the current one).
 
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb};
+use crate::theme::{skin_rgb as rgb};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::Value;
 
 use super::{Shell, ShellEvent};

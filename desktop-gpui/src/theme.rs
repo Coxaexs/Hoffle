@@ -576,7 +576,7 @@ pub fn ui_font() -> &'static str {
         "star-wars" => "News Cycle",
         "cyberpunk" => "Rajdhani",
         "minecraft" => "Pixelify Sans",
-        "dark-academia" => "EB Garamond",
+        "dark-academia" => "Academia Text",
         "linen" | "linen-dark" => ".SystemUIFont",
         "winamp" => "Arial",
         // --ts-font / --msn-font: Tahoma (Segoe UI is not on a Mac).
@@ -621,7 +621,7 @@ pub fn text_rules() -> TextRules {
         },
         "zombie" => TextRules { label_upper: false, label_font: Some("Special Elite"), label_color: Some(rgb(0xb8c79c)), title_font: Some("Creepster"), title_color: Some(rgb(0x9ad53b)), ..plain },
         "vampire" => TextRules { label_color: Some(rgb(0xe0566b)), title_font: Some("Pirata One"), title_color: Some(rgb(0xf3e7e7)), ..plain },
-        "dark-academia" => TextRules { label_color: Some(rgb(0xb8975a)), title_font: Some("Cormorant Garamond"), title_color: Some(rgb(0xf1e3c2)), ..plain },
+        "dark-academia" => TextRules { label_color: Some(rgb(0xb8975a)), title_font: Some("Academia Title"), title_color: Some(rgb(0xf1e3c2)), ..plain },
         "linen" | "linen-dark" => TextRules { title_font: Some(".SystemUIFont"), ..plain },
         "teamspeak" => TextRules { title_font: Some("Tahoma"), title_color: Some(rgb(0x000000)), ..plain },
         "winamp" => TextRules { title_font: Some("Arial"), ..plain },
@@ -995,4 +995,64 @@ pub fn doodle_card<D: gpui::Styled>(d: D, corners: [f32; 4]) -> D {
 pub fn doodle_tile<D: gpui::Styled>(d: D, fill: Option<u32>) -> D {
     let d = d.bg(rgb(fill.unwrap_or(0xfffdf7))).border_2().border_color(rgb(INK_LINE)).shadow(marker(2., 3., 0.16)).text_color(rgb(if fill == Some(0x7d5ce6) { 0xffffff } else { INK_LINE })).text_size(gpui::px(18.)).font_weight(gpui::FontWeight::NORMAL);
     wobble(d, STICKER)
+}
+
+/// Doodle is a paper theme over views whose colours are written for the dark one: this is the web's
+/// doodle.css overrides in one place. Dark greys become paper, light greys become ink, see-through
+/// white and black become faint ink; real colours are kept. Every other theme gets the colour as written.
+pub fn skin_rgb(hex: u32) -> Rgba {
+    let c = gpui::rgb(hex);
+    if doodle() && !DOODLE_OWN.contains(&hex) { inked(c) } else { c }
+}
+
+/// The sketchbook's own colours, written in the doodle branches of the views: never remapped.
+const DOODLE_OWN: [u32; 9] = [INK_LINE, 0xfffdf7, 0xfdf3d6, 0xf7f0df, 0xefe9ff, 0x7d5ce6, 0xf2c14e, 0xfbf7ee, 0xe4ddcc];
+
+pub fn skin_rgba(hex: u32) -> Rgba {
+    let c = gpui::rgba(hex);
+    if doodle() && hex >> 8 != INK_LINE { inked(c) } else { c }
+}
+
+/// White used for text or a see-through lift on a dark panel; ink on paper.
+pub fn skin_white() -> gpui::Hsla {
+    if doodle() { gpui::rgb(INK_LINE).into() } else { gpui::white() }
+}
+
+fn inked(c: Rgba) -> Rgba {
+    let (hi, lo) = (c.r.max(c.g).max(c.b), c.r.min(c.g).min(c.b));
+    if hi - lo >= 0.16 {
+        return c;
+    }
+    let ink = |a: f32| Rgba { a, ..gpui::rgb(INK_LINE) };
+    let l = (hi + lo) / 2.;
+    // See-through: a veil over the page stays a veil, a lift or a well becomes a touch of ink.
+    if c.a < 0.95 {
+        return if l > 0.8 { ink(c.a) } else if l < 0.15 { ink(if c.a > 0.55 { 0.35 } else { c.a * 0.22 }) } else { c };
+    }
+    let solid = |hex: u32| Rgba { a: c.a, ..gpui::rgb(hex) };
+    if l < 0.2 { solid(0xfffdf7) } else if l < 0.45 { solid(0xe4ddcc) } else if l < 0.6 { solid(0x8b8199) } else if l < 0.85 { solid(0x5f5574) } else { solid(INK_LINE) }
+}
+
+/// Menus, dialogs and popovers as doodle.css draws them: paper, an ink outline, the marker shadow.
+pub fn doodle_popup<D: gpui::Styled>(d: D) -> D {
+    if !doodle() {
+        return d;
+    }
+    wobble(d.bg(gpui::rgb(0xfffdf7)).border_2().border_color(gpui::rgb(INK_LINE)).shadow(marker(6., 7., 0.18)), WOBBLE_CARD)
+}
+
+/// msn.css `.space-mark`: glass tiles with a navy rim, the open one gold.
+pub fn msn_tile<D: gpui::Styled>(d: D, active: bool) -> D {
+    let dark = msn_dark();
+    let (top, bottom, rim, text) = match (active, dark) {
+        (true, false) => (0xfff9e6, 0xffd66b, 0xc28a1c, 0x0f3a7a),
+        (false, false) => (0xffffff, 0xc4d9f7, 0x1b4a92, 0x0f3a7a),
+        (true, true) => (0x3a67b0, 0x1f4480, 0x6ea4ff, 0xffffff),
+        (false, true) => (0x243f70, 0x142748, 0x2c4675, 0xcfe0ff),
+    };
+    d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(top), 0.), gpui::linear_color_stop(gpui::rgb(bottom), 1.)))
+        .rounded(gpui::px(4.))
+        .border_1()
+        .border_color(gpui::rgb(rim))
+        .text_color(gpui::rgb(text))
 }

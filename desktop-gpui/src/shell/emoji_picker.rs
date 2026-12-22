@@ -2,14 +2,14 @@
 //! emoji, the web's own emoji list by category, and the preview footer. Used for reactions (floating
 //! beside the message) and by the composer's emoji button.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::t;
 use std::sync::OnceLock;
 
 use gpui::{
     AnimationExt as _, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, Hsla, ObjectFit,
-    ScrollHandle, SharedString, StyledImage as _, Subscription, Window, div, prelude::*, px, rgb, rgba,
-};
+    ScrollHandle, SharedString, StyledImage as _, Subscription, Window, div, prelude::*, px};
 use serde::Deserialize;
 
 use crate::input::{InputEvent, Look, TextInput};
@@ -390,7 +390,7 @@ impl Render for EmojiPicker {
             .bg(rgb(0x2b2d31))
             .border_1()
             .border_color(rgba(0xffffff1f))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(16.)), blur_radius: px(40.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(16.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .overflow_hidden()
             .flex()
             .flex_col()
@@ -473,7 +473,7 @@ impl Render for EmojiPicker {
 pub fn pop(picker: Entity<EmojiPicker>, key: String) -> impl IntoElement {
     div()
         .rounded(px(16.))
-        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.75), offset: gpui::point(px(0.), px(16.)), blur_radius: px(48.), spread_radius: px(0.) }])
+        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.75), offset: gpui::point(px(0.), px(16.)), blur_radius: px(48.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
         .child(picker)
         .with_animation(
             SharedString::from(key),

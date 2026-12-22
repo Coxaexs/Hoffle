@@ -10,9 +10,10 @@
 //! (settings/overlay-settings.tsx) and the federated sign-in / consent pages are not in this app,
 //! see PARITY.
 
+use crate::theme::{skin_rgb as rgb};
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, ObjectFit, SharedString, Window, div, img, prelude::*, px, rgb};
+use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, ObjectFit, SharedString, Window, div, img, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -194,7 +195,7 @@ impl Shell {
     pub(super) fn render_connections(&self, c: &Conn, accent: Hsla, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let ink: Hsla = Theme::ink().into();
         let muted: Hsla = Theme::muted().into();
-        let boxed = |child: AnyElement| div().min_h(px(43.75)).px(px(12.)).py(px(10.)).text_size(px(14.5)).line_height(px(21.75)).rounded(px(10.)).border_1().border_color(ink.opacity(0.1)).bg(gpui::rgba(0x13101ab3)).flex().items_center().child(child);
+        let boxed = |child: AnyElement| div().min_h(px(43.75)).px(px(12.)).py(px(10.)).text_size(px(14.5)).line_height(px(21.75)).rounded(px(10.)).border_1().border_color(ink.opacity(0.1)).bg(crate::theme::skin_rgba(0x13101ab3)).flex().items_center().child(child);
         let can = !c.url.read(cx).text().trim().is_empty();
         let (platform_id, platform_name) = PLATFORMS[c.platform];
         let _ = platform_id;
@@ -211,7 +212,7 @@ impl Shell {
                 })),
         );
         if c.menu {
-            let mut list = div().absolute().top(px(46.)).left_0().w(px(150.)).py(px(4.)).rounded(px(8.)).bg(Theme::paper()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+            let mut list = div().absolute().top(px(46.)).left_0().w(px(150.)).py(px(4.)).rounded(px(8.)).bg(Theme::paper()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
             for (n, (_, name)) in PLATFORMS.iter().enumerate() {
                 list = list.child(
                     div()
@@ -311,7 +312,7 @@ impl Shell {
                                 .items_center()
                                 .justify_center()
                                 .cursor_pointer()
-                                .hover(|s| s.bg(gpui::rgba(0xda373c2e)))
+                                .hover(|s| s.bg(crate::theme::skin_rgba(0xda373c2e)))
                                 .child(ui::icon("trash-2", 14., muted))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(c) = this.conn_mut() {
@@ -625,7 +626,7 @@ impl Shell {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .child(div().flex_1().min_w_0().px(px(10.)).py(px(8.)).rounded(px(8.)).bg(gpui::rgba(0x00000040)).font_family(MONO_FONT).text_size(px(13.)).line_height(px(19.5)).text_color(ink).child(command))
+                        .child(div().flex_1().min_w_0().px(px(10.)).py(px(8.)).rounded(px(8.)).bg(crate::theme::skin_rgba(0x00000040)).font_family(MONO_FONT).text_size(px(13.)).line_height(px(19.5)).text_color(ink).child(command))
                         .child(pe_btn("dl-copy", if copied { "check" } else { "copy" }, if copied { t("common.copied") } else { t("common.copy") }, false, false).on_click(cx.listener(move |this, _, _, cx| {
                             cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_command.clone()));
                             this.extras.discord_copied = Some(Instant::now());
@@ -852,7 +853,7 @@ impl Shell {
                 let letters = if letters.is_empty() { "SV".to_string() } else { letters };
                 let face: AnyElement = match server["iconUrl"].as_str().filter(|u| !u.is_empty()) {
                     Some(u) => img(ui::square(self.picture(&Some(u.to_string())).unwrap_or_else(|| u.to_string()))).size(px(42.)).rounded(px((crate::theme::tile_radius() - 2.).max(0.))).object_fit(ObjectFit::Cover).into_any_element(),
-                    None => div().text_size(px(15.)).font_weight(FontWeight::EXTRA_BOLD).text_color(Theme::muted()).child(letters).into_any_element(),
+                    None => div().text_size(px(15.)).font_weight(FontWeight::EXTRA_BOLD).when(crate::theme::retro_skin() != Some("msn"), |d| d.text_color(Theme::muted())).child(letters).into_any_element(),
                 };
                 let forget = tv("federation.rail.forget", &[("server", &name)]);
                 let (open_url, key) = (url.clone(), SharedString::from(format!("remote-{instance}-{server_id}")));
@@ -866,6 +867,7 @@ impl Shell {
                     .border_color(gpui::transparent_black())
                     .bg(Theme::ink_faint())
                     .when(crate::theme::doodle(), |d| crate::theme::doodle_tile(d, None))
+                    .when(crate::theme::retro_skin() == Some("msn"), |d| crate::theme::msn_tile(d, false))
                     .flex()
                     .items_center()
                     .justify_center()

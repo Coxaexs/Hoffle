@@ -3,9 +3,10 @@
 //! banner. Each lives in its own file (edit_history, follow_channel, email_prompt, device_prompt,
 //! banners); this holds the state they share, the page-level backdrop and the glue to `Shell`.
 
+use crate::theme::{skin_rgba as rgba};
 use std::collections::HashMap;
 
-use gpui::{AnyElement, Context, Stateful, Window, div, prelude::*, rgba};
+use gpui::{AnyElement, Context, Stateful, Window, div, prelude::*};
 use serde_json::Value;
 
 use super::Shell;

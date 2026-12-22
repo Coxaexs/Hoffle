@@ -2,7 +2,8 @@
 //! a channel of a server you manage, and see or stop the follows you already have
 //! (GET/POST/DELETE /api/channels/{id}/follows).
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -218,7 +219,7 @@ impl Shell {
                 .bg(rgb(0x2b2a33))
                 .border_1()
                 .border_color(rgb(0x5b5b66))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .flex()
                 .flex_col()
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -408,7 +409,7 @@ impl Shell {
                     .bg(rgb(0x1e1b2e))
                     .border_1()
                     .border_color(rgba(0xffffff1a))
-                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }])
+                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                     .text_color(rgb(0xe8e3f5))
                     .flex()
                     .flex_col()

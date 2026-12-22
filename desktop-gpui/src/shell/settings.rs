@@ -3,8 +3,9 @@
 //! its title and the ESC button. Password & Security is settings/password-tab.tsx plus
 //! settings/security-section.tsx.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -285,13 +286,13 @@ struct Security {
 }
 
 fn field_look() -> Look {
-    Look { size: 16., line_height: 24., height: 24., color: gpui::white(), placeholder: gpui::hsla(0., 0., 1., 0.45) }
+    Look { size: 16., line_height: 24., height: 24., color: crate::theme::skin_white(), placeholder: crate::theme::skin_white().opacity(0.45) }
 }
 
 impl Shell {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let search = cx.new(|cx| {
-            TextInput::new(t("userSettings.search"), cx).look(Look { size: 12., line_height: 18., height: 18., color: Theme::ink().into(), placeholder: gpui::hsla(0., 0., 1., 0.45) })
+            TextInput::new(t("userSettings.search"), cx).look(Look { size: 12., line_height: 18., height: 18., color: Theme::ink().into(), placeholder: crate::theme::skin_white().opacity(0.45) })
         });
         let search_sub = cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
             InputEvent::Escape => this.close_settings(window, cx),
@@ -342,7 +343,7 @@ impl Shell {
         let quiet_from = make("23:00", false, "23:00", window, cx);
         let quiet_to = make("08:00", false, "08:00", window, cx);
         let tts_text = make("", false, "Hey everyone, this is how I sound.", window, cx);
-        let small_look = Look { size: 14., line_height: 18.67, height: 18.67, color: gpui::white(), placeholder: gpui::hsla(0., 0., 1., 0.45) };
+        let small_look = Look { size: 14., line_height: 18.67, height: 18.67, color: crate::theme::skin_white(), placeholder: crate::theme::skin_white().opacity(0.45) };
         let mut small = |placeholder: &str, value: &str, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
                 let mut i = TextInput::new(placeholder.to_string(), cx).look(small_look);
@@ -360,7 +361,7 @@ impl Shell {
         let track = small(&t("settings.activities.trackSearchPlaceholder"), "", window, cx);
         let community_search = small(&t("settings.appearance.searchThemesPlaceholder"), "", window, cx);
         let license_search = cx.new(|cx| {
-            TextInput::new(t("settings.licenses.searchPlaceholder"), cx).look(Look { size: 12., line_height: 16., height: 16., color: gpui::white(), placeholder: rgb(0x80848e).into() })
+            TextInput::new(t("settings.licenses.searchPlaceholder"), cx).look(Look { size: 12., line_height: 16., height: 16., color: crate::theme::skin_white(), placeholder: rgb(0x80848e).into() })
         });
         subs.push(cx.subscribe_in(&license_search, window, |this, _, event, window, cx| match event {
             InputEvent::Escape => this.close_settings(window, cx),
@@ -1020,7 +1021,7 @@ impl Shell {
                         .bg(Theme::paper())
                         .border_1()
                         .border_color(rgba(0xffffff1a))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.75), offset: gpui::point(px(0.), px(28.)), blur_radius: px(80.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.75), offset: gpui::point(px(0.), px(28.)), blur_radius: px(80.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .flex()
                         // Simple has no sidebar: Home's tiles and a Back pill instead.
@@ -2125,7 +2126,7 @@ impl Shell {
                 .bg(Theme::panel())
                 .border_1()
                 .border_color(ink.opacity(0.18))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(18.)), blur_radius: px(40.), spread_radius: px(-16.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(18.)), blur_radius: px(40.), spread_radius: px(-16.) }]).map(crate::theme::doodle_popup)
                 .flex()
                 .flex_col()
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| {
@@ -3823,7 +3824,7 @@ impl Shell {
                 .bg(rgb(0x2b2a33))
                 .border_1()
                 .border_color(rgb(0x5b5b66))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .flex()
                 .flex_col()
                 .on_mouse_down_out(cx.listener(move |this, _, _, cx| {
@@ -4555,7 +4556,7 @@ impl Shell {
         );
         // Sub-tabs.
         let mut tabs = div().flex_none().mt(px(18.)).mb(px(14.)).flex().gap(px(8.));
-        for (key, label) in [("installed", "Themes"), ("community", "Community"), ("look", "Customize"), ("extras", "Extras")] {
+        for (key, label) in ["installed", "community", "look", "extras"].map(|k| (k, t(&format!("appearance.tab.{k}")))) {
             let on = s.appearance_tab == key;
             tabs = tabs.child(
                 div()
@@ -4772,10 +4773,10 @@ impl Shell {
         // Pride palette.
         let mut pride = div().flex_none().mb(px(16.)).flex().gap(px(8.));
         for (key, name, css) in [
-            ("off", "Classic", "linear-gradient(90deg, #8b8d98, #8b8d98)"),
-            ("trans", "Trans", "linear-gradient(90deg, #5bcffa 0%, #5bcffa 20%, #f5a9b8 20%, #f5a9b8 40%, #ffffff 40%, #ffffff 60%, #f5a9b8 60%, #f5a9b8 80%, #5bcffa 80%, #5bcffa 100%)"),
-            ("pride", "Pride", "linear-gradient(90deg, #e40303 0%, #e40303 16.6%, #ff8c00 16.6%, #ff8c00 33.3%, #ffed00 33.3%, #ffed00 50%, #008026 50%, #008026 66.6%, #24408e 66.6%, #24408e 83.3%, #732982 83.3%, #732982 100%)"),
-            ("nonbinary", "Nonbinary", "linear-gradient(90deg, #fff430 0%, #fff430 25%, #ffffff 25%, #ffffff 50%, #9c59d1 50%, #9c59d1 75%, #2c2c2c 75%, #2c2c2c 100%)"),
+            ("off", "settings.appearance.pride.off", "linear-gradient(90deg, #8b8d98, #8b8d98)"),
+            ("trans", "settings.appearance.pride.trans", "linear-gradient(90deg, #5bcffa 0%, #5bcffa 20%, #f5a9b8 20%, #f5a9b8 40%, #ffffff 40%, #ffffff 60%, #f5a9b8 60%, #f5a9b8 80%, #5bcffa 80%, #5bcffa 100%)"),
+            ("pride", "settings.appearance.pride.pride", "linear-gradient(90deg, #e40303 0%, #e40303 16.6%, #ff8c00 16.6%, #ff8c00 33.3%, #ffed00 33.3%, #ffed00 50%, #008026 50%, #008026 66.6%, #24408e 66.6%, #24408e 83.3%, #732982 83.3%, #732982 100%)"),
+            ("nonbinary", "settings.appearance.pride.nonbinary", "linear-gradient(90deg, #fff430 0%, #fff430 25%, #ffffff 25%, #ffffff 50%, #9c59d1 50%, #9c59d1 75%, #2c2c2c 75%, #2c2c2c 100%)"),
         ] {
             let on = c.pride == key;
             pride = pride.child(
@@ -4795,7 +4796,7 @@ impl Shell {
                     .gap(px(5.))
                     .cursor_pointer()
                     .child(div().relative().w_full().h(px(8.)).rounded_full().overflow_hidden().child(ui::css_background(css, 4.)))
-                    .child(div().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::BOLD).text_color(if on { ink } else { muted }).child(name))
+                    .child(div().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::BOLD).text_color(if on { ink } else { muted }).child(t(name)))
                     .on_click(cx.listener(move |this, _, window, cx| this.change_customize(|c| c.pride = key.into(), window, cx))),
             );
         }
@@ -4821,7 +4822,7 @@ impl Shell {
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(if on { rgb(0x15121f).into() } else { ink })
                         .cursor_pointer()
-                        .child(name)
+                        .child(t(name))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.change_customize(|c| if prefix == "spacing" { c.spacing = key.into() } else { c.backdrop = key.into() }, window, cx)
                         })),
@@ -4830,9 +4831,9 @@ impl Shell {
             row
         };
         out.push(label(&t("settings.appearance.messageSpacing")).into_any_element());
-        out.push(choice_row("spacing", [("compact", "Compact"), ("cozy", "Cozy"), ("roomy", "Roomy")], &c.spacing, cx).into_any_element());
+        out.push(choice_row("spacing", [("compact", "settings.appearance.density.compact"), ("cozy", "settings.appearance.density.cozy"), ("roomy", "settings.appearance.density.roomy")], &c.spacing, cx).into_any_element());
         out.push(label(&t("settings.appearance.chatBackdrop")).into_any_element());
-        out.push(choice_row("backdrop", [("plain", "Plain"), ("aurora", "Purple + Green"), ("dots", "Dots")], &c.backdrop, cx).mb(px(10.)).into_any_element());
+        out.push(choice_row("backdrop", [("plain", "settings.appearance.backdrop.plain"), ("aurora", "settings.appearance.backdrop.aurora"), ("dots", "settings.appearance.backdrop.dots")], &c.backdrop, cx).mb(px(10.)).into_any_element());
         // Corner roundness: 0–32px.
         let radius = Theme::radius();
         let spot = super::profile_card::spot();
@@ -4887,12 +4888,13 @@ fn load_extras() -> std::collections::HashMap<String, bool> {
     map
 }
 
-const EXTRAS: [(&str, &str, &str, Option<&str>); 5] = [
-    ("cozyHoffle", "Cozy Hoffle", "Room pet, sparkles, tiny charms, and celebrations", Some("sparkles")),
-    ("buddy", "Desktop buddy", "A little companion that matches your theme, with desk tools and break timers", Some("fish")),
-    ("clickParticles", "Button click particles", "Themed sparks when you click buttons", Some("sparkles")),
-    ("profileParticles", "Profile & background particles", "Animated scenes on profile cards and backgrounds", Some("sparkles")),
-    ("retroSounds", "Retro 2000s sound effects", "Y2K-style chimes, nudges and old Windows sounds", None),
+/// Key, i18n stem (settings.appearance.<stem>Title / Desc) and icon.
+const EXTRAS: [(&str, &str, Option<&str>); 5] = [
+    ("cozyHoffle", "cozy", Some("sparkles")),
+    ("buddy", "buddy", Some("fish")),
+    ("clickParticles", "clickParticles", Some("sparkles")),
+    ("profileParticles", "ambientParticles", Some("sparkles")),
+    ("retroSounds", "retroSounds", None),
 ];
 
 const MODULES: [(&str, &str, &str); 7] = [
@@ -5064,9 +5066,9 @@ impl Shell {
                 .child(Self::checkbox(on))
         };
         let mut out = Vec::new();
-        for (key, title, desc, icon) in EXTRAS {
+        for (key, stem, icon) in EXTRAS {
             let on = s.extras.get(key).copied().unwrap_or(false);
-            let (title, desc) = if key == "buddy" { (t("settings.appearance.buddyTitle"), t("settings.appearance.buddyDesc")) } else { (title.to_string(), desc.to_string()) };
+            let (title, desc) = (t(&format!("settings.appearance.{stem}Title")), t(&format!("settings.appearance.{stem}Desc")));
             out.push(
                 row(format!("extra-{key}"), &title, &desc, icon, on)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -5095,7 +5097,7 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .child(div().flex().items_center().gap(px(6.)).text_size(px(15.)).line_height(px(22.)).text_color(Theme::ink()).child(ui::icon("layers", 14., Theme::ink())).child("Features"))
-                .child(div().text_size(px(11.5)).line_height(px(17.)).text_color(muted).child("Hide what you don't use to keep chat and slash commands tidy."))
+                .child(div().text_size(px(11.5)).line_height(px(17.)).text_color(muted).child("Switch off what you don't use. Its buttons, menu entries and slash commands go away for you; other people still see theirs."))
                 .into_any_element(),
         );
         for (key, title, desc) in MODULES {

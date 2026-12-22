@@ -1,8 +1,9 @@
 //! "Find people" (app/components/global-user-search-dialog.tsx): your servers, and anyone on this
 //! Hoffle by name, to message, befriend, accept or block.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, SharedString, Subscription, Task, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, SharedString, Subscription, Task, Window, div, prelude::*, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -147,7 +148,7 @@ impl Shell {
         let ink = rgb(0xe8e3f5);
         let soft = rgb(0x9d95bc);
         let faint = rgb(0x7c7599);
-        let line: Hsla = gpui::white().opacity(0.08).into();
+        let line: Hsla = crate::theme::skin_white().opacity(0.08).into();
         let label = |text: String| div().px(px(8.)).pt(px(4.)).pb(px(4.)).text_size(px(10.)).line_height(px(15.)).font_weight(FontWeight::BOLD).text_color(faint).child(text.upper());
         let row = |id: SharedString| div().id(id).flex().items_center().justify_between().p(px(10.)).rounded(px(12.));
         let pill = |icon: &'static str, text: String, bg: Hsla, color: Hsla| {
@@ -176,7 +177,7 @@ impl Shell {
                     let id = server.id.clone();
                     row(SharedString::from(format!("us-server-{}", server.id)))
                         .cursor_pointer()
-                        .hover(|s| s.bg(gpui::white().opacity(0.05)))
+                        .hover(|s| s.bg(crate::theme::skin_white().opacity(0.05)))
                         .child(
                             div()
                                 .min_w_0()
@@ -194,7 +195,7 @@ impl Shell {
                                         .child(div().mt(px(2.)).truncate().text_size(px(11.)).line_height(px(16.5)).text_color(faint).child(tv("searchDialog.channelsCount", &[("count", &server.channels.len().to_string())]))),
                                 ),
                         )
-                        .child(pill("server", t("searchDialog.server"), gpui::white().opacity(0.04), soft.into()))
+                        .child(pill("server", t("searchDialog.server"), crate::theme::skin_white().opacity(0.04), soft.into()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.user_search = None;
                             this.open_server(id.clone(), cx);
@@ -238,7 +239,7 @@ impl Shell {
                         .gap(px(8.))
                         .child(div().truncate().text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::BOLD).text_color(ink).child(u.display_name.clone()))
                         .child(div().truncate().text_size(px(12.)).line_height(px(16.)).text_color(soft).child(format!("@{}", u.username)))
-                        .when(u.is_self, |d| d.child(div().px(px(6.)).rounded(px(4.)).bg(gpui::white().opacity(0.08)).text_size(px(10.)).font_weight(FontWeight::BOLD).text_color(Theme::lavender()).child(t("searchDialog.you").upper())));
+                        .when(u.is_self, |d| d.child(div().px(px(6.)).rounded(px(4.)).bg(crate::theme::skin_white().opacity(0.08)).text_size(px(10.)).font_weight(FontWeight::BOLD).text_color(Theme::lavender()).child(t("searchDialog.you").upper())));
                     let status_line = match u.custom_status.clone().filter(|s| !s.is_empty()) {
                         Some(status) => div().mt(px(2.)).truncate().text_size(px(12.)).line_height(px(16.)).text_color(soft).child(status),
                         None => div().mt(px(2.)).truncate().text_size(px(11.)).line_height(px(16.5)).text_color(faint).child(t(if online { "searchDialog.activeNow" } else { "searchDialog.offline" })),
@@ -251,8 +252,8 @@ impl Shell {
                                 .id(SharedString::from(format!("us-dm-{id}")))
                                 .p(px(8.))
                                 .rounded(px(8.))
-                                .bg(gpui::white().opacity(0.06))
-                                .hover(|s| s.bg(gpui::white().opacity(0.12)))
+                                .bg(crate::theme::skin_white().opacity(0.06))
+                                .hover(|s| s.bg(crate::theme::skin_white().opacity(0.12)))
                                 .cursor_pointer()
                                 .tooltip(ui::tooltip(t("searchDialog.openDm")))
                                 .child(ui::icon("message-square", 16., ink))
@@ -285,7 +286,7 @@ impl Shell {
                         };
                         match u.relationship.as_str() {
                             "none" => actions = actions.child(act("searchDialog.addFriend", "add", "user-plus", t("searchDialog.add"), Hsla::from(Theme::lavender()).opacity(0.2), rgb(0xc4b5fd).into(), cx)),
-                            "outgoing" => actions = actions.child(pill("clock", t("searchDialog.sent"), gpui::white().opacity(0.04), soft.into())),
+                            "outgoing" => actions = actions.child(pill("clock", t("searchDialog.sent"), crate::theme::skin_white().opacity(0.04), soft.into())),
                             "incoming" => actions = actions.child(act("searchDialog.acceptRequest", "accept", "check", t("searchDialog.accept"), Hsla::from(rgb(0x4ade80)).opacity(0.2), rgb(0x4ade80).into(), cx)),
                             "friend" => actions = actions.child(pill("check", t("searchDialog.friend"), Hsla::from(rgb(0x4ade80)).opacity(0.15), rgb(0x4ade80).into())),
                             _ => {}
@@ -299,11 +300,11 @@ impl Shell {
                                     .py(px(6.))
                                     .rounded(px(8.))
                                     .border_1()
-                                    .border_color(gpui::white().opacity(0.1))
+                                    .border_color(crate::theme::skin_white().opacity(0.1))
                                     .text_size(px(12.))
                                     .line_height(px(16.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(gpui::white().opacity(0.8))
+                                    .text_color(crate::theme::skin_white().opacity(0.8))
                                     .cursor_pointer()
                                     .child(t("searchDialog.unblock"))
                                     .on_click(cx.listener(move |this, _, _, cx| this.user_search_action(unblock.clone(), "unblock", cx))),
@@ -318,7 +319,7 @@ impl Shell {
                                     .cursor_pointer()
                                     .hover(|s| s.bg(Hsla::from(rgb(0xf43f5e)).opacity(0.1)))
                                     .tooltip(ui::tooltip(t("searchDialog.blockUser")))
-                                    .child(ui::icon("shield-alert", 14., gpui::white().opacity(0.3)))
+                                    .child(ui::icon("shield-alert", 14., crate::theme::skin_white().opacity(0.3)))
                                     .on_click(cx.listener(move |this, _, _, cx| this.user_search_action(block.clone(), "block", cx))),
                             );
                         }
@@ -327,8 +328,8 @@ impl Shell {
                     let is_self = u.is_self;
                     people = people.child(
                         row(SharedString::from(format!("us-user-{id}")))
-                            .when(is_self, |d| d.opacity(0.6).bg(gpui::white().opacity(0.02)))
-                            .when(!is_self, |d| d.cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.05))))
+                            .when(is_self, |d| d.opacity(0.6).bg(crate::theme::skin_white().opacity(0.02)))
+                            .when(!is_self, |d| d.cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.05))))
                             .child(
                                 div()
                                     .min_w_0()
@@ -391,7 +392,7 @@ impl Shell {
                 .p(px(4.))
                 .rounded(px(4.))
                 .cursor_pointer()
-                .hover(|s| s.bg(gpui::white().opacity(0.05)))
+                .hover(|s| s.bg(crate::theme::skin_white().opacity(0.05)))
                 .tooltip(ui::tooltip(t("searchDialog.clear")))
                 .child(ui::icon("x", 16., soft))
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -402,7 +403,7 @@ impl Shell {
                 }))
                 .into_any_element()
         } else {
-            div().px(px(8.)).py(px(2.)).rounded(px(4.)).bg(gpui::white().opacity(0.08)).font_family(crate::theme::MONO_FONT).text_size(px(11.)).line_height(px(16.5)).text_color(soft).child("ESC").into_any_element()
+            div().px(px(8.)).py(px(2.)).rounded(px(4.)).bg(crate::theme::skin_white().opacity(0.08)).font_family(crate::theme::MONO_FONT).text_size(px(11.)).line_height(px(16.5)).text_color(soft).child("ESC").into_any_element()
         };
         let vh = f32::from(window.viewport_size().height);
         Some(
@@ -429,7 +430,7 @@ impl Shell {
                         .bg(rgb(0x1a1628))
                         .border_1()
                         .border_color(line)
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .flex()
                         .flex_col()

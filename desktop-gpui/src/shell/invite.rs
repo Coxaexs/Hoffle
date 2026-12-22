@@ -3,10 +3,11 @@
 //! and a QR code, and the link's settings (how many joins it allows). The link is your own reusable
 //! one for this server and channel, so opening this again hands back the same link.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui::{Focusable as _, AnyElement, ClipboardItem, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{Focusable as _, AnyElement, ClipboardItem, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -111,7 +112,7 @@ impl Shell {
         let invite_members = landing.is_some_and(|c| c.is_voice());
         let channel = landing.map(|c| (c.id.clone(), c.name.clone()));
         let search = cx.new(|cx| {
-            TextInput::new(t("inviteModal.search"), cx).look(Look { size: 13., line_height: 19.5, height: 19.5, color: gpui::white(), placeholder: rgb(0x92909e).into() })
+            TextInput::new(t("inviteModal.search"), cx).look(Look { size: 13., line_height: 19.5, height: 19.5, color: crate::theme::skin_white(), placeholder: rgb(0x92909e).into() })
         });
         let subs = vec![cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
             InputEvent::Escape => this.close_invite(window, cx),
@@ -309,7 +310,7 @@ impl Shell {
             .bg(rgb(0x1e1b2e))
             .border_1()
             .border_color(rgba(0xffffff1a))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .text_color(rgb(0xe8e3f5))
             .flex()
             .flex_col()
@@ -643,7 +644,7 @@ impl Shell {
                 .bg(rgb(0x262238))
                 .border_1()
                 .border_color(rgba(0xffffff1a))
-                .shadow(ui::card_shadow())
+                .shadow(ui::card_shadow()).map(crate::theme::doodle_popup)
                 .flex()
                 .flex_col();
             for uses in USE_CHOICES {

@@ -51,6 +51,7 @@ mod activities;
 mod battlemap;
 mod dice;
 mod folders;
+mod arrange;
 mod pdf_view;
 mod living_room;
 mod ic_mode;
@@ -120,8 +121,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, ListAlignment, ListState, SharedString,
-    Subscription, Task, Window, prelude::*, px,
-};
+    Subscription, Task, Window, prelude::*, px};
 use serde_json::{Value, json};
 
 use crate::api::Client;
@@ -424,7 +424,7 @@ pub struct Shell {
     server_folders: Vec<folders::ServerFolder>,
     open_folders: std::collections::HashSet<String>,
     folder_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
-    server_drop_hint: Option<folders::DropHint>,
+    arrange: arrange::Arrange,
     living_room_frame: std::rc::Rc<std::cell::Cell<Option<(f32, f32, f32, f32, bool)>>>,
     /// Where the guest banner was drawn: the Living Room's view leaves a hole for it.
     guest_bar_frame: std::rc::Rc<std::cell::Cell<Option<(f32, f32, f32, f32)>>>,
@@ -649,7 +649,7 @@ impl Shell {
             }
             _ => {}
         });
-        let composer = cx.new(|cx| TextArea::new("Message", cx).text(14., 20.3).placeholder_color(gpui::rgb(0x5a5275)));
+        let composer = cx.new(|cx| TextArea::new("Message", cx).text(14., 20.3).placeholder_color(crate::theme::skin_rgb(0x5a5275)));
         // The friends view's fields: Enter sends, like their forms.
         // text-sm and text-xs, the placeholder at --muted 50%.
         let faint = gpui::Hsla::from(crate::theme::Theme::muted()).opacity(0.5);
@@ -874,7 +874,7 @@ impl Shell {
             server_folders: Vec::new(),
             open_folders: folders::load_open(),
             folder_menu: None,
-            server_drop_hint: None,
+            arrange: Default::default(),
             living_room_frame: Default::default(),
             guest_bar_frame: Default::default(),
             battlemap: Default::default(),

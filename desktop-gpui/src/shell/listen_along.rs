@@ -3,8 +3,9 @@
 //! its Listen along button on a profile, the Jam line, and the chat cards for an invite and a Jam.
 //! The profile's game card (liveActivity) lives here too: it sits in the same spot of the card.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::{t, tv};
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -420,7 +421,7 @@ impl Shell {
                 .bg(Theme::paper())
                 .border_1()
                 .border_color(mix(mint, 0.45, Theme::line()))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .flex()
                 .items_center()
                 .gap(px(10.))

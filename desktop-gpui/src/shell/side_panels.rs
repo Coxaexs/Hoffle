@@ -2,9 +2,10 @@
 //! saved messages, mentions, and the search strip above the messages; and jumping to a message
 //! they point at (use-shell-history.ts jumpToMessage).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::t;
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde::Deserialize;
 
 use super::Shell;
@@ -527,7 +528,7 @@ impl Shell {
                 .border_1()
                 .border_color(rgb(0x41434f))
                 .border_b_1()
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .child(body)
                 .into_any_element(),
         )

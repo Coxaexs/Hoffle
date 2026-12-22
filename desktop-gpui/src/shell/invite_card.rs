@@ -1,10 +1,11 @@
 //! ServerInviteCard (components/server-invite-card.tsx): a Hoffle invite link in a message shows the
 //! server it leads to, with Join Server (or Joined, which opens it).
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use crate::i18n::t;
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -123,31 +124,7 @@ impl Shell {
                 match result {
                     Ok(v) => {
                         this.set_notice(if v["alreadyMember"] == true { crate::i18n::t("serverAction.switched").to_string() } else { crate::i18n::t("serverAction.joined").to_string() }, cx);
-                        let server = v["serverId"].as_str().map(String::from);
-                        let channel = v["channelId"].as_str().map(String::from);
-                        // An invite that names a voice room: open it and join it (openVoiceInvite).
-                        let room = server.as_ref().zip(channel.as_ref()).and_then(|(server, channel)| {
-                            let servers: Vec<crate::model::Server> = serde_json::from_value(v["servers"].clone()).ok()?;
-                            let kind = servers.iter().find(|s| &s.id == server)?.channels.iter().find(|c| &c.id == channel).filter(|c| c.is_voice())?.kind.clone();
-                            this.servers = servers;
-                            Some(kind)
-                        });
-                        this.load_servers(cx);
-                        if let Some(server) = server.clone()
-                            && let Some(kind) = room
-                            && let Some(channel) = channel.clone()
-                        {
-                            this.open_server(server, cx);
-                            if kind == "stage" && this.call.as_ref().is_none_or(|c| c.channel_id != channel) {
-                                this.muted = true;
-                            }
-                            this.open_stage(channel, window, cx);
-                        } else if let Some(server) = server {
-                            match channel {
-                                Some(channel) => this.open_server_channel(server, channel, cx),
-                                None => this.open_server(server, cx),
-                            }
-                        }
+                        this.land_on_invite(&v, window, cx);
                     }
                     Err(e) => this.set_notice(if e.to_string().is_empty() { "Could not join.".to_string() } else { e.to_string() }, cx),
                 }
@@ -156,6 +133,32 @@ impl Shell {
             .ok();
         })
         .detach();
+    }
+
+    /// Where an accepted invite (the membership answer) puts you: its server, at its channel. A voice
+    /// room is opened and joined (openVoiceInvite).
+    pub(super) fn land_on_invite(&mut self, v: &Value, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        let server = v["serverId"].as_str().map(String::from);
+        let channel = v["channelId"].as_str().map(String::from);
+        let room = server.as_ref().zip(channel.as_ref()).and_then(|(server, channel)| {
+            let servers: Vec<crate::model::Server> = serde_json::from_value(v["servers"].clone()).ok()?;
+            let kind = servers.iter().find(|s| &s.id == server)?.channels.iter().find(|c| &c.id == channel).filter(|c| c.is_voice())?.kind.clone();
+            self.servers = servers;
+            Some(kind)
+        });
+        self.load_servers(cx);
+        let Some(server) = server else { return };
+        match (channel, room) {
+            (Some(channel), Some(kind)) => {
+                self.open_server(server, cx);
+                if kind == "stage" && self.call.as_ref().is_none_or(|c| c.channel_id != channel) {
+                    self.muted = true;
+                }
+                self.open_stage(channel, window, cx);
+            }
+            (Some(channel), None) => self.open_server_channel(server, channel, cx),
+            (None, _) => self.open_server(server, cx),
+        }
     }
 
     fn invite_card(&self, code: &str, invite: &Value, width: f32, cx: &mut Context<Self>) -> AnyElement {
@@ -249,7 +252,7 @@ impl Shell {
                             .rounded(px(16.))
                             .bg(color)
                             .border_1()
-                            .border_color(gpui::white().opacity(0.12))
+                            .border_color(crate::theme::skin_white().opacity(0.12))
                             .overflow_hidden()
                             .flex()
                             .items_center()

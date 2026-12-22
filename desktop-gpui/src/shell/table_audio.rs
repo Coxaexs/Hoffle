@@ -4,9 +4,10 @@
 //! libwebrtc plays each track at one gain with no pan, so the distance is heard and the direction is
 //! not. The web's "Listening on" and head tracking choices only steer the pan and are left out.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::collections::{HashMap, HashSet};
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Window, div, prelude::*, px};
 
 use super::{Shell, profile_card};
 use crate::i18n::{t, tv};
@@ -306,7 +307,7 @@ impl Shell {
                 let mut list = div().flex().flex_col().p(px(4.)).rounded(px(10.)).border_1().border_color(Theme::line()).bg(Theme::panel());
                 let choices = std::iter::once((String::new(), t("tableAudio.noDm"))).chain(people.iter().filter_map(|p| Some((p.connection_id.clone(), name_of(&p.connection_id)?))));
                 for (n, (id, name)) in choices.enumerate() {
-                    list = list.child(div().id(("ta-dm-choice", n)).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.08))).child(name).on_click(cx.listener(move |this, _, _, cx| {
+                    list = list.child(div().id(("ta-dm-choice", n)).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).child(name).on_click(cx.listener(move |this, _, _, cx| {
                         // A new DM takes the seat across from you, wherever they had been dragged.
                         this.table_audio.moved.remove(&id);
                         this.table_audio.host = id.clone();
@@ -484,7 +485,7 @@ impl Shell {
             .bg(Theme::paper())
             .border_1()
             .border_color(Theme::line())
-            .shadow(ui::card_shadow())
+            .shadow(ui::card_shadow()).map(crate::theme::doodle_popup)
             .flex()
             .flex_col()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

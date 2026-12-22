@@ -14,6 +14,9 @@ pub fn icon(name: &str, size: f32, color: impl Into<Hsla>) -> gpui::Svg {
 
 /// The web's card shadow: `0 6px 20px rgba(0,0,0,.42), 0 2px 6px rgba(0,0,0,.3)`.
 pub fn card_shadow() -> Vec<BoxShadow> {
+    if crate::theme::doodle() {
+        return crate::theme::marker(5., 6., 0.16);
+    }
     vec![
         BoxShadow { color: hsla(0., 0., 0., 0.42), offset: point(px(0.), px(6.)), blur_radius: px(20.), spread_radius: px(0.) },
         BoxShadow { color: hsla(0., 0., 0., 0.30), offset: point(px(0.), px(2.)), blur_radius: px(6.), spread_radius: px(0.) },

@@ -2,8 +2,9 @@
 //! "Invite to <game>" and "Invite to listen along" pills beside the composer's +, and the chat card
 //! of an invite: who is playing what, Ask to join / Let in / Join, and how to get into the game.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::{t, tv};
-use gpui::{AnyElement, ClipboardItem, Context, FontWeight, Hsla, SharedString, div, prelude::*, px, rgb};
+use gpui::{AnyElement, ClipboardItem, Context, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -486,7 +487,7 @@ impl Shell {
                     .border_color(Theme::line())
                     .bg(Theme::paper())
                     .text_color(Theme::ink())
-                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }])
+                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                     .child(body)
                     .child(
                         div()

@@ -2,11 +2,12 @@
 //! lib/upload-sniff.ts) and the staged attachments row above the composer, with the upload that
 //! sends them (use-shell-messaging.ts sendMessage, lib/shrink-image.ts).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::t;
 use std::path::PathBuf;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, SharedString, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::model::{FileRef, Message};
@@ -449,11 +450,11 @@ impl Shell {
                             .rounded_full()
                             .bg(gpui::black().opacity(0.8))
                             .border_1()
-                            .border_color(gpui::white().opacity(0.25))
+                            .border_color(crate::theme::skin_white().opacity(0.25))
                             .text_size(px(12.))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(gpui::white())
-                            .child(ui::icon("eye-off", 13., gpui::white().opacity(0.8)))
+                            .child(ui::icon("eye-off", 13., crate::theme::skin_white().opacity(0.8)))
                             .child("SPOILER"),
                     ),
             );
@@ -498,7 +499,7 @@ impl Shell {
                         .text_size(px(9.))
                         .line_height(px(9.))
                         .font_weight(FontWeight::EXTRA_BOLD)
-                        .text_color(gpui::white().opacity(0.8))
+                        .text_color(crate::theme::skin_white().opacity(0.8))
                         .cursor_pointer()
                         .child("ALT")
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -620,8 +621,8 @@ impl Shell {
                 .id(id)
                 .size(px(size))
                 .rounded_full()
-                .bg(gpui::white().opacity(0.14))
-                .hover(|s| s.bg(gpui::white().opacity(0.25)))
+                .bg(crate::theme::skin_white().opacity(0.14))
+                .hover(|s| s.bg(crate::theme::skin_white().opacity(0.25)))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -638,8 +639,8 @@ impl Shell {
                 .px(px(14.))
                 .py(px(8.))
                 .rounded_full()
-                .bg(gpui::white().opacity(0.16))
-                .hover(|s| s.bg(gpui::white().opacity(0.28)))
+                .bg(crate::theme::skin_white().opacity(0.16))
+                .hover(|s| s.bg(crate::theme::skin_white().opacity(0.28)))
                 .text_size(px(13.))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(gpui::white())
@@ -678,7 +679,7 @@ impl Shell {
                     .max_h(px(vh * 0.85))
                     .rounded(px(8.))
                     .overflow_hidden()
-                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(10.)), blur_radius: px(40.), spread_radius: px(0.) }])
+                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(10.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(gpui::img(link.clone()).w(px(fw)).h(px(fh)).object_fit(ObjectFit::Contain)),
             )
@@ -696,7 +697,7 @@ impl Shell {
             layer = layer
                 .child(div().absolute().left(px(24.)).top_0().bottom_0().flex().items_center().child(round("lb-prev", 52., "‹", 28.).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(move |this, _, _, cx| step(this, -1, cx)))))
                 .child(div().absolute().right(px(24.)).top_0().bottom_0().flex().items_center().child(round("lb-next", 52., "›", 28.).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(move |this, _, _, cx| step(this, 1, cx)))))
-                .child(div().absolute().bottom(px(24.)).left(px(32.)).px(px(12.)).py(px(4.)).rounded_full().bg(gpui::black().opacity(0.4)).border_1().border_color(gpui::white().opacity(0.15)).text_size(px(13.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(gpui::white().opacity(0.85)).child(format!("{} / {}", index + 1, count)));
+                .child(div().absolute().bottom(px(24.)).left(px(32.)).px(px(12.)).py(px(4.)).rounded_full().bg(gpui::black().opacity(0.4)).border_1().border_color(crate::theme::skin_white().opacity(0.15)).text_size(px(13.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(crate::theme::skin_white().opacity(0.85)).child(format!("{} / {}", index + 1, count)));
         }
         layer = layer.children(mac_pills);
         layer = layer.child(
@@ -708,8 +709,8 @@ impl Shell {
                 .px(px(18.))
                 .py(px(8.))
                 .rounded_full()
-                .bg(gpui::white().opacity(0.16))
-                .hover(|s| s.bg(gpui::white().opacity(0.28)))
+                .bg(crate::theme::skin_white().opacity(0.16))
+                .hover(|s| s.bg(crate::theme::skin_white().opacity(0.28)))
                 .text_size(px(13.))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(gpui::white())

@@ -5,13 +5,14 @@
 //! list; a player that is no longer drawn (scrolled away, another channel) is taken down, as the
 //! web unmounts its iframe.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::t;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, SharedString, Window, div, prelude::*, px};
 
 use super::Shell;
 use super::links::{Preview, proxied};

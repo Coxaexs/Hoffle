@@ -3,10 +3,11 @@
 //! you are in that voice room), the times and, in the room, pause / skip and your own volume. Also the
 //! lyrics card's per-song timing correction, kept on this computer like the web's `lyricsOffset:` keys.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::{t, tv};
 use crate::theme::Theme;
 use crate::ui;
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};

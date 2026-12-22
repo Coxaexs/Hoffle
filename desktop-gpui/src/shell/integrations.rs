@@ -2,12 +2,13 @@
 //! webhooks-settings, discord-bridge-settings, dnd-settings and game-server-settings): the app cards,
 //! Feeds, Webhooks, the Discord Bridge, Bots, Tabletop, the Minecraft server and the developer note.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use gpui::{AnyElement, AppContext as _, Context, Entity, Focusable as _, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, AppContext as _, Context, Entity, Focusable as _, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -914,7 +915,7 @@ impl Shell {
         let mut el = div().relative().when_some(w, |d, w| d.w(px(w))).child(closed);
         if open {
             let on_pick = Rc::new(on_pick);
-            let mut menu = div().id(SharedString::from(format!("imenu-{key}"))).absolute().top(px(h + 2.)).left_0().min_w(px(w.unwrap_or(160.))).max_h(px(300.)).overflow_y_scroll().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+            let mut menu = div().id(SharedString::from(format!("imenu-{key}"))).absolute().top(px(h + 2.)).left_0().min_w(px(w.unwrap_or(160.))).max_h(px(300.)).overflow_y_scroll().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
             for (n, (value, text)) in options.into_iter().enumerate() {
                 let pick = on_pick.clone();
                 menu = menu.child(
@@ -926,7 +927,7 @@ impl Shell {
                         .text_size(px(size))
                         .text_color(ink)
                         .whitespace_nowrap()
-                        .hover(|s| s.bg(gpui::white().opacity(0.08)))
+                        .hover(|s| s.bg(crate::theme::skin_white().opacity(0.08)))
                         .cursor_pointer()
                         .child(text)
                         .on_click(cx.listener(move |this, _, _, cx| {

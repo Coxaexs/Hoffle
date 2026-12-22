@@ -309,6 +309,8 @@ struct State {
     registered: HashSet<String>,
     bundles: HashMap<String, (Instant, Bundle)>,
     dm_channels: HashSet<String>,
+    /// The channels of our servers. Never DMs, so no keys to ask about (the web only asks in DMs).
+    server_channels: HashSet<String>,
     /// Channels the server said are not DMs (the keys call is refused): never encrypted.
     not_dm: HashSet<String>,
 }
@@ -363,13 +365,17 @@ pub fn init(user_id: &str) {
             write_identity(user_id, &fresh);
             fresh
         });
-        *s = State { user_id: user_id.to_string(), identity: Some(identity), dm_channels: std::mem::take(&mut s.dm_channels), ..State::default() };
+        *s = State { user_id: user_id.to_string(), identity: Some(identity), dm_channels: std::mem::take(&mut s.dm_channels), server_channels: std::mem::take(&mut s.server_channels), ..State::default() };
     });
 }
 
 /// Which channels are DMs (only those are encrypted).
 pub fn set_dm_channels(ids: impl IntoIterator<Item = String>) {
     with(|s| s.dm_channels = ids.into_iter().collect());
+}
+
+pub fn set_server_channels(ids: impl IntoIterator<Item = String>) {
+    with(|s| s.server_channels = ids.into_iter().collect());
 }
 
 pub fn is_dm(channel: &str) -> bool {
@@ -411,12 +417,34 @@ pub fn key_bundle(client: &crate::api::Client, channel: &str, force: bool) -> Op
     fetch_bundle(client, channel, force).ok()
 }
 
+const NOT_MEMBER: &str = "not a member of that DM";
+
 /// The same, with why it failed: the server refuses the keys of a channel that is not our DM.
+/// A dropped connection or a server hiccup is tried again (a plain read, safe to repeat), as
+/// long as it fails quickly.
 fn fetch_bundle(client: &crate::api::Client, channel: &str, force: bool) -> Result<Bundle, String> {
     if !force && let Some(found) = with(|s| s.bundles.get(channel).filter(|(at, _)| at.elapsed() < BUNDLE_TTL).map(|(_, b)| b.clone())) {
         return Ok(found);
     }
-    let reply = client.settings_get(&format!("/api/e2ee/keys?channelId={}", urlencode(channel))).map_err(|e| e.to_string())?;
+    let path = format!("/api/e2ee/keys?channelId={}", urlencode(channel));
+    let started = Instant::now();
+    let mut pauses = [300, 1000].into_iter();
+    let reply = loop {
+        match client.settings_get(&path) {
+            Ok(reply) => break reply,
+            Err(e) => {
+                let why = format!("{e:#}");
+                if why.contains(NOT_MEMBER) {
+                    return Err(why);
+                }
+                eprintln!("e2ee: key check failed: {why}");
+                match pauses.next() {
+                    Some(ms) if started.elapsed() < Duration::from_secs(10) => std::thread::sleep(Duration::from_millis(ms)),
+                    _ => return Err(why),
+                }
+            }
+        }
+    };
     let members = reply["members"].as_array().cloned().unwrap_or_default();
     let mut all_keys = Vec::new();
     let mut ready = !members.is_empty();
@@ -441,20 +469,21 @@ fn urlencode(text: &str) -> String {
     text.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
-/// encryptForDm(): the wire text and whether it was encrypted. As on the web, whatever channel it
-/// is asked about, the server decides: it only hands out keys for our own DMs. The text goes out
-/// plain only when the server says it is no DM, or the other side has no key yet (what the web
-/// does); when the answer cannot be had at all the send fails rather than leak a DM's words.
+/// encryptForDm(): the wire text and whether it was encrypted. A server channel is never a DM and
+/// goes out as typed. For a DM, or a channel not known yet (lists still loading), the server
+/// decides: it only hands out keys for our own DMs. The text then goes out plain only when the
+/// server says it is no DM, or the other side has no key yet (what the web does); when the answer
+/// cannot be had at all the send fails rather than leak a DM's words (the web would send it plain).
 pub fn encrypt_for_dm(client: &crate::api::Client, channel: &str, plaintext: &str) -> Result<(String, bool), String> {
     let plain = (plaintext.to_string(), false);
     if channel.is_empty() || plaintext.is_empty() {
         return Ok(plain);
     }
     let Some(identity) = with(|s| s.identity.clone()) else { return Ok(plain) };
-    if with(|s| s.not_dm.contains(channel)) {
+    if with(|s| s.not_dm.contains(channel) || (s.server_channels.contains(channel) && !s.dm_channels.contains(channel))) {
         return Ok(plain);
     }
-    let not_member = |e: &str| e.contains("not a member of that DM");
+    let not_member = |e: &str| e.contains(NOT_MEMBER);
     let mut bundle = match fetch_bundle(client, channel, false) {
         Ok(b) => b,
         Err(e) if not_member(&e) => {

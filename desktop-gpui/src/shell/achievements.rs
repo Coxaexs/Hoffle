@@ -2,12 +2,13 @@
 //! achievements.css): your progress ring and points, the five pins on your profile, the categories,
 //! and every achievement as a card with its medal, progress and rarity.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, RenderImage, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, RenderImage, SharedString, Window, div, prelude::*, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -781,7 +782,7 @@ impl Shell {
                         .bg(Theme::paper())
                         .border_1()
                         .border_color(line)
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(24.)), blur_radius: px(80.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(24.)), blur_radius: px(80.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .text_color(ink)
                         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .child(head)

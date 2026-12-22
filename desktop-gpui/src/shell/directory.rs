@@ -51,8 +51,8 @@ impl Shell {
         let subs = [(&invite, DirTab::Invite), (&name, DirTab::Create), (&desc, DirTab::Create)]
             .into_iter()
             .map(|(input, which)| {
-                cx.subscribe_in(input, window, move |this, _, event, _, cx| match event {
-                    InputEvent::Submit if which == DirTab::Invite => this.directory_join_invite(cx),
+                cx.subscribe_in(input, window, move |this, _, event, window, cx| match event {
+                    InputEvent::Submit if which == DirTab::Invite => this.directory_join_invite(window, cx),
                     InputEvent::Submit => this.directory_create(cx),
                     InputEvent::Escape => {
                         this.directory = None;
@@ -123,7 +123,7 @@ impl Shell {
     }
 
     /// handleJoinByInvite(): a code, or a link holding one.
-    fn directory_join_invite(&mut self, cx: &mut Context<Self>) {
+    fn directory_join_invite(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(d) = self.directory.as_mut() else { return };
         let raw = d.invite.read(cx).text().trim().to_string();
         if raw.is_empty() || d.busy {
@@ -137,11 +137,15 @@ impl Shell {
             .to_uppercase();
         d.busy = true;
         let client = self.client.clone();
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let reply = cx.background_executor().spawn(async move { client.settings_post("/api/servers/membership", json!({ "action": "join", "code": code })) }).await;
-            this.update(cx, |this, cx| {
+            this.update_in(cx, |this, window, cx| {
                 match reply {
-                    Ok(v) => this.directory_land(v["serverId"].as_str().map(String::from), v["channelId"].as_str().map(String::from), t("onboarding.joinedInvite"), cx),
+                    Ok(v) => {
+                        this.directory = None;
+                        this.set_notice(t("onboarding.joinedInvite"), cx);
+                        this.land_on_invite(&v, window, cx);
+                    }
                     Err(e) => {
                         if let Some(d) = this.directory.as_mut() {
                             d.busy = false;
@@ -325,7 +329,7 @@ impl Shell {
                         let joined = srv["joined"].as_bool().unwrap_or(false);
                         let raid = srv["raidMode"].as_bool().unwrap_or(false);
                         let members = srv["memberCount"].as_u64().unwrap_or(0);
-                        let color = crate::theme::css_color(srv["color"].as_str().unwrap_or("")).unwrap_or(gpui::rgb(0xc4b5fd).into());
+                        let color = crate::theme::css_color(srv["color"].as_str().unwrap_or("")).unwrap_or(crate::theme::skin_rgb(0xc4b5fd).into());
                         let picture = self.picture(&srv["iconUrl"].as_str().map(str::to_string));
                         let description = srv["description"].as_str().filter(|s| !s.is_empty()).map(str::to_string);
                         let joining = d.joining.as_deref() == Some(id.as_str());
@@ -399,7 +403,7 @@ impl Shell {
                                                 .justify_center()
                                                 .text_size(px(14.))
                                                 .font_weight(FontWeight::BOLD)
-                                                .text_color(gpui::rgb(0x111111))
+                                                .text_color(crate::theme::skin_rgb(0x111111))
                                                 .map(|b| match picture {
                                                     Some(url) => b.child(gpui::img(url).size(px(40.)).object_fit(gpui::ObjectFit::Cover)),
                                                     None => b.child(srv["icon"].as_str().unwrap_or("").to_string()),
@@ -430,7 +434,7 @@ impl Shell {
                 .child(div().child(label(t("onboarding.inviteLabel"))).child(field(&d.invite, 10.)))
                 .child({
                     let ready = !d.invite.read(cx).text().trim().is_empty() && !d.busy;
-                    wide_button("directory-join", t(if d.busy { "chat.invite.joining" } else { "chat.invite.joinServer" }), ready).on_click(cx.listener(|this, _, _, cx| this.directory_join_invite(cx)))
+                    wide_button("directory-join", t(if d.busy { "chat.invite.joining" } else { "chat.invite.joinServer" }), ready).on_click(cx.listener(|this, _, window, cx| this.directory_join_invite(window, cx)))
                 })
                 .into_any_element(),
             DirTab::Create => {
@@ -530,7 +534,7 @@ impl Shell {
                         .bg(Theme::panel())
                         .border_1()
                         .border_color(line)
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             div()

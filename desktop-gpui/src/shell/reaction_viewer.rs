@@ -1,8 +1,9 @@
 //! Who reacted (overlays.tsx ReactionViewerLayer): right-click a reaction pill for the people
 //! behind it; a click on one opens their profile card.
 
+use crate::theme::{skin_rgba as rgba};
 use crate::i18n::t;
-use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, Pixels, SharedString, Window, div, prelude::*, px, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, Pixels, SharedString, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::theme::Theme;
@@ -95,7 +96,7 @@ impl Shell {
                         .bg(Theme::card())
                         .border_1()
                         .border_color(rgba(0xffffff1a))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.75), offset: gpui::point(px(0.), px(16.)), blur_radius: px(48.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.75), offset: gpui::point(px(0.), px(16.)), blur_radius: px(48.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .text_color(Theme::ink())
                         .child(

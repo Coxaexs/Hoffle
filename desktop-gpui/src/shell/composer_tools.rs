@@ -1,9 +1,10 @@
 //! The composer's "More tools" popover (composer.tsx `.mobile-composer-menu-popover`) and the
 //! Create a Poll dialog (components/poll-dialog.tsx).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::Upper;
-use gpui::{AnyElement, AppContext as _, Context, Entity, Focusable as _, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, relative, rgb, rgba};
+use gpui::{AnyElement, AppContext as _, Context, Entity, Focusable as _, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, relative};
 use serde_json::json;
 
 use super::Shell;
@@ -91,7 +92,7 @@ impl Shell {
             .bg(Theme::panel())
             .border_1()
             .border_color(Theme::line())
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(16.)), blur_radius: px(40.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(16.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .flex()
             .flex_col()
             .gap(px(3.))
@@ -268,7 +269,7 @@ impl Shell {
                             .p(px(6.))
                             .rounded(px(6.))
                             .cursor_pointer()
-                            .hover(|s| s.bg(gpui::white().opacity(0.08)))
+                            .hover(|s| s.bg(crate::theme::skin_white().opacity(0.08)))
                             .child(ui::icon("trash-2", 16., rgb(0x949ba4)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(d) = this.poll_dialog.as_mut()
@@ -738,7 +739,7 @@ impl Shell {
                         .overflow_hidden()
                         .cursor_crosshair()
                         .child(div().absolute().size_full().bg(gpui::linear_gradient(90., gpui::linear_color_stop(rgb(0xffffff), 0.), gpui::linear_color_stop(rgb(hue_rgb), 1.))))
-                        .child(div().absolute().size_full().bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgba(0x00000000), 0.), gpui::linear_color_stop(rgb(0x000000), 1.))))
+                        .child(div().absolute().size_full().bg(gpui::linear_gradient(180., gpui::linear_color_stop(crate::theme::skin_rgba(0x00000000), 0.), gpui::linear_color_stop(rgb(0x000000), 1.))))
                         .child(div().absolute().left(px(sat * 196. - 6.)).top(px((1. - val) * 110. - 6.)).size(px(12.)).rounded_full().border_2().border_color(gpui::white()).shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(0.)), blur_radius: px(2.), spread_radius: px(0.) }]))
                         .child(super::profile_card::track(&sv_spot))
                         .on_mouse_down(gpui::MouseButton::Left, {
@@ -860,7 +861,7 @@ impl Shell {
                 .border_1()
                 .border_color(ink.opacity(0.12))
                 .bg(Theme::panel())
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_size(px(13.))
                 .line_height(px(19.5))
                 .child(heading(&t("chat.textStyle.style"), true))

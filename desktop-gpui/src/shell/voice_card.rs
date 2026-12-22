@@ -1,12 +1,13 @@
 //! VoiceMessagePlayer (components/voice-message.tsx): play / pause, the seekable waveform, the time,
 //! 1× / 1.5× / 2×, and CC (transcribed on the server). One voice message plays at a time.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::t;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::json;
 
 use super::Shell;
@@ -236,7 +237,7 @@ impl Shell {
             let lower = file.name.to_lowercase();
             if lower.starts_with("spoiler_") || lower.starts_with("spoiler-") { file.name[8..].to_string() } else { file.name.clone() }
         };
-        let white = |a: f32| gpui::white().opacity(a);
+        let white = |a: f32| crate::theme::skin_white().opacity(a);
         let link = self.client.absolute(&file.url);
         let spot = self.audio_spots.borrow_mut().entry(id.clone()).or_default().clone();
         let (pid, purl, sid, surl) = (id.clone(), url.clone(), id.clone(), url.clone());

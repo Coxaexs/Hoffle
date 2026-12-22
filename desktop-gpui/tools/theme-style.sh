@@ -26,10 +26,12 @@ const css: Record<string, string> = {};
 for (const theme of Object.values(out) as any[]) if (theme.file) css[theme.file] = readFileSync(`app/theme-css/${theme.file}.css`, "utf8");
 const json = JSON.stringify({ themes: out, css }).replace(/<\//g, "<\\/");
 process.stdout.write(`<script>(function(){var T=${json},root=document.documentElement,d=root.dataset,set=[];
+// The page lies over the whole window: no theme backdrop may ever paint it.
+var clear="\\n:root:root:root,:root:root:root body{background:transparent!important}:root:root:root::before,:root:root:root::after,:root:root:root body::before,:root:root:root body::after{content:none!important}";
 var style=document.createElement("style");style.id="hoffle-theme-css";
 var seen=new MutationObserver(function(records){apply(records.some(function(r){return r.attributeName==="data-custom-theme-id"})?d.customThemeId||d.theme:d.theme);seen.takeRecords()});
 function apply(id){var t=T.themes[id];if(!t)return;set.forEach(function(n){root.style.removeProperty(n)});set=Object.keys(t.vars);
-set.forEach(function(n){root.style.setProperty(n,t.vars[n])});for(var k in t.data)d[k]=t.data[k];style.textContent=t.file?T.css[t.file]:""}
+set.forEach(function(n){root.style.setProperty(n,t.vars[n])});for(var k in t.data)d[k]=t.data[k];style.textContent=t.file?T.css[t.file]+clear:""}
 seen.observe(root,{attributes:true,attributeFilter:["data-theme","data-custom-theme-id"]});
 document.head.appendChild(style);
 new MutationObserver(function(m){if(m.some(function(r){return Array.prototype.some.call(r.addedNodes,function(n){return n.nodeName==="LINK"})}))document.head.appendChild(style)}).observe(document.head,{childList:true});

@@ -3,8 +3,9 @@
 //! use-shell-voice.ts and from the welcome tutorial's "Try it" buttons. Both keep the web's own fixed
 //! Discord greys in every theme (globals.css `.quick-switcher-*`, `.shortcuts-dialog-*`).
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::i18n::t;
@@ -189,7 +190,7 @@ impl Shell {
                 .flex()
                 .justify_center()
                 .items_start()
-                .bg(gpui::rgba(0x000000bf))
+                .bg(crate::theme::skin_rgba(0x000000bf))
                 .occlude()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.switcher = None;
@@ -206,7 +207,7 @@ impl Shell {
                         .rounded(px(12.))
                         .border_1()
                         .border_color(white(0.1))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(16.)), blur_radius: px(32.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(16.)), blur_radius: px(32.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
@@ -360,7 +361,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(gpui::rgba(0x000000bf))
+                .bg(crate::theme::skin_rgba(0x000000bf))
                 .occlude()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_shortcuts(cx)))
                 .child(
@@ -374,7 +375,7 @@ impl Shell {
                         .rounded(px(12.))
                         .border_1()
                         .border_color(white(0.1))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(16.)), blur_radius: px(32.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(16.)), blur_radius: px(32.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(

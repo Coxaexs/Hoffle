@@ -2,7 +2,8 @@
 //! as the picture (`.message-gif`), YouTube links as a card with the thumbnail and a play button,
 //! and other links as a preview card from `/api/unfurl` (three at most).
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, ObjectFit, SharedString, Window, div, prelude::*, px};
 use serde::Deserialize;
 
 use super::Shell;

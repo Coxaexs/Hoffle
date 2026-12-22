@@ -2,9 +2,10 @@
 //! replies live in the thread it opens. Tag filters, tags for the next post, the tag list editor for
 //! people who manage the channel, and retagging a post.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use crate::i18n::t;
-use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;

@@ -309,7 +309,7 @@ impl Shell {
                         .border_1()
                         .border_color(Theme::line())
                         .rounded(px(corners + 4.))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(28.)), blur_radius: px(90.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(28.)), blur_radius: px(90.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .child(
                             div()
@@ -429,7 +429,7 @@ impl Shell {
                     .border_color(Theme::lavender())
                     .bg(Theme::panel())
                     .text_color(Theme::ink())
-                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }])
+                    .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                     .flex()
                     .items_center()
                     .child(

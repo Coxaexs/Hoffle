@@ -2,7 +2,8 @@
 //! address only sticks once the code mailed to it is typed back; "Skip for now" stops the prompt.
 //! GET/POST /api/settings/email, POST /api/settings/email/verify, POST /api/settings/email-prompt.
 
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -28,7 +29,7 @@ fn account_is_new(created_at: &str) -> bool {
 
 fn field(placeholder: String, masked: bool, cx: &mut Context<Shell>) -> Entity<TextInput> {
     cx.new(|cx| {
-        let input = TextInput::new(placeholder, cx).look(Look { size: 16., line_height: 24., height: 24., color: gpui::white(), placeholder: rgb(0x757575).into() });
+        let input = TextInput::new(placeholder, cx).look(Look { size: 16., line_height: 24., height: 24., color: crate::theme::skin_white(), placeholder: rgb(0x757575).into() });
         if masked { input.masked() } else { input }
     })
 }
@@ -283,7 +284,7 @@ impl Shell {
             .bg(rgb(0x202129))
             .border_1()
             .border_color(rgb(0x41434f))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(28.)), blur_radius: px(90.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(28.)), blur_radius: px(90.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .text_color(rgb(0xf5f3ee))
             .flex()
             .flex_col()

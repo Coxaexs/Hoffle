@@ -2,9 +2,10 @@
 //! (people with a code can make an account here), their defaults, and for the owner who may make codes.
 //! Shown only to the owner and people allowed to invite (canCreateInvites).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -34,7 +35,7 @@ pub(super) struct Invites {
 
 impl Invites {
     pub(super) fn new(cx: &mut Context<Shell>) -> Self {
-        let look = Look { size: 16., line_height: 24., height: 24., color: gpui::white().into(), placeholder: Hsla::from(Theme::ink()).opacity(0.5) };
+        let look = Look { size: 16., line_height: 24., height: 24., color: crate::theme::skin_white().into(), placeholder: Hsla::from(Theme::ink()).opacity(0.5) };
         let search = cx.new(|cx| TextInput::new(t("settings.invites.filterPlaceholder"), cx).look(look));
         cx.subscribe(&search, |_: &mut Shell, _, event, cx| {
             if matches!(event, InputEvent::Changed) {
@@ -202,7 +203,7 @@ impl Shell {
                     })),
             );
             if open {
-                let mut list = div().absolute().top(px(22.)).left_0().right_0().max_h(px(240.)).py(px(4.)).rounded(px(8.)).bg(Theme::paper()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col().overflow_hidden();
+                let mut list = div().absolute().top(px(22.)).left_0().right_0().max_h(px(240.)).py(px(4.)).rounded(px(8.)).bg(Theme::paper()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col().overflow_hidden();
                 for (n, name) in options.into_iter().enumerate() {
                     list = list.child(
                         div()

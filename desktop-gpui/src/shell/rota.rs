@@ -2,10 +2,11 @@
 //! The map is drawn as an SVG made for the game's state (`resources/data/rota.json`, exported from
 //! lib/rota-data.ts and app/lib/rota-map.ts), the rest as the web lays it out.
 
+use crate::theme::{skin_rgb as rgb};
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 
-use gpui::{AnyElement, AppContext as _, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, AppContext as _, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;

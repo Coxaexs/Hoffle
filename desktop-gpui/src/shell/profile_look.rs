@@ -3,7 +3,8 @@
 //! and surfaces light or dark to suit it, the edge (soft line, gradient line, glow, flow) and how
 //! the card arrives (entrance). Patterns, the tilt toward the pointer and its glare are not here yet.
 
-use gpui::{BoxShadow, Hsla, Rgba, point, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{BoxShadow, Hsla, Rgba, point, px};
 use serde_json::Value;
 
 use crate::theme::mix;
@@ -541,7 +542,7 @@ pub(super) fn paint_sheen(bounds: gpui::Bounds<gpui::Pixels>, foil: bool, glare:
                 for col in 0..(w / tile).ceil() as usize {
                     for row in 0..(h / tile).ceil() as usize {
                         let dot = at((col as f32 + x) * tile - r, (row as f32 + y) * tile - r, 2. * r, 2. * r);
-                        window.paint_quad(gpui::fill(dot, gpui::white().opacity(lit * 1.6)).corner_radii(px(r)));
+                        window.paint_quad(gpui::fill(dot, crate::theme::skin_white().opacity(lit * 1.6)).corner_radii(px(r)));
                     }
                 }
             }

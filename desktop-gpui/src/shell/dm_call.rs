@@ -5,11 +5,12 @@
 //! and the call's buttons. Coming back to a call (another device, a restart) rebuilds it from the
 //! room. Video calls start as voice calls here, and the camera and screen buttons send as in the web.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use crate::i18n::t;
 use std::time::{Duration, Instant};
 
-use gpui::{AnimationExt, AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px, rgb};
+use gpui::{AnimationExt, AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -269,7 +270,7 @@ impl Shell {
                 .shadow(vec![
                     gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(12.)), blur_radius: px(36.), spread_radius: px(0.) },
                     gpui::BoxShadow { color: lavender.opacity(0.15), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(1.) },
-                ])
+                ]).map(crate::theme::doodle_popup)
                 .flex()
                 .items_center()
                 .gap(px(16.))

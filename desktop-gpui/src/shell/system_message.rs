@@ -1,7 +1,8 @@
 //! `.system-message` (message-row.tsx): a one-line notice in the message flow — who pinned a
 //! message, who joined, left or renamed a group — with its icon and time.
 
-use gpui::{AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveText, SharedString, StyledText, Window, div, prelude::*, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveText, SharedString, StyledText, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::model::{self, Message};

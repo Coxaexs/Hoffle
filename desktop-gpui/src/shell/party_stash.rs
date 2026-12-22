@@ -2,7 +2,8 @@
 //! pouch with an even split, the loot list and the quest log, kept by the D&D integration
 //! (/api/integrations/dnd/stash) and pushed to everyone by the hub's `dnd-stash`.
 
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -605,7 +606,7 @@ impl Shell {
                         .border_color(line)
                         .bg(Theme::panel())
                         .text_color(ink)
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(

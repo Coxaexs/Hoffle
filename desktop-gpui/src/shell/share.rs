@@ -361,7 +361,7 @@ impl Shell {
                 .bg(Theme::panel())
                 .border_1()
                 .border_color(Theme::line())
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
                 .flex()
                 .flex_col()
                 .gap(px(12.))
@@ -545,7 +545,7 @@ impl Shell {
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
-                    .hover(|s| s.bg(gpui::rgba(0xffffff14)))
+                    .hover(|s| s.bg(crate::theme::skin_rgba(0xffffff14)))
                     .child(ui::icon("x", 16., Theme::muted()))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.share.fx_open = false;
@@ -680,7 +680,7 @@ impl Shell {
                                 .px(px(4.))
                                 .py(px(2.))
                                 .rounded(px(4.))
-                                .bg(gpui::rgba(0x000000_99))
+                                .bg(crate::theme::skin_rgba(0x000000_99))
                                 .text_size(px(9.))
                                 .line_height(px(13.5))
                                 .font_weight(FontWeight::SEMIBOLD)
@@ -735,9 +735,9 @@ impl Shell {
                                     .right(px(4.))
                                     .size(px(20.))
                                     .rounded_full()
-                                    .bg(gpui::rgba(0x000000b3))
+                                    .bg(crate::theme::skin_rgba(0x000000b3))
                                     .border_1()
-                                    .border_color(gpui::rgba(0xffffff33))
+                                    .border_color(crate::theme::skin_rgba(0xffffff33))
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -823,7 +823,7 @@ impl Shell {
                                     .text_size(px(10.))
                                     .line_height(px(15.))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .when(on, |d| d.bg(gpui::rgba(0xffffff33)).text_color(Theme::on_accent()))
+                                    .when(on, |d| d.bg(crate::theme::skin_rgba(0xffffff33)).text_color(Theme::on_accent()))
                                     .when(!on, |d| d.bg(Theme::line()).text_color(Theme::muted()))
                                     .child(badge),
                             )
@@ -871,7 +871,7 @@ impl Shell {
                 .bg(Theme::paper())
                 .border_1()
                 .border_color(Theme::line())
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.38), offset: gpui::point(px(0.), px(20.)), blur_radius: px(48.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.38), offset: gpui::point(px(0.), px(20.)), blur_radius: px(48.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .child(header)
                 .child(tabs)
                 .child(div().id("fx-body").p(px(12.)).max_h(px(320.)).overflow_y_scroll().child(body))
@@ -992,7 +992,7 @@ impl Shell {
             .bg(gpui::black())
             .border_1()
             .border_color(if dragging { Theme::lavender().into() } else { white.opacity(0.14) })
-            .shadow(vec![gpui::BoxShadow { color: black(0.65), offset: gpui::point(px(0.), px(18.)), blur_radius: px(45.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: black(0.65), offset: gpui::point(px(0.), px(18.)), blur_radius: px(45.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .cursor_grab()
             .children(picture.map(|p| gpui::img(gpui::ImageSource::Render(p)).absolute().top_0().left_0().size_full().object_fit(gpui::ObjectFit::Contain)))
             .on_mouse_down(
@@ -1041,7 +1041,7 @@ impl Shell {
                                     .line_height(px(18.))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(white.opacity(0.92))
-                                    .child(ui::icon("eye", 13., gpui::rgb(0x34d399)))
+                                    .child(ui::icon("eye", 13., crate::theme::skin_rgb(0x34d399)))
                                     .child(viewers.len().max(usize::from(!screen)).to_string())
                                     .tooltip(ui::tooltip(crate::i18n::tv("voice.floating.watchingTitle", &[("count", &viewers.len().to_string())])))
                                     .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
@@ -1058,7 +1058,7 @@ impl Shell {
                                         .w(px(192.))
                                         .p(px(8.))
                                         .rounded(px(8.))
-                                        .bg(gpui::rgba(0x1e1f22f2))
+                                        .bg(crate::theme::skin_rgba(0x1e1f22f2))
                                         .border_1()
                                         .border_color(white.opacity(0.15))
                                         .flex()
@@ -1076,10 +1076,10 @@ impl Shell {
                                                 .justify_between()
                                                 .font_weight(FontWeight::BOLD)
                                                 .child(div().text_color(white.opacity(0.7)).child(t("voice.floating.viewers")))
-                                                .child(div().text_color(gpui::rgb(0x34d399)).child(viewers.len().to_string())),
+                                                .child(div().text_color(crate::theme::skin_rgb(0x34d399)).child(viewers.len().to_string())),
                                         )
                                         .children(viewers.iter().map(|v| {
-                                            div().flex().items_center().gap(px(6.)).child(div().flex_none().size(px(6.)).rounded_full().bg(gpui::rgb(0x34d399))).child(div().truncate().child(v.clone()))
+                                            div().flex().items_center().gap(px(6.)).child(div().flex_none().size(px(6.)).rounded_full().bg(crate::theme::skin_rgb(0x34d399))).child(div().truncate().child(v.clone()))
                                         })),
                                 )
                             }),
@@ -1119,7 +1119,7 @@ impl Shell {
                                         .relative()
                                         .child(
                                             action("pip-speaker", glyph, 13.)
-                                                .when(stream_muted, |d| d.text_color(gpui::rgb(0xfb7185)))
+                                                .when(stream_muted, |d| d.text_color(crate::theme::skin_rgb(0xfb7185)))
                                                 .tooltip(ui::tooltip(if stream_muted { t("voice.floating.unmuteAudio") } else { crate::i18n::tv("voice.floating.muteAudio", &[("volume", &volume.to_string())]) }))
                                                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                                                     if *hovered && !this.share.pip_vol_open {

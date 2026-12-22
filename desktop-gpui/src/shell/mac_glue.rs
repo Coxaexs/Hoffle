@@ -154,8 +154,9 @@ impl Shell {
             items.extend(self.dms.iter().filter(|d| !d.hidden).map(|d| (d.channel_id.clone(), d.user.name().to_string(), "Hoffle".to_string())));
         }
         let key = format!("{items:?}");
-        // Nothing to take back until something was offered.
-        if *indexed != key && !(indexed.is_empty() && items.is_empty()) {
+        // Empty before the servers have loaded is not worth saying; switched off is (it clears
+        // what an earlier run indexed).
+        if *indexed != key && (!items.is_empty() || !self.access.spotlight || !indexed.is_empty()) {
             *indexed = key;
             mac::spotlight::index(&items);
         }

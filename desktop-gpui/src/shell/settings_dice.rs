@@ -1,9 +1,10 @@
 //! Settings → Dice & Tabletop (app/components/settings/dice-tab.tsx): your dice style, colour,
 //! material and texture, kept on this computer and sent with every /roll.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::t;
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::theme::Theme;
@@ -170,7 +171,7 @@ impl Shell {
                         .w(px(167.))
                         .h(px(8.))
                         .when(*round, |d| d.rounded_full())
-                        .when_some(*glow, |d, g| d.shadow(vec![gpui::BoxShadow { color: gpui::rgba(g).into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(6.), spread_radius: px(0.) }]))
+                        .when_some(*glow, |d, g| d.shadow(vec![gpui::BoxShadow { color: crate::theme::skin_rgba(g).into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(6.), spread_radius: px(0.) }]))
                         .children(picture.map(|p| gpui::img(gpui::ImageSource::Render(p)).w(px(167.)).h(px(8.))))
                         .into_any_element()
                 };
@@ -318,7 +319,7 @@ impl Shell {
                 )
                 .into_any_element(),
         );
-        let code = |text: &str| div().px(px(4.)).rounded(px(4.)).bg(gpui::white().opacity(0.08)).font_family(crate::theme::MONO_FONT).text_size(px(11.)).child(text.to_string());
+        let code = |text: &str| div().px(px(4.)).rounded(px(4.)).bg(crate::theme::skin_white().opacity(0.08)).font_family(crate::theme::MONO_FONT).text_size(px(11.)).child(text.to_string());
         out.push(
             div()
                 .flex_none()
@@ -326,7 +327,7 @@ impl Shell {
                 .px(px(14.))
                 .py(px(12.))
                 .rounded(px(10.))
-                .bg(gpui::white().opacity(0.04))
+                .bg(crate::theme::skin_white().opacity(0.04))
                 .border_1()
                 .border_color(line)
                 .flex()

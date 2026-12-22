@@ -2,10 +2,11 @@
 //! a Discord-style card with the ping graph, the stats, the audio delay and the debug panel. The
 //! stream tab needs the stage, which is not wired here.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px};
 
 use super::Shell;
 use crate::i18n::{t, tv};
@@ -445,7 +446,7 @@ impl Shell {
             .overflow_hidden()
             .border_1()
             .border_color(rgba(0xffffff14))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.65), offset: gpui::point(px(0.), px(12.)), blur_radius: px(40.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.65), offset: gpui::point(px(0.), px(12.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .text_color(rgb(0xdbdee1))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(

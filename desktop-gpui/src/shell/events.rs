@@ -2,9 +2,10 @@
 //! upcoming events with RSVPs, who is coming, Join voice when it is on, add to calendar (.ics), the
 //! calendar subscription links, and the form that plans or edits one.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
 use chrono::{DateTime, Local, TimeZone as _, Utc};
-use gpui::{AnyElement, AppContext as _, Context, Entity, Focusable as _, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, AppContext as _, Context, Entity, Focusable as _, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -178,7 +179,7 @@ fn icon_btn(id: impl Into<SharedString>, icon: &'static str, size: f32, danger: 
         .justify_center()
         .cursor_pointer()
         .text_color(muted)
-        .hover(move |s| s.bg(gpui::white().opacity(0.08)).text_color(hover))
+        .hover(move |s| s.bg(crate::theme::skin_white().opacity(0.08)).text_color(hover))
         .child(gpui::svg().path(SharedString::from(format!("icons/{icon}.svg"))).size(px(size)).text_color(muted))
 }
 
@@ -254,7 +255,7 @@ impl Shell {
                     .text_color(if open { ink } else { quiet })
                     .hover(|s| s.bg(Theme::hover()))
                     // doodle.css `.events-chip`: a dashed sticky note.
-                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(gpui::rgb(0xfdf3d6)).border_2().border_dashed().border_color(gpui::rgba(0x2a223866)).text_color(ink), crate::theme::WOBBLE_ROW))
+                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(crate::theme::skin_rgb(0xfdf3d6)).border_2().border_dashed().border_color(crate::theme::skin_rgba(0x2a223866)).text_color(ink), crate::theme::WOBBLE_ROW))
                     .child(ui::icon("calendar-days", 15., quiet))
                     .child(text)
                     .when(list.len() > 1, |d| d.child(div().flex_none().px(px(7.)).py(px(1.)).rounded_full().bg(Theme::lavender_soft()).text_size(px(11.)).line_height(px(16.5)).font_weight(FontWeight::BOLD).text_color(ink).child(list.len().to_string())))
@@ -540,7 +541,7 @@ impl Shell {
             .border_1()
             .border_color(Theme::line())
             .rounded(px(16.))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .overflow_hidden()
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(head);
@@ -668,11 +669,11 @@ impl Shell {
                     })),
             );
             if d.channel_open {
-                let mut menu = div().absolute().top(px(44.)).left_0().right_0().max_h(px(240.)).p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+                let mut menu = div().absolute().top(px(44.)).left_0().right_0().max_h(px(240.)).p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
                 let mut options = vec![(String::new(), crate::i18n::t("events.none").to_string())];
                 options.extend(voice.iter().cloned());
                 for (n, (id, name)) in options.into_iter().enumerate() {
-                    menu = menu.child(div().id(SharedString::from(format!("ev-ch-{n}"))).px(px(10.)).py(px(5.)).rounded(px(6.)).text_size(px(15.)).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.08))).child(name).on_click(cx.listener(move |this, _, _, cx| {
+                    menu = menu.child(div().id(SharedString::from(format!("ev-ch-{n}"))).px(px(10.)).py(px(5.)).rounded(px(6.)).text_size(px(15.)).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).child(name).on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(d) = this.events_panel.as_mut().and_then(|p| p.draft.as_mut()) {
                             d.channel = id.clone();
                             d.channel_open = false;
@@ -824,7 +825,7 @@ impl Shell {
                         ("going", true) => (mint.opacity(0.22), mint),
                         ("maybe", true) => (rgba(0xfbbf242e).into(), rgb(0xfbbf24).into()),
                         ("no", true) => (rgba(0xf8717129).into(), rgb(0xf87171).into()),
-                        _ => (gpui::white().opacity(0.05), Theme::line().into()),
+                        _ => (crate::theme::skin_white().opacity(0.05), Theme::line().into()),
                     };
                     let ev = event.clone();
                     actions = actions.child(
@@ -844,7 +845,7 @@ impl Shell {
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(ink)
                             .cursor_pointer()
-                            .when(!chosen, |d| d.hover(|s| s.bg(gpui::white().opacity(0.09))))
+                            .when(!chosen, |d| d.hover(|s| s.bg(crate::theme::skin_white().opacity(0.09))))
                             .child(ui::icon(icon, 13., ink))
                             .child(label)
                             .on_click(cx.listener(move |this, _, _, cx| this.rsvp(&ev, status, cx))),

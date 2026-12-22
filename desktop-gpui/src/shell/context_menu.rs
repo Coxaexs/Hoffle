@@ -246,7 +246,7 @@ impl Shell {
             .shadow(vec![
                 gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) },
                 gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(4.)), blur_radius: px(14.), spread_radius: px(0.) },
-            ])
+            ]).map(crate::theme::doodle_popup)
             .text_size(px(13.))
             .line_height(px(19.5))
             .text_color(Theme::ink())
@@ -515,7 +515,7 @@ impl Shell {
                 .px(px(8.))
                 .py(px(4.))
                 .border_l_2()
-                .border_color(gpui::rgb(0x5865f2))
+                .border_color(crate::theme::skin_rgb(0x5865f2))
                 .rounded_r(px(6.))
                 .bg(fade(Theme::ink(), 0.06))
                 .into_any_element(),
@@ -554,17 +554,17 @@ impl Shell {
                 .px(px(16.))
                 .py(px(12.))
                 .rounded(px(8.))
-                .bg(gpui::rgb(0x2b2d31))
+                .bg(crate::theme::skin_rgb(0x2b2d31))
                 .border_1()
-                .border_color(gpui::rgba(0xffffff1a))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }])
+                .border_color(crate::theme::skin_rgba(0xffffff1a))
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .flex()
                 .items_center()
                 .gap(px(12.))
-                .text_color(gpui::rgb(0xf2f3f5))
+                .text_color(crate::theme::skin_rgb(0xf2f3f5))
                 .text_size(px(14.))
                 .font_weight(FontWeight::MEDIUM)
-                .child(div().flex_none().size(px(18.)).child(ui::icon("circle-check", 18., gpui::rgb(0x23a55a))))
+                .child(div().flex_none().size(px(18.)).child(ui::icon("circle-check", 18., crate::theme::skin_rgb(0x23a55a))))
                 .child(div().flex_1().min_w_0().line_height(px(19.6)).child(text.clone()))
                 .child(
                     div()
@@ -572,7 +572,7 @@ impl Shell {
                         .flex_none()
                         .p(px(2.))
                         .cursor_pointer()
-                        .child(ui::icon("x", 14., gpui::rgb(0x949ba4)))
+                        .child(ui::icon("x", 14., crate::theme::skin_rgb(0x949ba4)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.toasts.retain(|(i, _)| *i != id);
                             cx.notify();
@@ -600,10 +600,10 @@ impl Shell {
                 .px(px(12.))
                 .py(px(9.))
                 .rounded(px(10.))
-                .bg(gpui::rgb(0x2e2750))
+                .bg(crate::theme::skin_rgb(0x2e2750))
                 .border_1()
-                .border_color(gpui::rgb(0x3d2f6b))
-                .text_color(gpui::rgb(0xc4b5fd))
+                .border_color(crate::theme::skin_rgb(0x3d2f6b))
+                .text_color(crate::theme::skin_rgb(0xc4b5fd))
                 .text_size(px(11.))
                 .line_height(px(16.5))
                 .cursor_pointer()
@@ -647,7 +647,7 @@ impl Shell {
                 .absolute()
                 .inset_0()
                 .p(px(16.))
-                .bg(gpui::rgba(0x000000bf))
+                .bg(crate::theme::skin_rgba(0x000000bf))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -660,7 +660,7 @@ impl Shell {
                         .bg(Theme::paper())
                         .border_1()
                         .border_color(Theme::line())
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .flex()
                         .flex_col()
                         .child(
@@ -729,9 +729,9 @@ impl Shell {
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(gpui::white())
                                         // An alert's button is `.custom-dialog-btn.primary`, focused: lavender, a 3px ring.
-                                        .when(primary, |d| d.bg(Theme::lavender()).text_color(gpui::rgb(0x15121f)))
+                                        .when(primary, |d| d.bg(Theme::lavender()).text_color(crate::theme::skin_rgb(0x15121f)))
                                         .when(alert, |d| {
-                                            d.bg(Theme::lavender()).text_color(gpui::rgb(0x15121f)).shadow(vec![gpui::BoxShadow {
+                                            d.bg(Theme::lavender()).text_color(crate::theme::skin_rgb(0x15121f)).shadow(vec![gpui::BoxShadow {
                                                 color: gpui::Hsla::from(Theme::lavender()).opacity(0.32),
                                                 offset: gpui::point(px(0.), px(0.)),
                                                 blur_radius: px(0.),

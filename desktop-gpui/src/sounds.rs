@@ -102,6 +102,8 @@ pub fn msn(event: &str) {
     if crate::theme::retro_skin() != Some("msn") {
         return;
     }
+    // msn-sounds.ts soundChoice: an error is the Windows error chord.
+    let event = if event == "error" { "winerror" } else { event };
     // Test runs say what they would have played instead.
     if std::env::var_os("HOFFLE_DEV_MUTED").is_some() {
         let found = crate::assets::ASSETS.iter().any(|(p, _)| *p == format!("sounds/skin-msn-{event}.wav"));

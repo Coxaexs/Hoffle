@@ -1,7 +1,8 @@
 //! EditHistoryDialog (components/edit-history.tsx): every version of an edited message, oldest
 //! first, the current one last. Opened from the "(edited)" tag beside a message's time.
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgba};
+use crate::theme::{skin_rgba as rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::Value;
 
 use super::Shell;
@@ -185,7 +186,7 @@ impl Shell {
                     .border_color(line)
                     .text_color(ink)
                     .overflow_hidden()
-                    .shadow(vec![gpui::BoxShadow { color: rgba(0x00000080).into(), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) }])
+                    .shadow(vec![gpui::BoxShadow { color: rgba(0x00000080).into(), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(header)
                     .child(content),

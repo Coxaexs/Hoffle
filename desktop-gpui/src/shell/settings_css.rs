@@ -2,10 +2,11 @@
 //! editor, copy / clear / save. There is no CSS engine here: the colour variables in `:root` (and
 //! --ui-corners) are what this app applies, and the page says so.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::t;
 use std::sync::LazyLock;
 
-use gpui::{AnyElement, ClipboardItem, Context, FontWeight, Hsla, SharedString, div, prelude::*, px, rgb};
+use gpui::{AnyElement, ClipboardItem, Context, FontWeight, Hsla, SharedString, div, prelude::*, px};
 
 use super::Shell;
 use super::settings::Settings;
@@ -39,7 +40,7 @@ impl Shell {
     pub(super) fn render_css_page(&self, s: &Settings, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let client = crate::theme::load_client_css();
         let white: Hsla = gpui::white().into();
-        let line: Hsla = gpui::white().opacity(0.1).into();
+        let line: Hsla = crate::theme::skin_white().opacity(0.1).into();
         let grey4 = rgb(0x9ca3af);
         let grey3 = rgb(0xd1d5db);
         let enabled = client.enabled;
@@ -70,7 +71,7 @@ impl Shell {
                     .p(px(10.))
                     .rounded(px(8.))
                     .bg(white.opacity(0.05))
-                    .hover(|s| s.bg(gpui::white().opacity(0.1)))
+                    .hover(|s| s.bg(crate::theme::skin_white().opacity(0.1)))
                     .border_1()
                     .border_color(line)
                     .cursor_pointer()

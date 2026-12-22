@@ -2,8 +2,9 @@
 //! notification level with timed mutes, Mark as read for a server, and the channel tools for
 //! those who manage channels.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, FontWeight, Hsla, Pixels, Point, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, Pixels, Point, SharedString, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::i18n::t;
@@ -243,7 +244,7 @@ impl Shell {
                 .border_1()
                 .border_color(rgb(0x41434f))
                 .overflow_hidden()
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_color(rgb(0xf5f3ee))
                 .child(card)
                 .on_mouse_down_out(cx.listener(move |this, _, _, cx| {

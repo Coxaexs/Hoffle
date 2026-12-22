@@ -3,8 +3,9 @@
 //! Apps, Moderation, Community / Template, then Delete or Leave), and each tab's page; which tabs
 //! show follows the viewer's permissions as isTabVisible does.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
-use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -640,7 +641,7 @@ impl Shell {
                 .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
                 .text_color(if active { ink } else { muted })
                 .when(active, |d| d.bg(Theme::lavender_soft()))
-                .when(!active, |d| d.hover(|s| s.bg(gpui::white().opacity(0.06)).text_color(Theme::ink())))
+                .when(!active, |d| d.hover(|s| s.bg(crate::theme::skin_white().opacity(0.06)).text_color(Theme::ink())))
                 .cursor_pointer()
                 .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -1003,7 +1004,7 @@ impl Shell {
             .rounded(px(12.))
             .overflow_hidden()
             .bg(Theme::panel())
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(12.)), blur_radius: px(30.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(12.)), blur_radius: px(30.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .child(banner)
             .child(
                 div()
@@ -1178,7 +1179,7 @@ impl Shell {
                         .px(px(8.))
                         .py(px(3.))
                         .rounded(px(4.))
-                        .bg(gpui::white().opacity(0.08))
+                        .bg(crate::theme::skin_white().opacity(0.08))
                         .border_1()
                         .border_color(color.map(|c| c.opacity(0.4)).unwrap_or(gpui::transparent_black()))
                         .text_size(px(11.))
@@ -1205,15 +1206,15 @@ impl Shell {
                         .id(SharedString::from(format!("ra-{}", m.id)))
                         .size(px(22.))
                         .rounded(px(4.))
-                        .bg(gpui::white().opacity(0.06))
+                        .bg(crate::theme::skin_white().opacity(0.06))
                         .border_1()
                         .border_dashed()
-                        .border_color(gpui::white().opacity(0.2))
+                        .border_color(crate::theme::skin_white().opacity(0.2))
                         .flex()
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        .hover(|s| s.bg(gpui::white().opacity(0.12)))
+                        .hover(|s| s.bg(crate::theme::skin_white().opacity(0.12)))
                         .tooltip(ui::tooltip(t("serverMembers.addRole").to_string()))
                         .child(ui::icon("plus", 14., rgb(0xb5bac1)))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -1225,7 +1226,7 @@ impl Shell {
                 );
                 if open_menu {
                     let missing: Vec<&crate::model::Role> = roles.iter().filter(|r| !mine.contains(&r.id)).collect();
-                    let mut menu = div().absolute().top(px(22.)).left_0().min_w(px(160.)).p(px(6.)).rounded(px(8.)).bg(rgb(0x111214)).border_1().border_color(gpui::white().opacity(0.12)).shadow(ui::card_shadow()).flex().flex_col();
+                    let mut menu = div().absolute().top(px(22.)).left_0().min_w(px(160.)).p(px(6.)).rounded(px(8.)).bg(rgb(0x111214)).border_1().border_color(crate::theme::skin_white().opacity(0.12)).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
                     if missing.is_empty() {
                         menu = menu.child(div().px(px(8.)).py(px(6.)).text_size(px(11.)).text_color(grey).child("No more roles to add"));
                     }
@@ -1266,7 +1267,7 @@ impl Shell {
                         .p(px(6.))
                         .rounded(px(4.))
                         .cursor_pointer()
-                        .hover(move |s| if danger { s.bg(rgba(0xef444433)) } else { s.bg(gpui::white().opacity(0.08)) })
+                        .hover(move |s| if danger { s.bg(rgba(0xef444433)) } else { s.bg(crate::theme::skin_white().opacity(0.08)) })
                         .tooltip(ui::tooltip(tip.to_string()))
                         .child(ui::icon(icon, 15., grey))
                 };
@@ -1603,7 +1604,7 @@ impl Shell {
                     div().text_size(px(14.)).child(i.clone()).into_any_element()
                 }
             });
-            let act = |id: String, icon: &'static str, tip: String| div().id(SharedString::from(id)).p(px(6.)).rounded(px(4.)).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.08))).tooltip(ui::tooltip(tip)).child(ui::icon(icon, 14., rgb(0xb5bac1)));
+            let act = |id: String, icon: &'static str, tip: String| div().id(SharedString::from(id)).p(px(6.)).rounded(px(4.)).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).tooltip(ui::tooltip(tip)).child(ui::icon(icon, 14., rgb(0xb5bac1)));
             list = list.child(
                 div()
                     .id(SharedString::from(format!("ss-role-{}", r.id)))
@@ -2494,7 +2495,7 @@ impl Shell {
             .h(px(30.))
             .px(px(10.))
             .rounded(px(8.))
-            .bg(gpui::white().opacity(0.06))
+            .bg(crate::theme::skin_white().opacity(0.06))
             .border_1()
             .border_color(rgba(0xffffff1a))
             .flex()
@@ -2514,7 +2515,7 @@ impl Shell {
             .h(px(30.))
             .px(px(10.))
             .rounded(px(8.))
-            .bg(gpui::white().opacity(0.06))
+            .bg(crate::theme::skin_white().opacity(0.06))
             .border_1()
             .border_color(if danger { rgba(0xf871714d) } else { rgba(0xffffff1a) })
             .flex()
@@ -2839,10 +2840,10 @@ impl Shell {
                 .child(ui::icon("chevron-down", 14., ink)),
         );
         if s.category_open {
-            let mut menu = div().absolute().top(px(46.)).left_0().w_full().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+            let mut menu = div().absolute().top(px(46.)).left_0().w_full().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
             for c in DISCOVER_CATEGORIES {
                 let (cat, dis) = (c.to_string(), disabled.clone());
-                menu = menu.child(div().id(SharedString::from(format!("ss-cat-{c}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(14.)).text_color(ink).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.08))).child(cat_label(c)).on_click(cx.listener(move |this, _, _, cx| {
+                menu = menu.child(div().id(SharedString::from(format!("ss-cat-{c}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(14.)).text_color(ink).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).child(cat_label(c)).on_click(cx.listener(move |this, _, _, cx| {
                     let sid = this.server_settings.as_mut().map(|s| { s.category_open = false; s.server_id.clone() }).unwrap_or_default();
                     if let Some(server) = this.servers.iter_mut().find(|x| x.id == sid) {
                         server.discover_category = Some(cat.clone());
@@ -3004,8 +3005,8 @@ impl Shell {
                     .p(px(12.))
                     .rounded(px(8.))
                     .border_1()
-                    .border_color(if on { rgb(0x818cf8).into() } else { gpui::white().opacity(0.12) })
-                    .when(on, |d| d.bg(gpui::rgba(0x818cf829)))
+                    .border_color(if on { rgb(0x818cf8).into() } else { crate::theme::skin_white().opacity(0.12) })
+                    .when(on, |d| d.bg(crate::theme::skin_rgba(0x818cf829)))
                     .flex()
                     .flex_col()
                     // A grid's buttons centre their content, so the shorter card's sits lower.
@@ -3323,9 +3324,9 @@ impl Shell {
                     })),
             );
             if open {
-                let mut menu = div().absolute().top(px(46.)).left_0().w(px(160.)).p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+                let mut menu = div().absolute().top(px(46.)).left_0().w(px(160.)).p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
                 for (k, l) in WELCOME_TYPES {
-                    menu = menu.child(div().id(SharedString::from(format!("wf-type-{n}-{k}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).hover(|s| s.bg(gpui::white().opacity(0.08))).cursor_pointer().child(l).on_click(cx.listener(move |this, _, _, cx| {
+                    menu = menu.child(div().id(SharedString::from(format!("wf-type-{n}-{k}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).cursor_pointer().child(l).on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(w) = this.server_settings.as_mut().and_then(|s| s.welcome.as_mut()) {
                             w.fields[n].kind = k;
                             w.type_open = None;
@@ -3369,7 +3370,7 @@ impl Shell {
                             .p(px(6.))
                             .rounded(px(4.))
                             .cursor_pointer()
-                            .hover(|s| s.bg(gpui::white().opacity(0.08)))
+                            .hover(|s| s.bg(crate::theme::skin_white().opacity(0.08)))
                             .child(ui::icon("trash-2", 16., rgb(0xb5bac1)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(w) = this.server_settings.as_mut().and_then(|s| s.welcome.as_mut()) {
@@ -3401,12 +3402,12 @@ impl Shell {
         let server_roles: Vec<crate::model::Role> = self.servers.iter().find(|x| x.id == s.server_id).map(|x| x.roles.clone()).unwrap_or_default();
         let picker = {
             let secondary_sm = |id: SharedString| div().id(id).h(px(38.25)).px(px(18.)).rounded(px(8.)).bg(Theme::card()).border_1().border_color(Theme::line()).flex().items_center().gap(px(6.)).text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer();
-            let icon_btn = |id: SharedString, icon: &'static str, off: bool| div().id(id).p(px(6.)).rounded(px(4.)).when(off, |d| d.opacity(0.4)).when(!off, |d| d.cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.1)))).child(ui::icon(icon, 15., rgb(0xb5bac1)));
-            let code = |text: &str| div().px(px(4.)).rounded(px(3.)).bg(gpui::white().opacity(0.08)).font_family(crate::theme::MONO_FONT).text_size(px(12.)).child(text.to_string());
+            let icon_btn = |id: SharedString, icon: &'static str, off: bool| div().id(id).p(px(6.)).rounded(px(4.)).when(off, |d| d.opacity(0.4)).when(!off, |d| d.cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.1)))).child(ui::icon(icon, 15., rgb(0xb5bac1)));
+            let code = |text: &str| div().px(px(4.)).rounded(px(3.)).bg(crate::theme::skin_white().opacity(0.08)).font_family(crate::theme::MONO_FONT).text_size(px(12.)).child(text.to_string());
             let before = "Let members pick roles for themselves, like a Notifications role (anyone who pings ";
             let hint_text = format!("{before}@Notifications reaches everyone who took it) or one role per game. New members see these on the welcome screen, and everyone can change them any time from the server menu \u{2192} Pick your roles. Only roles without permissions can be offered.");
             let range = before.len()..before.len() + "@Notifications".len();
-            let styled = gpui::StyledText::new(hint_text).with_highlights(vec![(range, gpui::HighlightStyle { background_color: Some(gpui::white().opacity(0.08)), ..Default::default() })]);
+            let styled = gpui::StyledText::new(hint_text).with_highlights(vec![(range, gpui::HighlightStyle { background_color: Some(crate::theme::skin_white().opacity(0.08)), ..Default::default() })]);
             let _ = code;
             let mut col = div().flex().flex_col().gap(px(8.)).child(label("Role picker (optional)")).child(div().text_size(px(13.)).line_height(px(19.5)).text_color(muted).child(styled));
             if !enabled && !w.picks.is_empty() {
@@ -3459,11 +3460,11 @@ impl Shell {
                         })),
                     );
                     if w.add_open {
-                        let mut menu = div().absolute().top(px(46.)).left_0().w_full().max_h(px(240.)).overflow_hidden().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+                        let mut menu = div().absolute().top(px(46.)).left_0().w_full().max_h(px(240.)).overflow_hidden().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
                         for (n, r) in addable.iter().enumerate() {
                             let ok = r.permissions == 0;
                             let r = (*r).clone();
-                            menu = menu.child(div().id(SharedString::from(format!("rp-add-{n}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(if ok { ink } else { muted }).when(ok, |d| d.cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.08)))).child(format!("{}{}", r.name, if ok { "" } else { " (gives permissions)" })).on_click(cx.listener(move |this, _, _, cx| {
+                            menu = menu.child(div().id(SharedString::from(format!("rp-add-{n}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(if ok { ink } else { muted }).when(ok, |d| d.cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.08)))).child(format!("{}{}", r.name, if ok { "" } else { " (gives permissions)" })).on_click(cx.listener(move |this, _, _, cx| {
                                 if r.permissions != 0 {
                                     return;
                                 }
@@ -3779,9 +3780,9 @@ impl Shell {
                         }),
                 );
                 if open {
-                    let mut menu = div().absolute().top(px(46.)).left_0().right_0().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+                    let mut menu = div().absolute().top(px(46.)).left_0().right_0().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
                     for (k, l) in options {
-                        menu = menu.child(div().id(SharedString::from(format!("am-{which}-{k}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).hover(|s| s.bg(gpui::white().opacity(0.08))).cursor_pointer().child(l).on_click(cx.listener(move |this, _, _, cx| {
+                        menu = menu.child(div().id(SharedString::from(format!("am-{which}-{k}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).cursor_pointer().child(l).on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(d) = this.server_settings.as_mut().and_then(|s| s.automod_draft.as_mut()) {
                                 if which == "kind" {
                                     d.kind = k;
@@ -4030,9 +4031,9 @@ impl Shell {
                     })),
             );
             if open {
-                let mut menu = div().absolute().top(px(31.)).left_0().min_w(px(w)).max_h(px(260.)).p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+                let mut menu = div().absolute().top(px(31.)).left_0().min_w(px(w)).max_h(px(260.)).p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
                 for (value, label) in options {
-                    menu = menu.child(div().id(SharedString::from(format!("purge-{which}-{value}"))).px(px(10.)).py(px(5.)).rounded(px(6.)).text_size(px(12.)).text_color(ink).hover(|s| s.bg(gpui::white().opacity(0.08))).cursor_pointer().child(label).on_click(cx.listener(move |this, _, _, cx| {
+                    menu = menu.child(div().id(SharedString::from(format!("purge-{which}-{value}"))).px(px(10.)).py(px(5.)).rounded(px(6.)).text_size(px(12.)).text_color(ink).hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).cursor_pointer().child(label).on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(s) = this.server_settings.as_mut() {
                             if which == "channel" {
                                 s.purge_channel = Some(value.clone());
@@ -4089,7 +4090,7 @@ impl Shell {
                             .text_color(ink)
                             .when(purging || s.purge_channel.is_none(), |d| d.opacity(0.5))
                             .when(!purging && s.purge_channel.is_some(), |d| {
-                                d.cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.06))).on_click(cx.listener(|this, _, _, cx| {
+                                d.cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.06))).on_click(cx.listener(|this, _, _, cx| {
                                     let Some(s) = this.server_settings.as_mut() else { return };
                                     let Some(channel) = s.purge_channel.clone() else { return };
                                     let user = s.purge_user.read(cx).text().trim().to_string();
@@ -4136,7 +4137,7 @@ impl Shell {
                     .items_center()
                     .justify_between()
                     .child(div().child(h3("flag", ink, "Reported messages".into(), ink)).child(div().opacity(0.75).text_size(px(12.)).line_height(px(16.)).text_color(ink).child("Messages flagged by members via \u{201c}Report message\u{201d} in the message menu.")))
-                    .child(div().id("ss-reports-refresh").h(px(36.)).px(px(18.)).rounded(px(8.)).flex().items_center().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.06))).child(String::from("Refresh")).on_click(cx.listener(|this, _, _, cx| this.ss_refresh("reports", cx)))),
+                    .child(div().id("ss-reports-refresh").h(px(36.)).px(px(18.)).rounded(px(8.)).flex().items_center().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.06))).child(String::from("Refresh")).on_click(cx.listener(|this, _, _, cx| this.ss_refresh("reports", cx)))),
             );
         match &s.reports {
             None => reports = reports.child(div().opacity(0.7).text_size(px(12.)).text_color(ink).child("Loading reports…")),
@@ -4161,7 +4162,7 @@ impl Shell {
                             .rounded(px(8.))
                             .bg(rgba(0x00000040))
                             .border_1()
-                            .border_color(gpui::white().opacity(0.1))
+                            .border_color(crate::theme::skin_white().opacity(0.1))
                             .flex()
                             .flex_col()
                             .gap(px(8.))
@@ -4175,7 +4176,7 @@ impl Shell {
                                     .child(div().flex().font_weight(FontWeight::SEMIBOLD).child(format!("#{} · Author:\u{a0}", r["channelName"].as_str().unwrap_or_default())).child(div().text_color(rgb(0xa5b4fc)).child(r["messageAuthor"].as_str().unwrap_or_default().to_string())))
                                     .child(div().px(px(8.)).py(px(2.)).rounded_full().bg(if open { rgba(0xf59e0b33) } else { rgba(0x10b98133) }).text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(if open { rgb(0xfcd34d) } else { rgb(0x6ee7b7) }).child(status)),
                             )
-                            .child(div().relative().p(px(8.)).pl(px(10.)).rounded(px(4.)).bg(gpui::white().opacity(0.05)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(rgb(0x818cf8))).child(r["messageContent"].as_str().unwrap_or_default().to_string()))
+                            .child(div().relative().p(px(8.)).pl(px(10.)).rounded(px(4.)).bg(crate::theme::skin_white().opacity(0.05)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(rgb(0x818cf8))).child(r["messageContent"].as_str().unwrap_or_default().to_string()))
                             .child(div().opacity(0.75).flex().justify_between().child(format!("Reported by {}: \u{201c}{}\u{201d}", r["reporterName"].as_str().unwrap_or_default(), r["reason"].as_str().unwrap_or_default())).child(when))
                             .when(open, |d| {
                                 d.child(
@@ -4183,8 +4184,8 @@ impl Shell {
                                         .pt(px(4.))
                                         .flex()
                                         .gap(px(8.))
-                                        .child(div().id(SharedString::from(format!("rep-del-{id}"))).h(px(26.)).px(px(10.)).rounded(px(8.)).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.06))).child(ui::icon("circle-check-big", 13., ink)).child("Delete Message & Resolve").on_click(cx.listener(move |this, _, _, cx| resolve(this, id1.clone(), "resolved", true, cx))))
-                                        .child(div().id(SharedString::from(format!("rep-dis-{id}"))).h(px(26.)).px(px(10.)).rounded(px(8.)).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.06))).child(ui::icon("circle-x", 13., ink)).child(String::from("Dismiss")).on_click(cx.listener(move |this, _, _, cx| resolve(this, id2.clone(), "dismissed", false, cx)))),
+                                        .child(div().id(SharedString::from(format!("rep-del-{id}"))).h(px(26.)).px(px(10.)).rounded(px(8.)).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.06))).child(ui::icon("circle-check-big", 13., ink)).child("Delete Message & Resolve").on_click(cx.listener(move |this, _, _, cx| resolve(this, id1.clone(), "resolved", true, cx))))
+                                        .child(div().id(SharedString::from(format!("rep-dis-{id}"))).h(px(26.)).px(px(10.)).rounded(px(8.)).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.06))).child(ui::icon("circle-x", 13., ink)).child(String::from("Dismiss")).on_click(cx.listener(move |this, _, _, cx| resolve(this, id2.clone(), "dismissed", false, cx)))),
                                 )
                             }),
                     );
@@ -4359,7 +4360,7 @@ impl Shell {
                     .bg(Theme::paper())
                     .border_1()
                     .border_color(Theme::line())
-                    .hover(|s| s.bg(gpui::white().opacity(0.1)))
+                    .hover(|s| s.bg(crate::theme::skin_white().opacity(0.1)))
                     .flex()
                     .flex_col()
                     .gap(px(4.))
@@ -4386,11 +4387,11 @@ impl Shell {
             })),
         );
         if s.archive_open {
-            let mut menu = div().absolute().top(px(38.)).left_0().w_full().max_h(px(220.)).overflow_hidden().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).flex().flex_col();
+            let mut menu = div().absolute().top(px(38.)).left_0().w_full().max_h(px(220.)).overflow_hidden().p(px(4.)).rounded(px(8.)).bg(Theme::panel()).border_1().border_color(Theme::line()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
             let mut options: Vec<(String, String)> = vec![(String::new(), t("discordImport.createNewChannel"))];
             options.extend(server.channels.iter().filter(|c| c.kind == "text" || c.kind == "announcement").map(|c| (c.id.clone(), format!("#{}", c.name))));
             for (n, (id, label)) in options.into_iter().enumerate() {
-                menu = menu.child(div().id(SharedString::from(format!("tpl-chan-{n}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(12.)).text_color(ink).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.08))).child(label).on_click(cx.listener(move |this, _, _, cx| {
+                menu = menu.child(div().id(SharedString::from(format!("tpl-chan-{n}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(12.)).text_color(ink).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).child(label).on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(s) = this.server_settings.as_mut() {
                         s.archive_channel = id.clone();
                         s.archive_open = false;
@@ -4463,7 +4464,7 @@ impl Shell {
                             .gap(px(12.))
                             .child(div().w(px(half)).child(label(&t("discordImport.targetChannel"))).child(div().mt(px(4.)).child(archive_select)))
                             .child(div().w(px(half)).child(label(&t("discordImport.pickJson"))).child(div().mt(px(4.)).child(
-                                div().id("tpl-archive-pick").w_full().h(px(36.)).px(px(10.)).rounded(px(6.)).bg(Theme::paper()).border_1().border_color(Theme::line()).flex().items_center().gap(px(8.)).text_size(px(12.)).text_color(ink).cursor_pointer().child(div().px(px(8.)).py(px(2.)).rounded(px(4.)).bg(gpui::white().opacity(0.1)).child((if crate::i18n::locale() == "tr" { "Dosya seç" } else { "Choose File" }))).child(div().text_color(muted).child(if s.archive_name.is_empty() { (if crate::i18n::locale() == "tr" { "Dosya seçilmedi" } else { "No file chosen" }).to_string() } else { s.archive_name.clone() })).on_click(cx.listener(|this, _, _, cx| this.pick_archive(cx))),
+                                div().id("tpl-archive-pick").w_full().h(px(36.)).px(px(10.)).rounded(px(6.)).bg(Theme::paper()).border_1().border_color(Theme::line()).flex().items_center().gap(px(8.)).text_size(px(12.)).text_color(ink).cursor_pointer().child(div().px(px(8.)).py(px(2.)).rounded(px(4.)).bg(crate::theme::skin_white().opacity(0.1)).child((if crate::i18n::locale() == "tr" { "Dosya seç" } else { "Choose File" }))).child(div().text_color(muted).child(if s.archive_name.is_empty() { (if crate::i18n::locale() == "tr" { "Dosya seçilmedi" } else { "No file chosen" }).to_string() } else { s.archive_name.clone() })).on_click(cx.listener(|this, _, _, cx| this.pick_archive(cx))),
                             ))),
                     )
                     .children((!s.archive_name.is_empty()).then(|| div().opacity(0.7).text_size(px(12.)).line_height(px(16.)).text_color(ink).child(s.archive_name.clone())))
@@ -4477,7 +4478,7 @@ impl Shell {
                             .items_center()
                             .justify_between()
                             .child(div().child(h3("upload", 0x38bdf8, "Portable JSON Template".into())).child(small("Export this server's layout to JSON or paste a template JSON to import.".into())))
-                            .child(div().id("tpl-export").h(px(36.)).px(px(18.)).rounded(px(8.)).flex().items_center().gap(px(6.)).text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer().hover(|s| s.bg(gpui::white().opacity(0.06))).child(ui::icon("copy", 13., ink)).child("Export Current Layout").on_click(cx.listener(move |this, _, _, cx| this.export_layout(&server_c, cx)))),
+                            .child(div().id("tpl-export").h(px(36.)).px(px(18.)).rounded(px(8.)).flex().items_center().gap(px(6.)).text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(ink).cursor_pointer().hover(|s| s.bg(crate::theme::skin_white().opacity(0.06))).child(ui::icon("copy", 13., ink)).child("Export Current Layout").on_click(cx.listener(move |this, _, _, cx| this.export_layout(&server_c, cx)))),
                     )
                     .child(div().pb(px(6.)).font_family(crate::theme::MONO_FONT).child(s.tpl_json.clone()))
                     .child(div().flex().child(button("tpl-json-go", if busy { "Importing…".into() } else { "Import JSON Template".into() }, json_ok).when(json_ok, |d| d.on_click(cx.listener(|this, _, _, cx| {

@@ -2,7 +2,8 @@
 //! comment if you like, and the message goes there as a `forwardedFrom` card. Also the card itself
 //! (forwarded-message-card.tsx) as messages show it.
 
-use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -454,7 +455,7 @@ impl Shell {
                         .bg(rgb(0x1e1b2e))
                         .border_1()
                         .border_color(rgba(0xffffff1a))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .text_color(rgb(0xe8e3f5))
                         .flex()
                         .flex_col()

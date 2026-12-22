@@ -20,8 +20,12 @@ impl Shell {
             .map(|d| self.reads.get(&d.channel_id).map_or(0, |r| r.count))
             .sum();
 
+        self.arrange.forget(&["srv:", "folder:", "strip:"]);
         let mut rail = div()
             .id("rail")
+            .track_scroll(&self.arrange.rail)
+            .on_drag_move::<super::folders::DraggedServer>(cx.listener(|this, e: &gpui::DragMoveEvent<super::folders::DraggedServer>, _, cx| this.server_drag_move(e, cx)))
+            .on_drop(cx.listener(|this, d: &super::folders::DraggedServer, _, cx| this.drop_on_rail(d.id.clone(), cx)))
             .w(px(rail_w()))
             .h_full()
             .flex_none()
@@ -89,7 +93,7 @@ impl Shell {
                 square_button("add-server", t("rail.createServer"))
                     .text_size(px(24.))
                     .font_weight(FontWeight::EXTRA_BOLD)
-                    .text_color(Theme::muted())
+                    .when(crate::theme::retro_skin() != Some("msn"), |d| d.text_color(Theme::muted()))
                     .child("+")
                     // The rail's + opens the directory on Create.
                     .on_click(cx.listener(|this, _, window, cx| this.open_directory(super::directory::DirTab::Create, window, cx)))
@@ -99,7 +103,7 @@ impl Shell {
                 false,
                 false,
                 square_button("explore", t("rail.explore"))
-                    .child(icon("compass", 16., Theme::muted()))
+                    .child(icon("compass", 16., if crate::theme::retro_skin() == Some("msn") && !crate::theme::msn_dark() { rgb(0x0f3a7a) } else { Theme::muted() }))
                     .on_click(cx.listener(|this, _, window, cx| this.open_directory(super::directory::DirTab::Discover, window, cx)))
                     .into_any_element(),
             ));
@@ -160,7 +164,7 @@ impl Shell {
                 None => div()
                     .text_size(px(15.))
                     .font_weight(FontWeight::EXTRA_BOLD)
-                    .text_color(if crate::theme::doodle() { if active { gpui::white().into() } else { gpui::Hsla::from(Theme::ink()) } } else if active { Theme::ink().into() } else { gpui::Hsla::from(Theme::muted()) })
+                    .when(crate::theme::retro_skin() != Some("msn"), |d| d.text_color(if crate::theme::doodle() { if active { gpui::white().into() } else { gpui::Hsla::from(Theme::ink()) } } else if active { Theme::ink().into() } else { gpui::Hsla::from(Theme::muted()) }))
                     .child(if server.icon.trim().is_empty() { initials(&server.name) } else { server.icon.clone() })
                     .into_any_element(),
             };
@@ -185,6 +189,7 @@ impl Shell {
                 .when(wa_skin(), |d| d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_color(gpui::rgb(0x0a0a10)).text_color(gpui::rgb(0xc8c8d8)))
                 .when(wa_skin() && active, |d| d.border_color(gpui::rgb(0x00e800)).text_color(gpui::rgb(0x00e800)))
                 .when(crate::theme::doodle(), |d| crate::theme::doodle_tile(d, active.then_some(0x7d5ce6)))
+                .when(crate::theme::retro_skin() == Some("msn"), |d| crate::theme::msn_tile(d, active))
                 .tooltip(ui::tooltip(title))
                 .child(face)
                 .children(crate::theme::tile_cut())
@@ -214,25 +219,25 @@ impl Shell {
                     })
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.open_server(id.clone(), cx)));
-            // Dragging servers: onto the middle merges into a folder, onto the top moves it there.
-            let hint = self.server_drop_hint.as_ref().filter(|h| h.id == server.id).map(|h| h.merge);
+            // Dragging servers: onto the middle merges into a folder, anywhere else moves it (arrange.rs).
+            let merge = cx.has_active_drag() && matches!(&self.arrange.server, Some(super::arrange::RailSpot::Server(id)) if *id == server.id);
             let dragged = super::folders::DraggedServer {
                 id: server.id.clone(),
                 face: self.picture(&server.icon_url),
                 label: if server.icon.trim().is_empty() { initials(&server.name) } else { server.icon.clone() },
                 color: css_color(&server.color).unwrap_or(Theme::lavender().into()),
             };
-            let (target, target2) = (server.id.clone(), server.id.clone());
             let mark = mark
-                .when(hint == Some(true), |d| d.rounded(px(12.)).shadow(vec![gpui::BoxShadow { color: Theme::lavender().into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(3.) }]))
-                .on_drag(dragged, |d, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| d.clone()) })
-                .on_drag_move::<super::folders::DraggedServer>(cx.listener(move |this, e: &gpui::DragMoveEvent<super::folders::DraggedServer>, _, cx| this.server_drag_move(&target, e, cx)))
-                .on_drop(cx.listener(move |this, d: &super::folders::DraggedServer, _, cx| this.drop_server_on(d.id.clone(), target2.clone(), cx)));
+                .when(merge, |d| d.rounded(px(12.)).shadow(vec![gpui::BoxShadow { color: Theme::lavender().into(), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(3.) }]))
+                .when(self.arrange.carries(&server.id, cx), |d| d.opacity(0.35))
+                .on_drag(dragged, |d, _, _, cx| { crate::haptics::drag_start(); cx.new(|_| d.clone()) });
+            let key = format!("srv:{}", server.id);
             div()
                 .relative()
                 .child(rail_item(active, unread, mark.into_any_element()))
-                // `.rail-item.drop-before::before`: a 3px line above, 18% in from each side.
-                .when(hint == Some(false), |d| d.child(div().absolute().top(px(-5.)).left(px(11.)).right(px(11.)).h(px(3.)).rounded(px(2.)).bg(Theme::lavender())))
+                .child(super::arrange::measure(&self.arrange, key.clone()))
+                // `.rail-item.drop-before::before`: a 3px line, 18% in from each side.
+                .children(self.arrange.line(&key, 5., 11., cx))
                 .into_any_element()
     }
 
@@ -315,6 +320,7 @@ fn square_button(id: &'static str, title: String) -> gpui::Stateful<gpui::Div> {
         .hover(|s| s.bg(Theme::lavender_soft()))
         .when(wa_skin(), |d| d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_color(gpui::rgb(0x0a0a10)).text_color(gpui::rgb(0xc8c8d8)))
         .when(crate::theme::doodle(), |d| crate::theme::doodle_tile(d, None).border_dashed())
+        .when(crate::theme::retro_skin() == Some("msn"), |d| crate::theme::msn_tile(d, false))
         .tooltip(ui::tooltip(title))
 }
 

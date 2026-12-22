@@ -2,11 +2,12 @@
 //! seat). Their name, @username and time in voice; nickname and server picture; Message, Block,
 //! Mute for me and their volume; for moderators server mute, disconnect, move, timeout, kick / ban.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::Upper;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, Pixels, Point, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, Pixels, Point, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::i18n::{t, tv};
@@ -459,7 +460,7 @@ impl Shell {
                 .bg(rgb(0x202129))
                 .border_1()
                 .border_color(rgb(0x41434f))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_color(rgb(0xf5f3ee))
                 .child(card)
                 .child(gpui::canvas(move |b, _, _| measured.set(f32::from(b.size.height)), |_, _, _, _| {}).absolute().top_0().left_0().size_full())

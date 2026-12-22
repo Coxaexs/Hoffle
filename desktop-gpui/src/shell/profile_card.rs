@@ -3,14 +3,14 @@
 //! member tag, the panel (bio, roles, mutual servers and friends, your private note, member since)
 //! and the actions. Opens beside the name, avatar or row that was clicked.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
 use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{Focusable as _,
     AnimationExt as _, AnyElement, ClipboardItem, Context, Entity, FontWeight, Hsla, ObjectFit, Pixels, SharedString,
-    Subscription, Window, div, prelude::*, px, rgb, rgba,
-};
+    Subscription, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::i18n::{t, tv};
@@ -1049,15 +1049,15 @@ impl Shell {
                         .px(px(8.))
                         .py(px(2.))
                         .rounded(px(14.))
-                        .bg(if look.is_some() { chip_bg } else { gpui::rgba(0xffffff14).into() })
+                        .bg(if look.is_some() { chip_bg } else { crate::theme::skin_rgba(0xffffff14).into() })
                         .border_1()
-                        .border_color(if look.is_some() { chip_line } else { gpui::rgba(0xffffff1f).into() })
+                        .border_color(if look.is_some() { chip_line } else { crate::theme::skin_rgba(0xffffff1f).into() })
                         .text_size(px(11.))
                         .line_height(px(16.5))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(if look.is_some() { ink2 } else { Theme::ink().into() })
                         .cursor_pointer()
-                        .hover(|s| s.bg(gpui::rgba(0xffffff26)).border_color(Theme::lavender()).top(px(-1.)))
+                        .hover(|s| s.bg(crate::theme::skin_rgba(0xffffff26)).border_color(Theme::lavender()).top(px(-1.)))
                         .tooltip(ui::tooltip(format!("{label}: {}", link.url)))
                         .child(ui::icon(glyph, 14., if look.is_some() { ink2 } else { Theme::ink().into() }))
                         .child(label)
@@ -1324,12 +1324,30 @@ pub(super) fn dev_clicks(window: &Window, cx: &mut Context<Shell>) {
                     let location = NSPoint::new(x, frame.size.height - y);
                     let flags: u64 = if *mode == "shift" { 1 << 17 } else { 0 };
                     let event: id = msg_send![class!(NSEvent), mouseEventWithType: kind location: location modifierFlags: flags timestamp: 0f64 windowNumber: number context: cocoa::base::nil eventNumber: 0i64 clickCount: 1i64 pressure: 1f32];
+                    // "real": through the window, so AppKit's own hit test picks who gets it (a web
+                    // view lying over the app, or the app through a hole in it).
+                    if *mode == "real" {
+                        let content: id = msg_send![ns_window, contentView];
+                        let hit: id = msg_send![content, hitTest: location];
+                        if kind == 1 {
+                            let name = if hit == cocoa::base::nil { "nothing" } else { (*(hit as *const objc::runtime::Object)).class().name() };
+                            eprintln!("dev real click {x},{y} hits {name}");
+                        }
+                        let _: () = msg_send![ns_window, sendEvent: event];
+                        return;
+                    }
                     match kind {
                         1 => {
                             let _: () = msg_send![view, mouseDown: event];
                         }
                         2 => {
                             let _: () = msg_send![view, mouseUp: event];
+                        }
+                        3 => {
+                            let _: () = msg_send![view, rightMouseDown: event];
+                        }
+                        4 => {
+                            let _: () = msg_send![view, rightMouseUp: event];
                         }
                         6 => {
                             let _: () = msg_send![view, mouseDragged: event];
@@ -1375,11 +1393,12 @@ pub(super) fn dev_clicks(window: &Window, cx: &mut Context<Shell>) {
                 if *mode != "move" {
                     // A frame in between, so what appears on hover is there to be pressed.
                     cx.background_executor().timer(std::time::Duration::from_millis(300)).await;
-                    send(1);
+                    let right = *mode == "right";
+                    send(if right { 3 } else { 1 });
                     // on_click hears the release only once a frame has been drawn since the press.
                     cx.update(|window, _| window.refresh()).ok();
                     cx.background_executor().timer(std::time::Duration::from_millis(200)).await;
-                    send(2);
+                    send(if right { 4 } else { 2 });
                     cx.update(|window, _| window.refresh()).ok();
                 }
             }

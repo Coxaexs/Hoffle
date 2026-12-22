@@ -2,10 +2,11 @@
 //! "N replies", the replies and a composer. Opened by Create Thread, the Shift toolbar's thread
 //! button or a message's "N replies" pill.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::i18n::{t, tv};

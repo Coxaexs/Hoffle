@@ -321,7 +321,9 @@ impl Client {
         struct Servers {
             servers: Vec<Server>,
         }
-        Ok(self.get::<Servers>("/api/servers")?.servers)
+        let servers = self.get::<Servers>("/api/servers")?.servers;
+        crate::e2ee::set_server_channels(servers.iter().flat_map(|s| s.channels.iter().map(|c| c.id.clone())));
+        Ok(servers)
     }
 
     pub fn messages(&self, channel_id: &str, before: Option<&str>) -> Result<MessagePage> {

@@ -4,6 +4,7 @@
 //! the pointer. Pictures come from AVFoundation (video_clip.rs) paced to a clock that starts with
 //! the sound, which is decoded and played like a voice message.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use crate::i18n::t;
 use std::collections::{HashMap, VecDeque};
@@ -12,7 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, RenderImage, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, RenderImage, SharedString, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::model::{FileRef, Message};
@@ -381,7 +382,7 @@ impl Shell {
                         .flex()
                         .items_center()
                         .cursor_pointer()
-                        .child(div().relative().w_full().h(px(4.)).rounded_full().bg(gpui::white().opacity(0.5)).child(div().absolute().left_0().top_0().h_full().w(gpui::relative(share)).rounded_full().bg(gpui::white())))
+                        .child(div().relative().w_full().h(px(4.)).rounded_full().bg(crate::theme::skin_white().opacity(0.5)).child(div().absolute().left_0().top_0().h_full().w(gpui::relative(share)).rounded_full().bg(gpui::white())))
                         .child(super::profile_card::track(&spot))
                         .on_mouse_down(gpui::MouseButton::Left, {
                             let (k, u) = (key.to_string(), url.to_string());
@@ -465,7 +466,7 @@ impl Shell {
             if lower.starts_with("spoiler_") || lower.starts_with("spoiler-") { file.name[8..].to_string() } else { file.name.clone() }
         };
         let width = column.min(520.);
-        let white = |a: f32| -> Hsla { gpui::white().opacity(a) };
+        let white = |a: f32| -> Hsla { crate::theme::skin_white().opacity(a) };
         let link = self.client.absolute(&url);
         let head = div()
             .px(px(4.))
@@ -498,7 +499,7 @@ impl Shell {
                     .line_height(px(14.67))
                     .text_color(white(0.5))
                     .cursor_pointer()
-                    .hover(|s| s.bg(gpui::white().opacity(0.1)).text_color(gpui::white()))
+                    .hover(|s| s.bg(crate::theme::skin_white().opacity(0.1)).text_color(gpui::white()))
                     .child(ui::icon("download", 13., white(0.5)))
                     .child(t("common.download"))
                     .on_click({
@@ -546,7 +547,7 @@ impl Shell {
                         .py(px(6.))
                         .rounded(px(8.))
                         .bg(white(0.1))
-                        .hover(|s| s.bg(gpui::white().opacity(0.2)))
+                        .hover(|s| s.bg(crate::theme::skin_white().opacity(0.2)))
                         .flex()
                         .items_center()
                         .gap(px(6.))

@@ -2,9 +2,10 @@
 //! server menu → "Pick your roles". Each tap saves straight away (POST /api/servers/<id>/role-picker).
 //! The list is also what the welcome gate shows (welcome_gate.rs).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::collections::HashSet;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, Stateful, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, Stateful, Window, div, prelude::*, px};
 use serde_json::json;
 
 use super::Shell;
@@ -236,7 +237,7 @@ impl Shell {
             .bg(rgb(0x2b2d31))
             .border_1()
             .border_color(Hsla::from(gpui::white()).opacity(0.1))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(16.)), blur_radius: px(32.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(16.)), blur_radius: px(32.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .overflow_y_scroll()
             .flex()
             .flex_col()

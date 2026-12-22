@@ -6,9 +6,10 @@
 //! (this client ships as an app, updated by installing), and guests join through the web sign-in
 //! page, which this app only wraps.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::time::{Duration, Instant};
 
-use gpui::{AnimationExt, AnyElement, Context, FontWeight, Hsla, div, prelude::*, px, rgb, rgba};
+use gpui::{AnimationExt, AnyElement, Context, FontWeight, Hsla, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -113,7 +114,7 @@ impl Shell {
                         .bg(rgb(0x2b2d31))
                         .border_1()
                         .border_color(rgba(0xf0b23280))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .text_color(rgb(0xf2f3f5))
                         .text_size(px(13.))
                         .line_height(px(19.5))

@@ -2,8 +2,9 @@
 //! invite, rename and create channel for those allowed; Mark as Read; the notification level;
 //! Leave Server (or Delete Server for its managers).
 
+use crate::theme::{skin_rgba as rgba};
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, FontWeight, Hsla, Window, div, prelude::*, px, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, Window, div, prelude::*, px};
 
 use super::Shell;
 use super::context_menu::{Confirm, ConfirmAction};
@@ -179,7 +180,7 @@ impl Shell {
             .shadow(vec![
                 gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) },
                 gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(4.)), blur_radius: px(14.), spread_radius: px(0.) },
-            ])
+            ]).map(crate::theme::doodle_popup)
             .flex()
             .flex_col()
             .gap(px(2.))

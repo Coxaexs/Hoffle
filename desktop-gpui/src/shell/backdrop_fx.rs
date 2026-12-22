@@ -222,9 +222,72 @@ fn paint(kind: Kind, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) 
     window.request_animation_frame();
 }
 
+/// doodle.css `--paper-grain`: a fixed speckle over the page, behind the cards. A still picture, tiled.
+fn paper_grain() -> AnyElement {
+    static IMG: std::sync::OnceLock<Option<std::sync::Arc<gpui::Image>>> = std::sync::OnceLock::new();
+    let img = IMG.get_or_init(|| crate::assets::ASSETS.iter().find(|(p, _)| *p == "images/paper-grain.png").map(|(_, b)| std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Png, b.to_vec()))));
+    let mut layer = gpui::div().absolute().top_0().left_0().size_full().overflow_hidden();
+    if let Some(img) = img {
+        for i in 0..48 {
+            layer = layer.child(gpui::img(img.clone()).absolute().left(px((i % 8) as f32 * 360.)).top(px((i / 8) as f32 * 360.)).w(px(360.)).h(px(360.)));
+        }
+    }
+    layer.into_any_element()
+}
+
+/// Whether the doodle floaters' clock is running.
+static DRIFTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl Shell {
+    /// theme-fx.ts "fx-doodle": stars, hearts, pencils and flowers drifting up the window. A slow
+    /// clock (about 15 a second) rather than every frame; still when Motion or the particles switch
+    /// is off, in Eco or Low Power Mode, and while no window of ours is in front.
+    pub(super) fn render_floaters(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let on = |this: &Shell| crate::theme::doodle() && this.access.motion && !crate::theme::eco() && particles_on();
+        if !on(self) || !window.is_window_active() && std::env::var_os("HOFFLE_DEV_QA").is_none() && std::env::var_os("GPUI_SNAPSHOT").is_none() {
+            return None;
+        }
+        if !DRIFTING.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(std::time::Duration::from_millis(66)).await;
+                    let alive = this.update(cx, |this, cx| {
+                        let go = crate::theme::doodle() && this.access.motion && !crate::theme::eco() && cx.active_window().is_some();
+                        if go {
+                            cx.notify();
+                        }
+                        go
+                    });
+                    if !alive.unwrap_or(false) {
+                        break;
+                    }
+                }
+                DRIFTING.store(false, std::sync::atomic::Ordering::Relaxed);
+            })
+            .detach();
+        }
+        static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        let t = START.get_or_init(Instant::now).elapsed().as_secs_f32();
+        let (w, h) = (f32::from(window.viewport_size().width), f32::from(window.viewport_size().height));
+        let mut layer = gpui::div().absolute().top_0().left_0().size_full().overflow_hidden();
+        for (i, glyph) in ["★", "♥", "✎", "✿", "★", "♥"].into_iter().enumerate() {
+            let n = i as f32;
+            // Each takes 22 to 37 seconds to cross, starting at its own height, swaying as it goes.
+            let up = (t / (22. + n * 3.) + n * 0.29).fract();
+            let x = w * (0.07 + 0.17 * n) + (t * 0.5 + n * 2.).sin() * 18.;
+            let y = h + 16. - up * (h + 40.);
+            let fade = (up * 6.).min((1. - up) * 6.).min(1.) * 0.7;
+            let shape = |color: u32| gpui::div().absolute().text_size(px(14.)).text_color(gpui::rgb(color)).opacity(fade).child(glyph);
+            layer = layer.child(shape(0xf2c14e).left(px(x + 1.)).top(px(y + 1.))).child(shape(0x7d5ce6).left(px(x)).top(px(y)));
+        }
+        Some(layer.into_any_element())
+    }
+
     /// The Matrix rain or the starfield, behind the whole app, for the themes that have one.
     pub(super) fn render_backdrop_fx(&self, _window: &Window, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        if crate::theme::doodle() {
+            return Some(paper_grain());
+        }
         let kind = kind()?;
         Some(
             canvas(|_, _, _| {}, move |bounds, _, window, cx| paint(kind, bounds, window, cx))

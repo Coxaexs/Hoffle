@@ -5,10 +5,11 @@
 //! server enforces it (voice.rs `VoiceCmd::Whisper`): everybody else is never sent the microphone.
 //! The restriction goes in first and the microphone opens only after, never the other way round.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use gpui::{div, prelude::*, px, rgb, rgba, AnyElement, Context, FontWeight, Hsla};
+use gpui::{div, prelude::*, px, AnyElement, Context, FontWeight, Hsla};
 use serde_json::{json, Value};
 
 use super::{Shell, VoiceCmd};

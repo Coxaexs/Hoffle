@@ -374,7 +374,7 @@ impl Shell {
                 let alive = this
                     .update(cx, |this, _| {
                         if let Some(view) = &this.speech.view {
-                            view.eval_with("JSON.stringify(window.__ttsLog || null)", |log| eprintln!("tts log: {log}"));
+                            view.eval_with("JSON.stringify([window.__ttsLog || null, Object.keys(window.__said || {}), document.visibilityState])", |log| eprintln!("tts log: {log}"));
                         }
                     })
                     .is_ok();

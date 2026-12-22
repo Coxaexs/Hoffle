@@ -1,8 +1,9 @@
 //! The DMs home: its sidebar (panels.tsx, the `inDmHome` branch) and the friends view
 //! (app/components/friends-view.tsx, set in Nunito like the web).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, FontWeight, IntoElement, SharedString, div, img, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, IntoElement, SharedString, div, img, prelude::*, px};
 
 use super::Shell;
 use crate::i18n::{t, tv};
@@ -183,7 +184,7 @@ impl Shell {
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
-                    .hover(|s| s.bg(gpui::white().opacity(0.1)))
+                    .hover(|s| s.bg(crate::theme::skin_white().opacity(0.1)))
                     .tooltip(ui::tooltip(tip))
                     .child(icon(name, size, color))
             };
@@ -222,7 +223,7 @@ impl Shell {
                     })
                     .group(group.clone())
                     .when(dm.pinned, |d| d.child(div().ml_auto().group_hover(group.clone(), |s| s.opacity(0.)).child(icon("pin", 11., Theme::lavender()))))
-                    .when(me, |d| d.child(div().ml_auto().group_hover(group.clone(), |s| s.opacity(0.)).child(icon("sticky-note", 12., gpui::rgba(0xfbbf24cc)))))
+                    .when(me, |d| d.child(div().ml_auto().group_hover(group.clone(), |s| s.opacity(0.)).child(icon("sticky-note", 12., crate::theme::skin_rgba(0xfbbf24cc)))))
                     .when(online, |d| d.child(div().ml(px(25.)).size(px(8.)).rounded_full().bg(Theme::mint()).group_hover(group.clone(), |s| s.opacity(0.))))
                     .when(in_call, |d| d.child(div().group_hover(group.clone(), |s| s.opacity(0.)).child(icon("phone-call", 12., Theme::mint()))))
                     .when(count > 0, |d| {
@@ -332,7 +333,7 @@ impl Shell {
             .justify_between()
             .border_b_1()
             .border_color(Theme::line())
-            .bg(gpui::rgba(0x1e1a2ee6))
+            .bg(crate::theme::skin_rgba(0x1e1a2ee6))
             .font_family(NUNITO)
             .child(
                 div()
@@ -566,7 +567,7 @@ impl Shell {
                     .gap(px(14.))
                     // `divide-y`: a line between rows, none under the last.
                     .when(row > 0, |d| d.border_t_1().border_color(Theme::line()))
-                    .hover(|s| s.bg(gpui::rgba(0x1a162899)))
+                    .hover(|s| s.bg(crate::theme::skin_rgba(0x1a162899)))
                     .child(
                         div()
                             .relative()
@@ -656,7 +657,7 @@ impl Shell {
                                             .bg(Theme::panel())
                                             .border_1()
                                             .border_color(Theme::line())
-                                            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+                                            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.25), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
                                             .text_size(px(12.))
                                             .line_height(px(16.))
                                             .font_weight(FontWeight::SEMIBOLD)
@@ -1144,7 +1145,7 @@ impl Shell {
                                             .line_height(px(16.))
                                             .font_weight(FontWeight::BOLD)
                                             .when(ready, |d| d.bg(rgb(0xe11d48)).text_color(gpui::white()).cursor_pointer().hover(|s| s.bg(rgb(0xf43f5e))))
-                                            .child(icon("shield-alert", 14., if ready { gpui::white() } else { gpui::white().opacity(0.4) }))
+                                            .child(icon("shield-alert", 14., if ready { gpui::white() } else { crate::theme::skin_white().opacity(0.4) }))
                                             .child(t(if self.friends_busy { "friends.blocking" } else { "friends.blockButton" }))
                                             .on_click(cx.listener(|this, _, _, cx| this.block_by_username(cx))),
                                         rgb(0xe11d48),

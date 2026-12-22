@@ -71,7 +71,7 @@ impl Shell {
             })
             .child(icon(channel.icon(), 16., if selected { Theme::lavender() } else if connected { Theme::mint() } else { Theme::quiet() }))
             .child(div().flex_none().whitespace_nowrap().child(channel.name.clone()))
-            .when(people > 0, |d| d.child(div().flex_none().px(px(6.)).h(px(18.)).rounded(px(9.)).bg(gpui::rgba(0x4ade8026)).text_color(Theme::mint()).text_size(px(10.)).font_weight(FontWeight::BOLD).flex().items_center().child(people.to_string())))
+            .when(people > 0, |d| d.child(div().flex_none().px(px(6.)).h(px(18.)).rounded(px(9.)).bg(crate::theme::skin_rgba(0x4ade8026)).text_color(Theme::mint()).text_size(px(10.)).font_weight(FontWeight::BOLD).flex().items_center().child(people.to_string())))
             .when(mentions > 0 && !selected, |d| d.child(ui::rail_badge(mentions)))
             .on_mouse_down(gpui::MouseButton::Right, {
                 let id = channel.id.clone();
@@ -105,7 +105,7 @@ impl Shell {
                     .flex_none()
                     .rounded_full()
                     .border_2()
-                    .border_color(if speaking { gpui::rgba(0x10b981cc) } else { gpui::rgba(0x00000000) })
+                    .border_color(if speaking { crate::theme::skin_rgba(0x10b981cc) } else { crate::theme::skin_rgba(0x00000000) })
                     .tooltip(ui::tooltip(person.name().to_string()))
                     .child(ui::avatar(picture, &person.avatar, &person.color, person.name(), 24.))
                     .on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {

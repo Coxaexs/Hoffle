@@ -2,7 +2,8 @@
 //! invisible, set or edit a custom status with its "Clear after" chips, Edit Profile, Settings.
 //! And the card's mic / headphones chevrons (user-footer.tsx): pick the input or output device.
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, Rgba, SharedString, div, prelude::*, px, rgb};
+use crate::theme::{skin_rgb as rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, Rgba, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -162,7 +163,7 @@ impl Shell {
             .bg(Theme::paper())
             .border_1()
             .border_color(Theme::line())
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.32), offset: gpui::point(px(0.), px(16.)), blur_radius: px(44.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.32), offset: gpui::point(px(0.), px(16.)), blur_radius: px(44.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.status_open = false;
                 cx.notify();
@@ -327,7 +328,7 @@ impl Shell {
             .bg(Theme::paper())
             .border_1()
             .border_color(Theme::line())
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.device_menu = None;
                 cx.notify();

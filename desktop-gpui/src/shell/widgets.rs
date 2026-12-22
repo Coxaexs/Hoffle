@@ -4,10 +4,11 @@
 //! built-in Music widgets. The placements live on the account (`user.layout`, saved to
 //! `/api/settings/layout`); Customize (the tray along the bottom) places, resizes and removes them.
 
+use crate::theme::{skin_rgb as rgb};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Map, Value, json};
 
 use super::Shell;
@@ -1760,7 +1761,7 @@ impl Shell {
                 .bg(Theme::panel())
                 .border_t_1()
                 .border_color(Theme::line())
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.18), offset: gpui::point(px(0.), px(-12.)), blur_radius: px(32.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.18), offset: gpui::point(px(0.), px(-12.)), blur_radius: px(32.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_color(Theme::ink())
                 .occlude()
                 .child(head)

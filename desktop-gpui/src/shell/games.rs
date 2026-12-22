@@ -2,9 +2,10 @@
 //! and the card a game lives in: Tic-Tac-Toe, Four in a Row, Rock Paper Scissors, Minesweeper Flags
 //! and Rota. Moves go to /api/games; the new state comes back as an edit of the message.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::t;
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -189,7 +190,7 @@ impl Shell {
                 .bg(Theme::panel())
                 .border_1()
                 .border_color(ink.opacity(0.12))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_size(px(13.))
                 .line_height(px(19.5))
                 .text_color(ink)

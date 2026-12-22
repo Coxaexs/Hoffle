@@ -177,7 +177,7 @@ impl Shell {
             .bg(Theme::paper())
             .border_1()
             .border_color(Theme::line())
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.18), offset: gpui::point(px(0.), px(12.)), blur_radius: px(40.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.18), offset: gpui::point(px(0.), px(12.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .flex()
             .flex_col()
             .child(div().flex_none().pt(px(8.)).px(px(12.)).pb(px(4.)).text_size(px(11.)).line_height(px(16.5)).font_weight(FontWeight::EXTRA_BOLD).text_color(Theme::muted()).child(t("composer.songSuggest.title")));

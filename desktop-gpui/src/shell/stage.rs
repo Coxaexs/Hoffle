@@ -3,9 +3,9 @@
 //! (components/voice-chat-panel.tsx); and in the sidebar the joined room's card and the
 //! "voice connected" bar (components/chat/mini-voice-bar.tsx).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use gpui::{
-    AnimationExt as _, AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba,
-};
+    AnimationExt as _, AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 
 use super::{CallState, Shell};
 use crate::i18n::{t, tc, tv};
@@ -778,7 +778,7 @@ impl Shell {
             .bg(gpui::black())
             .border_1()
             .border_color(rgba(0xffffff12))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .overflow_hidden()
             .cursor_pointer()
             .tooltip(ui::tooltip("Click to return to the grid"))
@@ -884,7 +884,7 @@ impl Shell {
                             })
                             .border_2()
                             .border_color(lavender.opacity(0.22))
-                            .shadow(vec![gpui::BoxShadow { color: lavender.opacity(0.1), offset: gpui::point(px(0.), px(0.)), blur_radius: px(30.), spread_radius: px(0.) }]),
+                            .shadow(vec![gpui::BoxShadow { color: lavender.opacity(0.1), offset: gpui::point(px(0.), px(0.)), blur_radius: px(30.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup),
                     ),
             );
         let count = people.len().max(1) as f32;
@@ -906,7 +906,7 @@ impl Shell {
                         .size(px(avatar_size))
                         .rounded_full()
                         .border(px(2.5))
-                        .border_color(if speaking { gpui::rgb(0x4ade80).into() } else { Hsla::transparent_black() })
+                        .border_color(if speaking { crate::theme::skin_rgb(0x4ade80).into() } else { Hsla::transparent_black() })
                         .shadow(if speaking {
                             vec![gpui::BoxShadow { color: gpui::hsla(142. / 360., 0.69, 0.58, 0.5), offset: gpui::point(px(0.), px(0.)), blur_radius: px(16.), spread_radius: px(0.) }]
                         } else {
@@ -1383,7 +1383,7 @@ impl Shell {
                         .bg(Hsla::from(rgb(0x1a1628)).opacity(0.92))
                         .border_1()
                         .border_color(rgba(0xffffff12))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(12.)), blur_radius: px(32.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(12.)), blur_radius: px(32.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .child(make_row(all, true)),
                 )
                 .into_any_element();
@@ -1396,7 +1396,7 @@ impl Shell {
             .bg(Hsla::from(rgb(0x1a1628)).opacity(0.92))
             .border_1()
             .border_color(rgba(0xffffff12))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(12.)), blur_radius: px(32.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.28), offset: gpui::point(px(0.), px(12.)), blur_radius: px(32.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .flex()
             .flex_col()
             .items_center()

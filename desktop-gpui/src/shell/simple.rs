@@ -122,7 +122,7 @@ impl Shell {
             .flex()
             .items_center()
             .gap(px(11.))
-            .child(icon(kind_icon, 20., if crate::theme::active_base() == "light" { gpui::rgb(0x747f8d) } else { gpui::rgb(0xa39fa7) }))
+            .child(icon(kind_icon, 20., if crate::theme::active_base() == "light" { crate::theme::skin_rgb(0x747f8d) } else { crate::theme::skin_rgb(0xa39fa7) }))
             .child(
                 div()
                     .flex_none()
@@ -196,7 +196,7 @@ impl Shell {
                     offset: gpui::point(px(0.), px(14.)),
                     blur_radius: px(40.),
                     spread_radius: px(0.),
-                }])
+                }]).map(crate::theme::doodle_popup)
                 .flex()
                 .flex_col()
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| {
@@ -373,7 +373,7 @@ impl Shell {
     /// Camera, Share, Leave in four columns; on the stage (520px, five columns) Activities too.
     pub(super) fn render_simple_call_buttons(&self, on_stage: bool, window: &gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         let ink: Hsla = Theme::ink().into();
-        let red = gpui::rgb(0xe5484d);
+        let red = crate::theme::skin_rgb(0xe5484d);
         let (font, line, pad_top, pad_x, pad_bottom) = if on_stage { (12.5, 15., 11., 4., 9.) } else { (11.5, 13.8, 9., 2., 7.) };
         let button = |id: &'static str, glyph: &'static str, label: String, color: Hsla| {
             div()

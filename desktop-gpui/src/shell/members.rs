@@ -92,15 +92,15 @@ impl Shell {
                         .px(px(6.))
                         .flex()
                         .items_center()
-                        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0xffffff), 0.), gpui::linear_color_stop(gpui::rgb(0xece9d8), 1.)))
+                        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(crate::theme::skin_rgb(0xffffff), 0.), gpui::linear_color_stop(crate::theme::skin_rgb(0xece9d8), 1.)))
                         .border_b_1()
-                        .border_color(gpui::rgb(0xaca899))
+                        .border_color(crate::theme::skin_rgb(0xaca899))
                         .text_size(px(11.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(gpui::black())
                         .child("Players"),
                 )
-                .child(div().flex_none().mx(px(12.)).mt(px(8.)).mb(px(14.)).h(px(22.)).border_1().border_color(gpui::rgb(0x7f9db9)))
+                .child(div().flex_none().mx(px(12.)).mt(px(8.)).mb(px(14.)).h(px(22.)).border_1().border_color(crate::theme::skin_rgb(0x7f9db9)))
                 .children(self.render_widget_area("members-top", window, cx))
                 .child(list.px(px(8.)))
                 .into_any_element();
@@ -130,17 +130,17 @@ impl Shell {
                     .h(px(30.))
                     .px(px(10.))
                     .rounded(px(8.))
-                    .bg(gpui::rgba(0xffffff0a))
+                    .bg(crate::theme::skin_rgba(0xffffff0a))
                     .border_1()
-                    .border_color(gpui::rgba(0xffffff0d))
+                    .border_color(crate::theme::skin_rgba(0xffffff0d))
                     .flex()
                     .items_center()
                     // `text-xs`, `placeholder-white/40` over the panel.
                     .text_size(px(12.))
                     .line_height(px(16.))
-                    .text_color(gpui::rgb(0x5a5275))
+                    .text_color(crate::theme::skin_rgb(0x5a5275))
                     // doodle.css `.member-panel input`
-                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(gpui::rgb(0xfffdf7)).border_2().border_color(gpui::rgb(crate::theme::INK_LINE)).text_size(px(15.)), crate::theme::WOBBLE_ROW))
+                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(crate::theme::skin_rgb(0xfffdf7)).border_2().border_color(crate::theme::skin_rgb(crate::theme::INK_LINE)).text_size(px(15.)), crate::theme::WOBBLE_ROW))
                     .child(t("members.search")),
             )
             .child(div().flex_none().h(px(32.)))
@@ -262,7 +262,7 @@ impl Shell {
             .bg(Theme::card())
             .border_1()
             .border_color(Theme::line())
-            .shadow(ui::card_shadow())
+            .shadow(ui::card_shadow()).map(crate::theme::doodle_popup)
             .child(
                 div()
                     .id("sign-out")
@@ -362,9 +362,13 @@ impl gpui::Render for Shell {
         static DEV_ROLL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if let Ok(command) = std::env::var("HOFFLE_DEV_ROLL")
             && self.channel_id.as_ref().is_some_and(|c| self.messages.contains_key(c))
+            // With HOFFLE_DEV_JOIN, once in that call. Several commands are split by ";;".
+            && (std::env::var_os("HOFFLE_DEV_JOIN").is_none() || self.call.is_some())
             && !DEV_ROLL.swap(true, std::sync::atomic::Ordering::Relaxed)
         {
-            self.run_command(command, cx);
+            for one in command.split(";;") {
+                self.run_command(one.to_string(), cx);
+            }
         }
         // HOFFLE_DEV_LISTEN=<user id>:<name>: start listening along with them.
         static DEV_LISTEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1243,6 +1247,7 @@ impl gpui::Render for Shell {
             .when(self.widgets_customizing(), |d| d.pb(px(280.)))
             .children(self.render_backdrop_fx(window, cx))
             .children(panels)
+            .children(self.render_floaters(window, cx))
             .children(self.wink_overlay(window, cx))
             .children(self.render_panel(window, cx))
             .children(self.render_user_menu(window, cx))

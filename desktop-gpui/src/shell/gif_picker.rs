@@ -2,7 +2,8 @@
 //! stickers, the server's stickers, and the emoji picker. Picking an item sends its link as a
 //! message (the message then shows the picture).
 
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, ObjectFit, SharedString, Subscription, Window, div, prelude::*, px, rgb};
+use crate::theme::{skin_rgb as rgb};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, ObjectFit, SharedString, Subscription, Window, div, prelude::*, px};
 use serde::Deserialize;
 
 use super::Shell;
@@ -339,7 +340,7 @@ impl Shell {
                 .bg(rgb(0x202129))
                 .border_1()
                 .border_color(rgb(0x41434f))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .child(tabs)
                 .children(search)
                 .children(hint.map(|h| div().mx(px(4.)).my(px(10.)).text_size(px(12.)).line_height(px(18.)).text_color(muted).child(h)))

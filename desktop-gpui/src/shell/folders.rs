@@ -4,13 +4,15 @@
 //! servers on a tinted strip, and its menu marks it read, renames it, colours it or ungroups it.
 //! Folders are kept on the account (/api/servers/folders); which are open, on this computer.
 
+use crate::theme::{skin_rgb as rgb};
 use std::collections::HashSet;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::Shell;
+use super::arrange::RailSpot;
 use crate::i18n::t;
 use crate::model::Server;
 use crate::theme::{Theme, mix};
@@ -123,13 +125,6 @@ pub(super) fn load_open() -> HashSet<String> {
     open_path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()).unwrap_or_default().into_iter().collect()
 }
 
-/// A drop target's hint: a line above it, or a ring to merge into it.
-#[derive(Clone, PartialEq)]
-pub(super) struct DropHint {
-    pub id: String,
-    pub merge: bool,
-}
-
 const FOLDER_COLOURS: [u32; 8] = [0x5865f2, 0x3ba55c, 0xfaa61a, 0xed4245, 0xeb459e, 0x9b59b6, 0x1abc9c, 0x747f8d];
 
 impl Shell {
@@ -206,87 +201,65 @@ impl Shell {
         cx.notify();
     }
 
-    /// While a server is dragged over another: top quarter (or bottom) moves it before, the middle
-    /// half merges (onDragOver).
-    pub(super) fn server_drag_move(&mut self, target: &str, event: &gpui::DragMoveEvent<DraggedServer>, cx: &mut Context<Self>) {
-        let dragged = event.drag(cx).id.clone();
-        let b = event.bounds;
-        let p = event.event.position;
-        let inside = b.contains(&p);
-        let hint = (inside && dragged != target).then(|| {
-            let y = (f32::from(p.y) - f32::from(b.origin.y)) / f32::from(b.size.height).max(1.);
-            DropHint { id: target.to_string(), merge: y > 0.25 && y < 0.75 }
-        });
-        if let Some(h) = &hint {
-            crate::haptics::over(&format!("{}:{}", h.id, h.merge));
-        }
-        let current = self.server_drop_hint.as_ref().filter(|h| h.id == target).cloned();
-        if hint != current && (hint.is_some() || current.is_some()) {
-            self.server_drop_hint = hint.or_else(|| self.server_drop_hint.clone().filter(|h| h.id != target));
-            cx.notify();
-        }
-    }
-
-    /// Over a folder: always a merge.
-    pub(super) fn folder_drag_move(&mut self, folder: &ServerFolder, event: &gpui::DragMoveEvent<DraggedServer>, cx: &mut Context<Self>) {
-        let dragged = event.drag(cx).id.clone();
-        let inside = event.bounds.contains(&event.event.position) && !folder.server_ids.contains(&dragged);
-        if inside {
-            crate::haptics::over(&folder.id);
-        }
-        let current = self.server_drop_hint.as_ref().is_some_and(|h| h.id == folder.id);
-        if inside != current {
-            self.server_drop_hint = if inside { Some(DropHint { id: folder.id.clone(), merge: true }) } else { self.server_drop_hint.clone().filter(|h| h.id != folder.id) };
-            cx.notify();
-        }
-    }
-
-    /// onDrop on a server: merged into its folder (or a new one), or moved before it.
-    pub(super) fn drop_server_on(&mut self, dragged: String, target: String, cx: &mut Context<Self>) {
-        let merge = self.server_drop_hint.as_ref().is_some_and(|h| h.id == target && h.merge);
-        self.server_drop_hint = None;
-        if dragged == target {
-            return;
-        }
+    /// The drop: merged into a folder (or a new one), or moved to the line.
+    pub(super) fn drop_on_rail(&mut self, dragged: String, cx: &mut Context<Self>) {
+        let Some(spot) = self.arrange.server.take() else { return };
+        cx.notify();
         crate::haptics::dropped();
-        let target_folder = self.folder_id_of(&target);
-        if merge {
-            let next = match &target_folder {
-                Some(folder) => move_to_folder(&self.server_folders, &dragged, folder),
-                None => create_folder(&self.server_folders, &target, &dragged),
-            };
-            self.save_server_folders(next, cx);
-            if let Some(folder) = target_folder
-                && !self.open_folders.contains(&folder)
-            {
-                self.toggle_folder_open(&folder, cx);
+        match spot {
+            RailSpot::Folder(folder) => {
+                let next = move_to_folder(&self.server_folders, &dragged, &folder);
+                self.save_server_folders(next, cx);
             }
+            RailSpot::Server(target) => match self.folder_id_of(&target) {
+                Some(folder) => {
+                    let next = move_to_folder(&self.server_folders, &dragged, &folder);
+                    self.save_server_folders(next, cx);
+                    if !self.open_folders.contains(&folder) {
+                        self.toggle_folder_open(&folder, cx);
+                    }
+                }
+                None => {
+                    let next = create_folder(&self.server_folders, &target, &dragged);
+                    self.save_server_folders(next, cx);
+                }
+            },
+            RailSpot::Move { before, folder, .. } => {
+                if folder != self.folder_id_of(&dragged) {
+                    let next = match &folder {
+                        Some(folder) => move_to_folder(&self.server_folders, &dragged, folder),
+                        None => remove_from_folders(&self.server_folders, &dragged),
+                    };
+                    // The order is taken from the rail as it was drawn, before the folders change.
+                    self.reorder_servers(dragged, before, cx);
+                    self.save_server_folders(next, cx);
+                } else {
+                    self.reorder_servers(dragged, before, cx);
+                }
+            }
+        }
+    }
+
+    /// dropServer(): `dragged` before `before` (or last) in the rail's order, folders unpacked.
+    fn reorder_servers(&mut self, dragged: String, before: Option<String>, cx: &mut Context<Self>) {
+        if before.as_deref() == Some(dragged.as_str()) {
             return;
         }
-        if target_folder != self.folder_id_of(&dragged) {
-            let next = match &target_folder {
-                Some(folder) => move_to_folder(&self.server_folders, &dragged, folder),
-                None => remove_from_folders(&self.server_folders, &dragged),
-            };
-            self.save_server_folders(next, cx);
+        let mut ids: Vec<String> = rail_entries(&self.servers, &self.server_folders)
+            .into_iter()
+            .flat_map(|e| match e {
+                RailEntry::Server(s) => vec![s.id.clone()],
+                RailEntry::Folder(_, inside) => inside.into_iter().map(|s| s.id.clone()).collect(),
+            })
+            .filter(|id| *id != dragged)
+            .collect();
+        let at = before.and_then(|b| ids.iter().position(|id| *id == b)).unwrap_or(ids.len());
+        ids.insert(at, dragged);
+        if self.servers.iter().map(|s| &s.id).eq(ids.iter()) {
+            return;
         }
-        self.reorder_servers(dragged, Some(target), cx);
-    }
-
-    pub(super) fn drop_server_on_folder(&mut self, dragged: String, folder: String, cx: &mut Context<Self>) {
-        self.server_drop_hint = None;
-        crate::haptics::dropped();
-        let next = move_to_folder(&self.server_folders, &dragged, &folder);
-        self.save_server_folders(next, cx);
-    }
-
-    /// dropServer(): `dragged` before `before` (or last), every position renumbered.
-    fn reorder_servers(&mut self, dragged: String, before: Option<String>, cx: &mut Context<Self>) {
-        let Some(moved) = self.servers.iter().position(|s| s.id == dragged) else { return };
-        let server = self.servers.remove(moved);
-        let at = before.and_then(|b| self.servers.iter().position(|s| s.id == b)).unwrap_or(self.servers.len());
-        self.servers.insert(at, server);
-        let order: Vec<_> = self.servers.iter().enumerate().map(|(position, s)| json!({ "id": s.id, "position": position })).collect();
+        self.servers.sort_by_key(|s| ids.iter().position(|id| *id == s.id).unwrap_or(ids.len()));
+        let order: Vec<_> = ids.iter().enumerate().map(|(position, id)| json!({ "id": id, "position": position })).collect();
         let client = self.client.clone();
         cx.spawn(async move |this, cx| {
             let result = cx.background_executor().spawn(async move { client.settings_post("/api/servers/reorder", json!({ "servers": order })) }).await;
@@ -308,7 +281,7 @@ impl Shell {
         let has_unread = servers.iter().any(|s| Some(&s.id) != active_id.as_ref() && s.channels.iter().any(|c| self.reads.get(&c.id).is_some_and(|r| r.unread)));
         let mentions: u32 = servers.iter().flat_map(|s| s.channels.iter()).map(|c| self.reads.get(&c.id).map_or(0, |r| r.mentions)).sum();
         let label = if folder.name.is_empty() { servers.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ") } else { folder.name.clone() };
-        let merge = self.server_drop_hint.as_ref().is_some_and(|h| h.id == folder.id && h.merge);
+        let merge = cx.has_active_drag() && matches!(&self.arrange.server, Some(RailSpot::Folder(id)) if *id == folder.id);
         let mut grid = div().flex().flex_wrap().w(px(35.)).gap(px(3.));
         for server in servers.iter().take(4) {
             let tint = crate::theme::css_color(&server.color).unwrap_or_else(|| Theme::lavender().into());
@@ -330,7 +303,7 @@ impl Shell {
                     }),
             );
         }
-        let (fid, fid2, f3) = (folder.id.clone(), folder.id.clone(), folder.clone());
+        let (fid, fid2) = (folder.id.clone(), folder.id.clone());
         let mark = div()
             .id(SharedString::from(format!("folder-{}", folder.id)))
             .relative()
@@ -354,12 +327,7 @@ impl Shell {
                     this.folder_menu = Some((fid2.clone(), e.position));
                     cx.notify();
                 }),
-            )
-            .on_drag_move::<DraggedServer>(cx.listener(move |this, e: &gpui::DragMoveEvent<DraggedServer>, _, cx| this.folder_drag_move(&f3, e, cx)))
-            .on_drop({
-                let id = folder.id.clone();
-                cx.listener(move |this, d: &DraggedServer, _, cx| this.drop_server_on_folder(d.id.clone(), id.clone(), cx))
-            });
+            );
         // `.rail-item` with its pill, unless open (then the servers carry their own).
         let item = div()
             .relative()
@@ -379,13 +347,15 @@ impl Shell {
                         .bg(if contains_active { Theme::lavender() } else { Theme::ink() }),
                 )
             })
-            .child(mark);
+            .child(mark)
+            .child(super::arrange::measure(&self.arrange, format!("folder:{}", folder.id)))
+            .children(self.arrange.line(&format!("folder:{}", folder.id), 5., 11., cx));
         let mut column = div().relative().w(px(60.)).flex_none().flex().flex_col().items_center().gap(px(8.));
         if open {
             // `.rail-folder.is-open::before`: a 48px strip in the folder's colour, 18%.
             column = column.pb(px(6.)).child(div().absolute().top_0().bottom_0().left(px(6.)).w(px(48.)).rounded(px(16.)).bg(color.opacity(0.18)));
         }
-        column = column.child(item);
+        column = column.child(item).child(super::arrange::measure(&self.arrange, format!("strip:{}", folder.id)));
         if open {
             column = column.children(drawn);
         }
@@ -480,7 +450,7 @@ impl Shell {
                 .bg(rgb(0x202129))
                 .border_1()
                 .border_color(rgb(0x41434f))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_color(rgb(0xf5f3ee))
                 .child(card)
                 .on_mouse_down_out(cx.listener(move |this, _, _, cx| {

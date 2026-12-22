@@ -2,7 +2,8 @@
 //! picture tiles instead of the sidebar; each tile opens the page it names, "Show everything" goes
 //! back to the full interface.
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use crate::theme::{skin_rgb as rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 
 use super::Shell;
 use super::settings::{Settings, Tab};

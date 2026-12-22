@@ -3,11 +3,12 @@
 //! music-player.css): where it plays, the views (Lyrics, Up next, Search, Playlists, DJ), the song
 //! with its cover, progress, controls and your own volume, and the chosen view beside it.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::{t, tv};
 use crate::i18n::Upper;
 use std::cell::Cell;
 
-use gpui::{AnimationExt as _, AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnimationExt as _, AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -218,7 +219,7 @@ impl gpui::Render for DraggedSong {
             .bg(Theme::paper())
             .border_1()
             .border_color(Hsla::from(Theme::lavender()).opacity(0.6))
-            .shadow(ui::card_shadow())
+            .shadow(ui::card_shadow()).map(crate::theme::doodle_popup)
             .flex()
             .items_center()
             .child(
@@ -1529,7 +1530,7 @@ impl Shell {
                     .shadow(vec![
                         gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.55), offset: gpui::point(px(0.), px(20.)), blur_radius: px(50.), spread_radius: px(0.) },
                         gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(4.)), blur_radius: px(14.), spread_radius: px(0.) },
-                    ])
+                    ]).map(crate::theme::doodle_popup)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -2555,9 +2556,9 @@ impl Shell {
                         })),
                 );
             if p.dj_style_open {
-                let mut menu = div().absolute().top(px(37.)).left_0().w(px(170.)).p(px(4.)).rounded(px(10.)).border_1().border_color(line).bg(Theme::panel()).shadow(ui::card_shadow()).flex().flex_col();
+                let mut menu = div().absolute().top(px(37.)).left_0().w(px(170.)).p(px(4.)).rounded(px(10.)).border_1().border_color(line).bg(Theme::panel()).shadow(ui::card_shadow()).map(crate::theme::doodle_popup).flex().flex_col();
                 for (id, name) in MIX_STYLES {
-                    menu = menu.child(div().id(SharedString::from(format!("mp-dj-style-{id}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).when(id == style, |d| d.bg(lavender.opacity(0.18))).hover(|s| s.bg(gpui::white().opacity(0.08))).cursor_pointer().child(name).on_click(cx.listener(move |this, _, _, cx| {
+                    menu = menu.child(div().id(SharedString::from(format!("mp-dj-style-{id}"))).px(px(10.)).py(px(6.)).rounded(px(6.)).text_size(px(13.)).text_color(ink).when(id == style, |d| d.bg(lavender.opacity(0.18))).hover(|s| s.bg(crate::theme::skin_white().opacity(0.08))).cursor_pointer().child(name).on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(p) = this.music_player.as_mut() {
                             p.dj_style = id;
                             p.dj_style_open = false;

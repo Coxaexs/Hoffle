@@ -1,10 +1,11 @@
 //! Settings → Ideas & Bug Reports (app/components/requests-tab.tsx): send kiwi and flo a feature
 //! request, bug report, improvement or anything else; see your own; the staff inbox for them.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::tv;
 use crate::i18n::t;
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -104,7 +105,7 @@ impl Shell {
     pub(super) fn new_requests(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Requests {
         let field = |placeholder: &str, size: f32, cx: &mut Context<Self>| {
             cx.new(|cx| {
-                TextInput::new(placeholder.to_string(), cx).look(Look { size, line_height: 20., height: 20., color: gpui::white().into(), placeholder: rgb(GRAY5).into() })
+                TextInput::new(placeholder.to_string(), cx).look(Look { size, line_height: 20., height: 20., color: crate::theme::skin_white().into(), placeholder: rgb(GRAY5).into() })
             })
         };
         let title = field(&t("settings.requests.titlePlaceholder"), 14., cx);
@@ -298,7 +299,7 @@ impl Shell {
             pill(icon, status_text(sid), b.opacity(0.15), rgb(text).into(), b.opacity(0.3))
         };
         let small_button = |id: SharedString, icon: Option<&'static str>, label: String| {
-            div().id(id).flex().items_center().gap(px(6.)).px(px(12.)).py(px(6.)).rounded(px(8.)).bg(white.opacity(0.05)).hover(|s| s.bg(gpui::white().opacity(0.1))).border_1().border_color(line).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::MEDIUM).text_color(rgb(0xe5e7eb)).cursor_pointer().children(icon.map(|i| ui::icon(i, 13., rgb(0xe5e7eb)))).child(label)
+            div().id(id).flex().items_center().gap(px(6.)).px(px(12.)).py(px(6.)).rounded(px(8.)).bg(white.opacity(0.05)).hover(|s| s.bg(crate::theme::skin_white().opacity(0.1))).border_1().border_color(line).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::MEDIUM).text_color(rgb(0xe5e7eb)).cursor_pointer().children(icon.map(|i| ui::icon(i, 13., rgb(0xe5e7eb)))).child(label)
         };
         let mut out = Vec::new();
 
@@ -367,7 +368,7 @@ impl Shell {
                 .py(px(8.))
                 .rounded(px(8.))
                 .when(active, |d| d.bg(crate::theme::Theme::lavender()))
-                .when(!active, |d| d.hover(|s| s.bg(gpui::white().opacity(0.05))))
+                .when(!active, |d| d.hover(|s| s.bg(crate::theme::skin_white().opacity(0.05))))
                 .text_size(px(12.))
                 .line_height(px(16.))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -512,7 +513,7 @@ impl Shell {
                     .relative()
                     .border_color(if active { Hsla::from(crate::theme::Theme::lavender()) } else { line })
                     .bg(if active { white.opacity(0.1) } else { white.opacity(0.03) })
-                    .when(!active, |d| d.hover(|s| s.bg(gpui::white().opacity(0.06))))
+                    .when(!active, |d| d.hover(|s| s.bg(crate::theme::skin_white().opacity(0.06))))
                     .flex()
                     .flex_col()
                     .items_start()
@@ -703,7 +704,7 @@ impl Shell {
                         .py(px(4.))
                         .rounded(px(4.))
                         .when(current, |d| d.bg(b.opacity(0.15)).border_1().border_color(b.opacity(0.3)).text_color(rgb(text)))
-                        .when(!current, |d| d.bg(gpui::white().opacity(0.05)).text_color(rgb(GRAY4)))
+                        .when(!current, |d| d.bg(crate::theme::skin_white().opacity(0.05)).text_color(rgb(GRAY4)))
                         .text_size(px(11.))
                         .font_weight(FontWeight::MEDIUM)
                         .cursor_pointer()
@@ -767,7 +768,7 @@ impl Shell {
                                         .px(px(10.))
                                         .py(px(4.))
                                         .rounded(px(6.))
-                                        .bg(gpui::white().opacity(0.05))
+                                        .bg(crate::theme::skin_white().opacity(0.05))
                                         .text_size(px(12.))
                                         .text_color(rgb(0xe5e7eb))
                                         .cursor_pointer()

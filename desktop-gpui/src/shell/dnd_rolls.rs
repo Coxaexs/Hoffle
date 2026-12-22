@@ -3,11 +3,12 @@
 //! roll (V5RollCard: successes, verdict, Hunger dice in red, Willpower rerolls for the roller) and
 //! the Rouse check (RouseCheckCard).
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use crate::i18n::Upper;
 use std::collections::HashMap;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -105,7 +106,7 @@ impl Face {
         }
         if value == 10 {
             f.fg = rgb(0xc8940f).into();
-            f.bg = gpui::rgba(0xf5c84233).into();
+            f.bg = crate::theme::skin_rgba(0xf5c84233).into();
             f.border = rgb(0xd4a017).into();
             f.opacity = 1.;
         }
@@ -162,7 +163,7 @@ fn roll_frame(accent: Hsla, glyph: &'static str, total: String, total_label: Opt
         .bg(Theme::panel())
         .border_1()
         .border_color(mix(accent, 0.34, Theme::line()))
-        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.08), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }])
+        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.08), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
         .child(ui::css_background(css, 13.))
         .flex()
         .gap(px(16.))

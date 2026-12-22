@@ -2,8 +2,9 @@
 //! or a `huddle-theme:v1:` code in the text) shows its name, author, base and colour swatches, with
 //! Install & Apply and Share code. Preview (the mock chat modal) is not ported yet.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use base64::Engine;
-use gpui::{AnyElement, Context, FontWeight, Hsla, MouseButton, SharedString, div, prelude::*, px, rgb, rgba, white};
+use gpui::{AnyElement, Context, FontWeight, Hsla, MouseButton, SharedString, div, prelude::*, px, white};
 use serde_json::{Map, Value, json};
 
 use super::Shell;
@@ -359,7 +360,7 @@ impl Shell {
             .bg(card_bg)
             .border_1()
             .border_color(line)
-            .shadow(ui::card_shadow())
+            .shadow(ui::card_shadow()).map(crate::theme::doodle_popup)
             .hover(move |s| s.border_color(lav.opacity(0.45)))
             .child(header);
         if !description.is_empty() {
@@ -590,7 +591,7 @@ impl Shell {
             .overflow_hidden()
             .flex()
             .flex_col()
-            .shadow(ui::card_shadow())
+            .shadow(ui::card_shadow()).map(crate::theme::doodle_popup)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(header)
             .child(mock)

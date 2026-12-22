@@ -1,8 +1,9 @@
 //! PollCard (poll-card.tsx): the question with Public/Private, a bar per option (click to vote,
 //! again to take it back), who voted (public polls), and the totals. Tallies arrive over the hub.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::t;
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use serde_json::Value;
 
 use super::Shell;
@@ -351,7 +352,7 @@ impl Shell {
                         .h(px(22.))
                         .rounded(px(4.))
                         .border_1()
-                        .border_color(gpui::rgba(0xffffff1f))
+                        .border_color(crate::theme::skin_rgba(0xffffff1f))
                         .when(mine, |d| d.border_2().border_color(lavender))
                         .bg(if n > 0. { gpui::hsla(142. / 360., 0.69, 0.58, alpha) } else { gpui::hsla(0., 0., 1., 0.05) })
                         .hover(move |st| st.border_color(lavender))
@@ -460,9 +461,9 @@ impl Shell {
                     .px(px(10.))
                     .py(px(6.))
                     .rounded(px(8.))
-                    .bg(gpui::rgba(0x4ade801f))
+                    .bg(crate::theme::skin_rgba(0x4ade801f))
                     .border_1()
-                    .border_color(gpui::rgba(0x4ade804d))
+                    .border_color(crate::theme::skin_rgba(0x4ade804d))
                     .flex()
                     .flex_wrap()
                     .items_center()

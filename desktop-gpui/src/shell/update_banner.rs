@@ -11,9 +11,10 @@
 //! Like the web, it shows only while connected (the connection banner takes that spot otherwise)
 //! and asks again every ten minutes and when the hub reconnects (the web's CHECK_EVERY_MS).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::time::Duration;
 
-use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px};
 use serde_json::Value;
 
 use crate::i18n::t;
@@ -145,7 +146,7 @@ impl Shell {
                         .bg(rgb(0x2b2d31))
                         .border_1()
                         .border_color(rgba(0x23a55a8c))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .text_color(rgb(0xf2f3f5))
                         .text_size(px(13.))
                         .font_weight(FontWeight::MEDIUM)

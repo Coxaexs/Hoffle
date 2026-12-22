@@ -1,9 +1,10 @@
 //! Bot cards that take the place of a message's text: LyricsNow (components/lyrics-now.tsx) and
 //! the /ask answer (components/ai-answer-card.tsx).
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use crate::i18n::t;
 use crate::i18n::Upper;
-use gpui::{AnyElement, Context, FontWeight, Hsla, Pixels, SharedString, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, FontWeight, Hsla, Pixels, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -140,7 +141,7 @@ impl Shell {
                 gpui::linear_color_stop(mix(Theme::lavender(), 0.10, Theme::panel()), 0.),
                 gpui::linear_color_stop(Theme::panel(), 1.),
             ))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.094), offset: gpui::point(px(0.), px(14.)), blur_radius: px(34.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.094), offset: gpui::point(px(0.), px(14.)), blur_radius: px(34.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .flex()
             .flex_col()
             .child(
@@ -486,7 +487,7 @@ impl Shell {
                 .bg(Theme::panel())
                 .border_1()
                 .border_color(mix(accent, 0.34, Theme::line()))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.08), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.08), offset: gpui::point(px(0.), px(10.)), blur_radius: px(30.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .child(ui::css_background(css, 13.))
                 // The total and the dice sit in the middle; "Roll again" at the top.
                 .flex()

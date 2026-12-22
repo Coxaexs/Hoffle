@@ -3,7 +3,8 @@
 //! save the account with a username and password (POST /api/auth/claim). "Later" hides the bar for
 //! this run (the web's sessionStorage). The save card is the web's forward-dialog look.
 
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use crate::i18n::t;
@@ -172,7 +173,7 @@ impl Shell {
                 .bg(rgb(0x1e1b2e))
                 .border_1()
                 .border_color(rgba(0xa78bfa59))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(16.)), blur_radius: px(40.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.4), offset: gpui::point(px(0.), px(16.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_color(rgb(0xe8e3f5))
                 .text_size(px(13.))
                 .line_height(px(19.5))
@@ -255,7 +256,7 @@ impl Shell {
             .bg(rgb(0x1e1b2e))
             .border_1()
             .border_color(rgba(0xffffff1a))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
             .text_color(rgb(0xe8e3f5))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().flex().justify_center().child(hoffy))

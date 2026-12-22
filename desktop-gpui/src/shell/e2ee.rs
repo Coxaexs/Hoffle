@@ -2,9 +2,10 @@
 //! components/settings/dm-e2ee-section.tsx): the "Şifreli" pill in a DM header, its dialog (safety
 //! number, encrypted key backup) and the backup section in Settings. The crypto is in crate::e2ee.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::collections::{HashMap, HashSet};
 
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, Subscription, Window, div, prelude::*, px};
 
 use super::Shell;
 use crate::e2ee::{Bundle, BackupStatus};
@@ -385,7 +386,7 @@ impl Shell {
             .bg(Theme::panel())
             .border_1()
             .border_color(Theme::line())
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
             .text_color(ink)
             .flex()
             .flex_col()

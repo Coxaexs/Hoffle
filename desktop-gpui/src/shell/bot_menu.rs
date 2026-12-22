@@ -1,10 +1,11 @@
 //! A bot's right-click menu (app/components/bot-menu.tsx, chat-shell-renderers.tsx): Music + Watch
 //! and the D&D Bot have their own; a bot that registered one (lib/bot-menus.ts) shows its items.
 
+use crate::theme::{skin_rgb as rgb};
 use crate::i18n::tv;
 use std::collections::HashMap;
 
-use gpui::{AnyElement, Context, Focusable, FontWeight, Hsla, Pixels, Point, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Focusable, FontWeight, Hsla, Pixels, Point, SharedString, Window, div, prelude::*, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -60,6 +61,9 @@ enum Action {
     MessageOptions(String),
 }
 
+/// This Hoffle has a Tavern to open (GET /api/integrations/dnd → appUrl).
+static TAVERN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// botMenuKind: which built-in menu a bot's name gets.
 pub(super) fn bot_kind(author: &str) -> Option<BotKind> {
     let name = author.trim().to_lowercase();
@@ -95,6 +99,16 @@ impl Shell {
 
     /// loadBotMenus: a server's bot menus, fetched when it opens so a right click answers at once.
     pub(super) fn load_bot_menus(&mut self, cx: &mut Context<Self>) {
+        static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            let client = self.client.clone();
+            cx.background_executor()
+                .spawn(async move {
+                    let url = client.settings_get("/api/integrations/dnd").ok().is_some_and(|v| v["appUrl"].as_str().is_some_and(|u| !u.is_empty()));
+                    TAVERN.store(url, std::sync::atomic::Ordering::Relaxed);
+                })
+                .detach();
+        }
         let Some(server) = self.server_id.clone().filter(|_| !self.home) else { return };
         if self.bot_menus.contains_key(&server) {
             return;
@@ -162,12 +176,20 @@ impl Shell {
                 list.push((crate::i18n::t("chat.renderer.musicDjBooth").into(), Action::Dashboard(true), false));
                 list
             }
-            BotKind::Bard => vec![(crate::i18n::t("chat.renderer.dndBard").to_string(), Action::Companion("/bard"), false)],
-            BotKind::Dnd => vec![
-                (crate::i18n::t("chat.renderer.dndRoll").to_string(), Action::Prepare("/roll "), false),
-                (crate::i18n::t("chat.renderer.dndSpell").into(), Action::Prepare("/spell "), false),
-                (crate::i18n::t("chat.renderer.dndMonster").into(), Action::Prepare("/monster "), false),
-            ],
+            BotKind::Bard => [(TAVERN.load(std::sync::atomic::Ordering::Relaxed)).then(|| (crate::i18n::t("chat.renderer.dndBard").to_string(), Action::Companion("/bard"), false))].into_iter().flatten().collect(),
+            BotKind::Dnd => {
+                let mut list = vec![
+                    (crate::i18n::t("chat.renderer.dndRoll").to_string(), Action::Prepare("/roll "), false),
+                    (crate::i18n::t("chat.renderer.dndSpell").into(), Action::Prepare("/spell "), false),
+                    (crate::i18n::t("chat.renderer.dndMonster").into(), Action::Prepare("/monster "), false),
+                ];
+                if TAVERN.load(std::sync::atomic::Ordering::Relaxed) {
+                    for (label, route) in [("chat.renderer.dndSheet", "/sheet"), ("chat.renderer.dndVtt", "/vtt"), ("chat.renderer.dndBard", "/bard")] {
+                        list.push((crate::i18n::t(label).into(), Action::Companion(route), false));
+                    }
+                }
+                list
+            }
             BotKind::App(menu, message) => {
                 let mut list: Vec<(String, Action, bool)> = menu
                     .items
@@ -226,6 +248,15 @@ impl Shell {
             }
         }
         cx.notify();
+    }
+
+    /// The bot volume range (0 to 200%) at `x` across its track.
+    fn set_bot_volume(&mut self, seat: &str, x: Pixels, track: gpui::Bounds<Pixels>, cx: &mut Context<Self>) {
+        let share = (f32::from(x - track.origin.x) / f32::from(track.size.width)).clamp(0., 1.);
+        let volume = (share * 200.).round() as u32;
+        if self.voice_prefs.get(seat).copied().unwrap_or_default().volume != volume {
+            self.save_voice_pref(seat.into(), Some(volume), None, cx);
+        }
     }
 
     /// `.user-menu.bot-menu`: the bot's name and what it is, your mute and volume for the music
@@ -305,10 +336,14 @@ impl Shell {
                                 .child(super::profile_card::track(&self.volume_spot))
                                 .on_mouse_down(gpui::MouseButton::Left, {
                                     let spot = self.volume_spot.clone();
-                                    cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
-                                        let b = spot.get();
-                                        let share = (f32::from(e.position.x - b.origin.x) / f32::from(b.size.width)).clamp(0., 1.);
-                                        this.save_voice_pref(seat.into(), Some(crate::haptics::detent((share * 200.).round() as u32)), None, cx);
+                                    cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.set_bot_volume(seat, e.position.x, spot.get(), cx))
+                                })
+                                .on_mouse_move({
+                                    let spot = self.volume_spot.clone();
+                                    cx.listener(move |this, e: &gpui::MouseMoveEvent, _, cx| {
+                                        if e.pressed_button == Some(gpui::MouseButton::Left) {
+                                            this.set_bot_volume(seat, e.position.x, spot.get(), cx);
+                                        }
                                     })
                                 }),
                         ),
@@ -343,7 +378,7 @@ impl Shell {
                 .bg(rgb(0x202129))
                 .border_1()
                 .border_color(line)
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .text_color(rgb(0xf5f3ee))
                 .child(card.child(gpui::canvas(move |b, _, _| measured.set(f32::from(b.size.height) + 10.), |_, _, _, _| {}).absolute().top_0().left_0().size_full()))
                 .on_mouse_down_out(cx.listener(move |this, _, _, cx| {

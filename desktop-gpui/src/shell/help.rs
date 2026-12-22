@@ -412,7 +412,7 @@ impl Shell {
             }
             let mut a = div().max_w_full().flex().flex_col();
             a = if turn.text.is_empty() {
-                a.child(div().text_size(px(14.)).text_color(if turn.error { gpui::rgb(0xd14343).into() } else { muted }).child(turn.notice.clone().unwrap_or_default()))
+                a.child(div().text_size(px(14.)).text_color(if turn.error { crate::theme::skin_rgb(0xd14343).into() } else { muted }).child(turn.notice.clone().unwrap_or_default()))
             } else {
                 a.child(answer(&turn.text, &turn.sources))
             };
@@ -663,7 +663,7 @@ impl Shell {
                         .border_1()
                         .border_color(line)
                         .rounded(px(16.))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(-20.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.6), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(-20.) }]).map(crate::theme::doodle_popup)
                         .overflow_hidden()
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(

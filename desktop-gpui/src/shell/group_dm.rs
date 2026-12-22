@@ -3,9 +3,10 @@
 //! group in the DM list), and renameGroupDm / leaveGroupDm / removeFromGroupDm
 //! (hooks/chat-shell/use-shell-actions.ts), all on /api/dms/groups.
 
+use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::collections::HashSet;
 
-use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, Pixels, Point, SharedString, Subscription, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, Context, Entity, Focusable, FontWeight, Hsla, Pixels, Point, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::Shell;
@@ -45,7 +46,7 @@ pub(super) struct GroupMenu {
 impl Shell {
     pub(super) fn open_group_dialog(&mut self, adding: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let group = adding.as_ref().and_then(|c| self.dm(c)).and_then(|d| d.group.clone().map(|g| (d.user.name().to_string(), g)));
-        let look = Look { size: 13., line_height: 19.5, height: 19.5, color: gpui::white(), placeholder: rgb(0x92909e).into() };
+        let look = Look { size: 13., line_height: 19.5, height: 19.5, color: crate::theme::skin_white(), placeholder: rgb(0x92909e).into() };
         let search = cx.new(|cx| TextInput::new(t("groupDmDialog.placeholder"), cx).look(look.clone()));
         let name = cx.new(|cx| TextInput::new(t("groupDmDialog.namePlaceholder"), cx).look(look));
         let subs = vec![
@@ -308,7 +309,7 @@ impl Shell {
                 .bg(rgb(0x202129))
                 .border_1()
                 .border_color(rgb(0x41434f))
-                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }])
+                .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(24.)), blur_radius: px(60.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                 .child(card)
                 .on_mouse_down_out(cx.listener(move |this, _, _, cx| {
                     if this.group_menu.as_ref().is_some_and(|m| m.at == at) {
@@ -539,7 +540,7 @@ impl Shell {
                         .bg(rgb(0x1e1b2e))
                         .border_1()
                         .border_color(rgba(0xffffff1a))
-                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }])
+                        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.45), offset: gpui::point(px(0.), px(20.)), blur_radius: px(40.), spread_radius: px(0.) }]).map(crate::theme::doodle_popup)
                         .text_color(rgb(0xe8e3f5))
                         .flex()
                         .flex_col()

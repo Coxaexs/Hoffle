@@ -387,7 +387,7 @@ impl Shell {
                         .px(px(6.))
                         .py(px(2.))
                         .rounded(px(4.))
-                        .bg(gpui::rgb(0xed4245))
+                        .bg(crate::theme::skin_rgb(0xed4245))
                         .text_color(gpui::white())
                         .text_size(px(9.))
                         .font_weight(FontWeight::BLACK)
@@ -525,7 +525,7 @@ impl Shell {
             .bg(rgb(0x111214))
             .border_1()
             .border_color(rgb(0x2b2d31))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }]).map(crate::theme::doodle_popup)
             .text_color(gpui::white())
             .occlude()
             .on_hover(cx.listener(move |this, over: &bool, _, cx| {

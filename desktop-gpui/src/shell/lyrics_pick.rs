@@ -2,7 +2,8 @@
 //! with that name, each with its first lines, to choose the right one for this server; Musixmatch
 //! on request. The web hardcodes these strings in English, so they are not translated here either.
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px, rgb};
+use crate::theme::{skin_rgb as rgb};
+use gpui::{AnyElement, Context, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use super::{MusicPlayer, Shell};

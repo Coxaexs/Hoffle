@@ -281,18 +281,19 @@ impl Shell {
             .pr(px(12.))
             .border_b_1()
             .border_color(Theme::line())
-            .when(ts, |d| d.pl(px(2.)).pr(px(4.)).bg(gpui::rgb(0xece9d8)).border_color(gpui::rgb(0x919b9c)))
+            .when(ts, |d| d.pl(px(2.)).pr(px(4.)).bg(crate::theme::skin_rgb(0xece9d8)).border_color(crate::theme::skin_rgb(0x919b9c)))
             // zombie.css `.chat-header`: no hairline, hazard tape in its place.
             .when(crate::theme::linen(), |d| d.border_color(gpui::transparent_black()))
             .when(zombie, |d| d.border_color(gpui::transparent_black()).child(crate::theme::hazard_tape()))
-            .when(crate::theme::doodle(), |d| d.border_b_2().border_dashed().border_color(gpui::rgba(0x2a223847)))
+            .when(crate::theme::retro_skin() == Some("winamp"), |d| d.bg(gpui::black()))
+            .when(crate::theme::doodle(), |d| d.border_b_2().border_dashed().border_color(crate::theme::skin_rgba(0x2a223847)))
             .when(crate::theme::active_theme() == "dark-academia", |d| d.border_color(gpui::transparent_black()).child(crate::theme::gilt_rule()))
             .when(crate::theme::active_theme() == "minecraft", |d| d.border_b(px(3.)).border_color(gpui::black()).child(crate::theme::mc_header(2400.)))
             .flex()
             .items_center()
             .gap(px(11.))
             // `.big-hash`: #a39fa7 (#747f8d under light).
-            .when(!ts && !crate::theme::linen(), |d| d.child(icon(kind_icon, 20., if crate::theme::active_base() == "light" { gpui::rgb(0x747f8d) } else { gpui::rgb(0xa39fa7) })))
+            .when(!ts && !crate::theme::linen(), |d| d.child(icon(kind_icon, 20., if crate::theme::active_base() == "light" { crate::theme::skin_rgb(0x747f8d) } else { crate::theme::skin_rgb(0xa39fa7) })))
             .child(
                 div()
                     .relative()
@@ -300,7 +301,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(px(14.))
-                    .when(ts, |d| d.h(px(22.)).mt(px(4.)).px(px(10.)).bg(gpui::white()).border_1().border_b_0().border_color(gpui::rgb(0x919b9c)).rounded_t(px(3.)).child(div().absolute().top(px(-1.)).left(px(-1.)).right(px(-1.)).h(px(2.)).bg(gpui::rgb(0xffc83c))))
+                    .when(ts, |d| d.h(px(22.)).mt(px(4.)).px(px(10.)).bg(gpui::white()).border_1().border_b_0().border_color(crate::theme::skin_rgb(0x919b9c)).rounded_t(px(3.)).child(div().absolute().top(px(-1.)).left(px(-1.)).right(px(-1.)).h(px(2.)).bg(crate::theme::skin_rgb(0xffc83c))))
                     .child(crate::theme::style_title(
                         div()
                             .flex_none()
@@ -317,7 +318,7 @@ impl Shell {
                         // `.channel-heading > span`: the theme's topic rules (uppercase, face, colour).
                         let (up, font, color) = crate::theme::topic_rules();
                         let topic = if up && !ts { crate::i18n::Upper::upper(&topic) } else { topic };
-                        d.child(div().flex_none().text_size(px(13.)).line_height(px(17.33)).font_weight(FontWeight(450.)).text_color(Theme::quiet()).when(!ts, |d| d.when_some(font, |d, f| d.font_family(f)).when_some(color, |d, c| d.text_color(c))).when(ts, |d| d.font_family("Tahoma").text_size(px(11.)).line_height(px(20.)).text_color(gpui::rgb(0x555555))).child(topic))
+                        d.child(div().flex_none().text_size(px(13.)).line_height(px(17.33)).font_weight(FontWeight(450.)).text_color(Theme::quiet()).when(!ts, |d| d.when_some(font, |d, f| d.font_family(f)).when_some(color, |d, c| d.text_color(c))).when(ts, |d| d.font_family("Tahoma").text_size(px(11.)).line_height(px(20.)).text_color(crate::theme::skin_rgb(0x555555))).child(topic))
                     }),
             )
             .child(right)
@@ -342,7 +343,7 @@ impl Shell {
             .bg(ink.opacity(if focused { 0.10 } else { 0.07 }))
             .border_1()
             .border_color(if focused { lavender.opacity(0.55) } else { Theme::line().into() })
-            .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(gpui::rgb(0xfffdf7)).border_2().border_color(gpui::rgb(crate::theme::INK_LINE)), crate::theme::WOBBLE_ROW))
+            .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(crate::theme::skin_rgb(0xfffdf7)).border_2().border_color(crate::theme::skin_rgb(crate::theme::INK_LINE)), crate::theme::WOBBLE_ROW))
             .flex()
             .items_center()
             .gap(px(4.))
@@ -483,7 +484,7 @@ impl Shell {
                 .px(px(13.))
                 .py(px(7.))
                 .rounded(px(10.))
-                .bg(gpui::rgba(0x1a1628d1))
+                .bg(crate::theme::skin_rgba(0x1a1628d1))
                 .border_1()
                 .border_color(Theme::line())
                 .flex()
@@ -539,9 +540,9 @@ impl Shell {
                     // `.dm-join-call-btn`: green.
                     d.child(
                         call_button("dm-join", "phone-call", labels[1].clone(), widths[2])
-                            .bg(gpui::rgb(0x22c55e))
-                            .border_color(gpui::rgb(0x22c55e))
-                            .hover(|s| s.bg(gpui::rgb(0x16a34a)))
+                            .bg(crate::theme::skin_rgb(0x22c55e))
+                            .border_color(crate::theme::skin_rgb(0x22c55e))
+                            .hover(|s| s.bg(crate::theme::skin_rgb(0x16a34a)))
                             .tooltip(ui::tooltip(t("header.joinOngoingCall")))
                             .on_click(cx.listener(move |this, _, _, cx| this.join_dm_room(room.clone(), cx))),
                     )
@@ -579,9 +580,9 @@ impl Shell {
         }
         // The other person's picture in the hash's place (your notes keep the note icon).
         let face: AnyElement = if mine {
-            icon("sticky-note", 20., gpui::rgb(0xa39fa7)).into_any_element()
+            icon("sticky-note", 20., crate::theme::skin_rgb(0xa39fa7)).into_any_element()
         } else if group.is_some() {
-            icon("users", 20., gpui::rgb(0xa39fa7)).into_any_element()
+            icon("users", 20., crate::theme::skin_rgb(0xa39fa7)).into_any_element()
         } else {
             ui::avatar(self.picture(&dm.user.avatar_url), &dm.user.avatar, &dm.user.color, dm.user.name(), 22.)
         };
@@ -645,7 +646,7 @@ impl Shell {
             .min_h_0()
             .flex()
             .flex_col()
-            .when(crate::theme::retro_skin() == Some("winamp"), |d| d.bg(gpui::black()).mx(px(6.)).mt(px(4.)).border_1().border_color(gpui::rgb(0x0a0a10)))
+            .when(crate::theme::retro_skin() == Some("winamp"), |d| d.bg(gpui::black()).mx(px(6.)).mt(px(4.)).border_1().border_color(crate::theme::skin_rgb(0x0a0a10)))
             .when(backdrop == "aurora", |d| {
                 let lav = gpui::Hsla::from(Theme::lavender());
                 let css = format!(
@@ -786,7 +787,7 @@ impl Shell {
             let payload = message.payload.as_ref();
             let tag: Option<(String, gpui::Hsla, gpui::Hsla)> =
                 if payload.and_then(|p| p.pointer("/bridge/platform")).and_then(|v| v.as_str()) == Some("discord") {
-                    Some(("DISCORD".into(), gpui::rgb(0x5865f2).into(), gpui::white()))
+                    Some(("DISCORD".into(), crate::theme::skin_rgb(0x5865f2).into(), gpui::white()))
                 } else if payload.and_then(|p| p.get("followedFrom")).is_some_and(|v| !v.is_null()) {
                     Some((t("message.followedTag"), Theme::lavender().into(), Theme::lavender_light().into()))
                 } else if message.bot {
@@ -811,8 +812,8 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .when(irc, |d| d.gap(px(3.)).child(div().text_size(px(11.)).line_height(px(18.)).text_color(gpui::rgb(0x555555)).child(format!("<{}>", model::client_time(&message.created_at)))))
-                    .when(msn, |d| d.gap(px(4.)).child(div().text_size(px(12.)).line_height(px(18.)).text_color(gpui::rgb(0x595959)).child(format!("({})", model::client_time(&message.created_at)))))
+                    .when(irc, |d| d.gap(px(3.)).child(div().text_size(px(11.)).line_height(px(18.)).text_color(crate::theme::skin_rgb(0x555555)).child(format!("<{}>", model::client_time(&message.created_at)))))
+                    .when(msn, |d| d.gap(px(4.)).child(div().text_size(px(12.)).line_height(px(18.)).text_color(crate::theme::skin_rgb(0x595959)).child(format!("({})", model::client_time(&message.created_at)))))
                     .child(
                         // The name's line is 24px; a styled name's own box can be taller and hangs over it.
                         div()
@@ -839,11 +840,11 @@ impl Shell {
                             .when(msn, |d| d.h(px(18.)).text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::NORMAL))
                             .child({
                                 let style = message.user_id.as_ref().filter(|_| ic_name.is_none()).and_then(|id| self.name_style(id));
-                                crate::names::styled_name(&display, style.as_ref(), if irc { 11. } else if msn { 12. } else { 16. }, if msn { FontWeight::NORMAL } else { FontWeight::BOLD }, if irc { gpui::rgb(0x0a246a).into() } else if msn { gpui::rgb(0x595959).into() } else { name_color }, window, cx)
+                                crate::names::styled_name(&display, style.as_ref(), if irc { 11. } else if msn { 12. } else { 16. }, if msn { FontWeight::NORMAL } else { FontWeight::BOLD }, if irc { crate::theme::skin_rgb(0x0a246a).into() } else if msn { crate::theme::skin_rgb(0x595959).into() } else { name_color }, window, cx)
                             }),
                     )
-                    .when(irc, |d| d.child(div().text_size(px(11.)).line_height(px(18.)).font_weight(FontWeight::BOLD).text_color(gpui::rgb(0x0a246a)).child(":")))
-                    .when(msn, |d| d.child(div().text_size(px(12.)).line_height(px(18.)).text_color(gpui::rgb(0x595959)).child("says:")))
+                    .when(irc, |d| d.child(div().text_size(px(11.)).line_height(px(18.)).font_weight(FontWeight::BOLD).text_color(crate::theme::skin_rgb(0x0a246a)).child(":")))
+                    .when(msn, |d| d.child(div().text_size(px(12.)).line_height(px(18.)).text_color(crate::theme::skin_rgb(0x595959)).child("says:")))
                     // `.bot-tag` IC and the account's own name beside the character's.
                     .when(ic_name.is_some(), |d| {
                         d.child(div().px(px(5.)).py(px(3.)).rounded(px(4.)).bg(Theme::lavender_soft()).text_color(Theme::lavender_light()).text_size(px(8.)).line_height(px(12.)).font_weight(FontWeight::BLACK).child("IC"))
@@ -860,7 +861,7 @@ impl Shell {
                     })
                     // `.owner-crown`: the server owner gets a small amber crown (not in DMs).
                     .when(!self.home && message.user_id.is_some() && self.server().and_then(|s| s.owner_id.as_deref()) == message.user_id.as_deref(), |d| {
-                        d.child(div().flex().items_center().child(ui::icon("crown", 13., gpui::rgb(0xf59e0b))))
+                        d.child(div().flex().items_center().child(ui::icon("crown", 13., crate::theme::skin_rgb(0xf59e0b))))
                     })
                     // PrideBadges mini, 1px low in the meta line.
                     .children(author.and_then(|a| super::profile_editor::pride_mini(&a.pride_badges, window.scale_factor())).map(|b| div().mt(px(2.)).child(b)))
@@ -908,7 +909,7 @@ impl Shell {
                         div()
                             .text_size(px(12.))
                             .line_height(px(18.))
-                            .text_color(if wa { gpui::Hsla::from(gpui::rgb(0x00a000)) } else { Theme::muted().into() })
+                            .text_color(if wa { gpui::Hsla::from(crate::theme::skin_rgb(0x00a000)) } else { Theme::muted().into() })
                             .child(if wa { format!("[{}]", model::client_time(&message.created_at)) } else { model::client_time(&message.created_at) }),
                     ))
                     // `.edited-tag`, beside the time.
@@ -1154,8 +1155,8 @@ impl Shell {
             .hover(|s| s.bg(Theme::card()))
             .when(forced, |d| d.bg(Theme::card()))
             // `.jump-flash`: a blue edge and a fading blue wash after a jump.
-            .when_some(self.flash_color(&message.id), |d, wash| d.bg(wash).border_l(px(3.)).border_color(gpui::rgb(0x5865f2)))
-            .when(mentions_me, |d| d.bg(gpui::rgba(0xa78bfa14)).border_l_2().border_color(Theme::lavender()))
+            .when_some(self.flash_color(&message.id), |d, wash| d.bg(wash).border_l(px(3.)).border_color(crate::theme::skin_rgb(0x5865f2)))
+            .when(mentions_me, |d| d.bg(crate::theme::skin_rgba(0xa78bfa14)).border_l_2().border_color(Theme::lavender()))
             .child(gutter)
             .child(body)
             .child(self.render_actions(message, &group, forced, cx))
@@ -1255,8 +1256,8 @@ impl Shell {
                 .justify_center()
                 .cursor_pointer()
                 .text_color(Theme::muted())
-                .when(quick, |d| d.hover(|s| s.bg(gpui::rgba(0xffffff14))))
-                .when(!quick, |d| d.hover(|s| s.bg(gpui::rgba(0x5865f233)).text_color(gpui::rgb(0xc9cdfb))))
+                .when(quick, |d| d.hover(|s| s.bg(crate::theme::skin_rgba(0xffffff14))))
+                .when(!quick, |d| d.hover(|s| s.bg(crate::theme::skin_rgba(0x5865f233)).text_color(crate::theme::skin_rgb(0xc9cdfb))))
         };
         let mut bar = div()
             .absolute()
@@ -1269,7 +1270,7 @@ impl Shell {
             .rounded(px(10.))
             .bg(Theme::panel())
             .border_1()
-            .border_color(gpui::rgba(0xa78bfa33))
+            .border_color(crate::theme::skin_rgba(0xa78bfa33))
             .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(4.)), blur_radius: px(16.), spread_radius: px(0.) }])
             // `.reaction-picker-active` keeps it up while its picker is open.
             .when(!forced && !picking, |d| d.invisible())
@@ -1303,8 +1304,8 @@ impl Shell {
             button(format!("add-{}", message.id), false)
                 .tooltip(ui::tooltip(t("message.addReaction")))
                 // `.add-reaction-action-btn.active` while its picker is open.
-                .when(picking, |d| d.bg(gpui::rgba(0x5865f24d)))
-                .child(icon("smile-plus", 16., if picking { gpui::rgb(0x5865f2) } else { Theme::muted() }))
+                .when(picking, |d| d.bg(crate::theme::skin_rgba(0x5865f24d)))
+                .child(icon("smile-plus", 16., if picking { crate::theme::skin_rgb(0x5865f2) } else { Theme::muted() }))
                 .child(
                     gpui::canvas(move |bounds, _, _| at.set(bounds.origin), |_, _, _, _| {})
                         .absolute()
@@ -1444,9 +1445,9 @@ impl Shell {
                             spread_radius: px(0.),
                         }])
                     })
-                    .when(!reaction.mine, |d| d.border_color(Theme::line()).bg(Theme::panel()).hover(|s| s.bg(gpui::rgb(0x251f3b)).border_color(gpui::rgb(0x3b3259))))
+                    .when(!reaction.mine, |d| d.border_color(Theme::line()).bg(Theme::panel()).hover(|s| s.bg(crate::theme::skin_rgb(0x251f3b)).border_color(crate::theme::skin_rgb(0x3b3259))))
                     // doodle.css: reactions are tiny sticky notes.
-                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.border_2().border_color(gpui::rgb(crate::theme::INK_LINE)).bg(gpui::rgb(if reaction.mine { 0xefe9ff } else { 0xfffdf7 })).hover(|s| s.bg(gpui::rgb(0xfdf3d6))), crate::theme::WOBBLE_ROW))
+                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.border_2().border_color(crate::theme::skin_rgb(crate::theme::INK_LINE)).bg(crate::theme::skin_rgb(if reaction.mine { 0xefe9ff } else { 0xfffdf7 })).hover(|s| s.bg(crate::theme::skin_rgb(0xfdf3d6))), crate::theme::WOBBLE_ROW))
                     .child(match custom(&reaction.emoji) {
                         Some(url) => gpui::img(url).size(px(16.)).object_fit(ObjectFit::Contain).into_any_element(),
                         None => ui::outline_emoji(&reaction.emoji, 14.),
@@ -1523,7 +1524,7 @@ impl Shell {
                     .rounded(px(16.))
                     .bg(Theme::card())
                     .border_1()
-                    .border_color(gpui::rgba(0xa78bfa1f))
+                    .border_color(crate::theme::skin_rgba(0xa78bfa1f))
                     .flex()
                     .items_center()
                     .gap(px(8.))
@@ -1587,9 +1588,9 @@ impl Shell {
                         .max_w(px(520.))
                         .p(px(14.))
                         .rounded(px(16.))
-                        .bg(gpui::rgba(0xffffff0a))
+                        .bg(crate::theme::skin_rgba(0xffffff0a))
                         .border_1()
-                        .border_color(gpui::rgba(0xffffff1f))
+                        .border_color(crate::theme::skin_rgba(0xffffff1f))
                         .flex()
                         .flex_col()
                         .child(
@@ -1640,7 +1641,7 @@ impl Shell {
         let msn = crate::theme::retro_skin() == Some("msn") && self.channel_id.is_some();
         // winamp.css: the composer is a black bar with square metal buttons.
         let wa = crate::theme::retro_skin() == Some("winamp");
-        let metal = |d: gpui::Stateful<gpui::Div>| d.rounded(px(0.)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_1().border_color(gpui::rgb(0x0a0a10));
+        let metal = |d: gpui::Stateful<gpui::Div>| d.rounded(px(0.)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(crate::theme::skin_rgb(0x6d6d82), 0.), gpui::linear_color_stop(crate::theme::skin_rgb(0x34343f), 1.))).border_1().border_color(crate::theme::skin_rgb(0x0a0a10));
         let note = typing.or(self.status.as_ref().map(|s| s.to_string())).unwrap_or_else(|| if msn { self.msn_last_received() } else { String::new() });
         // Simple has no voice-message button: the paper plane shows even when empty.
         let simple = self.simple();
@@ -1656,7 +1657,7 @@ impl Shell {
                 .justify_center()
                 .cursor_pointer()
                 .hover(|s| s.bg(Theme::hover()))
-                .when(wa, |d| d.rounded(px(0.)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_1().border_color(gpui::rgb(0x0a0a10)))
+                .when(wa, |d| d.rounded(px(0.)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(crate::theme::skin_rgb(0x6d6d82), 0.), gpui::linear_color_stop(crate::theme::skin_rgb(0x34343f), 1.))).border_1().border_color(crate::theme::skin_rgb(0x0a0a10)))
                 .tooltip(ui::tooltip(title))
                 .child(icon(name, 18., Theme::quiet()))
         };
@@ -1805,7 +1806,7 @@ impl Shell {
                     .border_1()
                     .when(crate::theme::active_theme() == "minecraft", |d| d.border_2())
                     .when(crate::theme::doodle(), |d| crate::theme::wobble(d.border_2(), crate::theme::WOBBLE_ROW))
-                    .border_color(if wa { gpui::Hsla::from(gpui::rgb(0x0a0a10)) } else { crate::theme::composer_look().0.into() })
+                    .border_color(if wa { gpui::Hsla::from(crate::theme::skin_rgb(0x0a0a10)) } else { crate::theme::composer_look().0.into() })
                     .shadow(vec![gpui::BoxShadow {
                         color: gpui::hsla(0., 0., 0., if msn || crate::theme::linen() || crate::theme::retro_skin() == Some("teamspeak") { 0. } else { 0.28 }),
                         offset: gpui::point(px(0.), px(4.)),
@@ -1825,7 +1826,7 @@ impl Shell {
                             .size(px(34.))
                             .flex_none()
                             .rounded(px(10.))
-                            .when(wa, |d| d.rounded(px(0.)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(0x6d6d82), 0.), gpui::linear_color_stop(gpui::rgb(0x34343f), 1.))).border_1().border_color(gpui::rgb(0x0a0a10)))
+                            .when(wa, |d| d.rounded(px(0.)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(crate::theme::skin_rgb(0x6d6d82), 0.), gpui::linear_color_stop(crate::theme::skin_rgb(0x34343f), 1.))).border_1().border_color(crate::theme::skin_rgb(0x0a0a10)))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -1856,7 +1857,7 @@ impl Shell {
                             .id("send")
                             .size(px(32.))
                             .rounded(px(if wa { 0. } else { 12. }))
-                            .bg(if wa { gpui::Hsla::from(gpui::rgb(0x4a4a5c)) } else { Theme::send().into() })
+                            .bg(if wa { gpui::Hsla::from(crate::theme::skin_rgb(0x4a4a5c)) } else { Theme::send().into() })
                             .flex()
                             .items_center()
                             .justify_center()
@@ -1865,8 +1866,8 @@ impl Shell {
                             .tooltip(ui::tooltip(if empty { t("chat.voiceMsg.record") } else { t("composer.sendMessage") }))
                             // `.send-button`: the paper plane in dark ink; the mic in white.
                             // doodle.css: a yellow ink blob.
-                            .when(crate::theme::doodle(), |d| d.rounded_full().bg(gpui::rgb(0xf2c14e)).border_2().border_color(gpui::rgb(crate::theme::INK_LINE)).shadow(crate::theme::marker(2., 3., 0.16)))
-                            .child(if empty { icon("mic", 16., if crate::theme::doodle() { gpui::rgb(crate::theme::INK_LINE).into() } else { gpui::white() }) } else { icon("send", 15., gpui::rgb(0x15121f)) })
+                            .when(crate::theme::doodle(), |d| d.rounded_full().bg(crate::theme::skin_rgb(0xf2c14e)).border_2().border_color(crate::theme::skin_rgb(crate::theme::INK_LINE)).shadow(crate::theme::marker(2., 3., 0.16)))
+                            .child(if empty { icon("mic", 16., if crate::theme::doodle() { crate::theme::skin_rgb(crate::theme::INK_LINE).into() } else { gpui::white() }) } else { icon("send", 15., crate::theme::skin_rgb(0x15121f)) })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 // The mic: an empty composer records a voice message instead.
                                 if empty { this.start_recording(cx) } else { this.send_composer(cx) }
@@ -1925,7 +1926,7 @@ pub(super) fn winamp_key(d: gpui::Stateful<gpui::Div>, name: &'static str, activ
     }
     let (top, bottom) = if active { (0x8a8a9c, 0xb4b4c4) } else { (0xd4d4de, 0x8a8a9c) };
     let (light, dark) = if active { (0x5c5c6c, 0xb4b4c4) } else { (0xf2f2f8, 0x5c5c6c) };
-    let edge = |c: u32| div().absolute().bg(gpui::rgb(c));
+    let edge = |c: u32| div().absolute().bg(crate::theme::skin_rgb(c));
     d.relative()
         .w(px(24.))
         .h(px(20.))
@@ -1933,14 +1934,14 @@ pub(super) fn winamp_key(d: gpui::Stateful<gpui::Div>, name: &'static str, activ
         .opacity(1.)
         .rounded(px(0.))
         .border_1()
-        .border_color(gpui::rgb(0x0a0a10))
-        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(top), 0.), gpui::linear_color_stop(gpui::rgb(bottom), 1.)))
-        .hover(|s| s.bg(gpui::rgb(0xc4c4d0)))
+        .border_color(crate::theme::skin_rgb(0x0a0a10))
+        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(crate::theme::skin_rgb(top), 0.), gpui::linear_color_stop(crate::theme::skin_rgb(bottom), 1.)))
+        .hover(|s| s.bg(crate::theme::skin_rgb(0xc4c4d0)))
         .child(edge(light).top_0().left_0().right_0().h(px(1.)))
         .child(edge(light).top_0().left_0().bottom_0().w(px(1.)))
         .child(edge(dark).bottom_0().left_0().right_0().h(px(1.)))
         .child(edge(dark).top_0().right_0().bottom_0().w(px(1.)))
-        .child(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().child(icon(name, 13., gpui::rgb(0x1a1a24))))
+        .child(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().child(icon(name, 13., crate::theme::skin_rgb(0x1a1a24))))
 }
 
 /// message-row.tsx: same author (or same bot), under 7 minutes apart, not a reply, no rich card, and
@@ -1985,7 +1986,7 @@ fn day_label(prev: Option<&Message>, message: &Message) -> Option<String> {
 
 /// `.unread-divider`: a rose line with the "New" badge at its right end.
 fn new_divider(row_left: f32, row_right: f32) -> impl IntoElement {
-    let rose = gpui::rgb(0xf43f5e);
+    let rose = crate::theme::skin_rgb(0xf43f5e);
     div()
         .h(px(24.))
         .pl(px(row_left - 2.))
