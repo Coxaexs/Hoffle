@@ -65,7 +65,7 @@ export function renderChatOverlays(v: ShellRenderState) {
     inDmHome, incomingDmCall, incomingFriendUserIds, leaveGroupDm, leaveServer, lightbox,
     livingRoom, loadMembers, loadServers, markAllRead, markServerRead, markWelcomeChecked, markdownModalOpen,
     members, membersById, messages, moderateMember, moveMember, disconnectMember, msnContacts, msnTheme,
-    musicBotActions, myPermissions, openDm, openProfile, openVoiceChannel, outgoingFriendUserIds,
+    musicBotActions, myPermissions, openDm, openProfile, openVoiceChannel, openVoiceInvite, outgoingFriendUserIds,
     pdfViewer, pipDismissed, placeContact, pollDialogOpen, prefFor, presenceOf, profileCardTarget,
     profileMember, quickSwitcherOpen, railMenu, reactionPicker, reactionViewer, reloadEvents,
     removeFromGroupDm, renameChannel, renameGroupDm, rolesForMember, roomPlayer, runCommand,
@@ -650,6 +650,7 @@ export function renderChatOverlays(v: ShellRenderState) {
           setStageChannelId(null);
           setMobileNav(false);
         }}
+        onVoiceInvite={openVoiceInvite}
       />
 
       <KeyboardShortcutsDialog

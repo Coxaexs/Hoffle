@@ -23,8 +23,6 @@ export function RailServer({
   isActive,
   unread,
   voiceRooms,
-  dragging,
-  dropMode,
   dragProps,
   onOpen,
   onMenu,
@@ -33,10 +31,6 @@ export function RailServer({
   isActive: boolean;
   unread: UnreadMap;
   voiceRooms: VoiceRooms;
-  /** This icon is the one being dragged. */
-  dragging: boolean;
-  /** Where a dragged server would land on this one, if it is the target. */
-  dropMode: "before" | "merge" | null;
   /** The shell's drag-and-drop handlers for this server. */
   dragProps: HTMLAttributes<HTMLDivElement>;
   onOpen: () => void;
@@ -68,8 +62,7 @@ export function RailServer({
     .join("\n");
   return (
     <div
-      className={`rail-item ${dragging ? "dragging" : ""} ${dropMode ? `drop-${dropMode}` : ""
-      }`}
+      className="rail-item"
       {...dragProps}
     >
       {isActive ? (
@@ -124,8 +117,6 @@ export function RailFolder({
   open,
   activeServerId,
   unread,
-  dropMerge,
-  dropProps,
   onToggle,
   onMenu,
   renderServer,
@@ -135,10 +126,6 @@ export function RailFolder({
   open: boolean;
   activeServerId: string | null;
   unread: UnreadMap;
-  /** A dragged server is hovering to merge into this folder. */
-  dropMerge: boolean;
-  /** The shell's drop handlers for this folder. */
-  dropProps: HTMLAttributes<HTMLDivElement>;
   onToggle: () => void;
   onMenu: (x: number, y: number) => void;
   /** Draws one server of an open folder. */
@@ -160,10 +147,7 @@ export function RailFolder({
       className={`rail-folder ${open ? "is-open" : ""}`}
       style={{ ["--folder-color" as string]: folder.color }}
     >
-      <div
-        className={`rail-item ${dropMerge ? "drop-merge" : ""}`}
-        {...dropProps}
-      >
+      <div className="rail-item" data-reorder-folder={folder.id}>
         {!open && containsActive ? (
           <span className="rail-active-pill" />
         ) : (

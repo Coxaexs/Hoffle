@@ -152,7 +152,7 @@ export async function POST(request: Request) {
   let channelId: string | null = null;
   if (serverId && body.channelId) {
     const channel = await db
-      .prepare("SELECT id FROM channels WHERE id = ? AND server_id = ? AND kind IN ('text', 'announcement', 'forum')")
+      .prepare("SELECT id FROM channels WHERE id = ? AND server_id = ? AND kind IN ('text', 'announcement', 'forum', 'voice', 'stage')")
       .bind(body.channelId.slice(0, 64), serverId)
       .first<{ id: string }>();
     channelId = channel?.id || null;

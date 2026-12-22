@@ -5,6 +5,7 @@ import { Compass, Globe, Plus, Ticket, Users, X } from "lucide-react";
 import { apiFetch } from "../lib/client";
 import { membersText, SHOW_MEMBERS_FROM } from "@/lib/member-counts";
 import type { PublicServer } from "@/lib/servers";
+import { channelKindInfo } from "@/lib/channel-kinds";
 import { SERVER_TEMPLATES } from "@/lib/server-templates";
 import { looksLikeDiscordTemplate } from "@/lib/discord-import";
 import { showDiscordMove, type DiscordMoveDetail } from "./discord-move-dialog";
@@ -33,6 +34,7 @@ export function OnboardingDirectoryDialog({
   onClose,
   onServersUpdated,
   onSelectServer,
+  onVoiceInvite,
 }: {
   open: boolean;
   /** Which tab to show on open: the rail's + button opens straight on Create. */
@@ -41,6 +43,8 @@ export function OnboardingDirectoryDialog({
   onServersUpdated: (servers: PublicServer[]) => void;
   /** channelId: the channel a joined invite lands you in, if it names one. */
   onSelectServer: (serverId: string, channelId?: string | null) => void;
+  /** A joined invite named a voice room: open it and join it. */
+  onVoiceInvite: (channelId: string, kind: string) => void;
 }) {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState<DirectoryTab>("discover");
@@ -107,7 +111,12 @@ export function OnboardingDirectoryDialog({
         },
       );
       onServersUpdated(res.servers);
-      if (res.serverId) onSelectServer(res.serverId, res.channelId);
+      const invited = res.servers
+        .find((server) => server.id === res.serverId)
+        ?.channels.find((channel) => channel.id === res.channelId);
+      const voiceRoom = invited && channelKindInfo(invited.kind).appearsAsVoice ? invited : null;
+      if (res.serverId) onSelectServer(res.serverId, voiceRoom ? null : res.channelId);
+      if (voiceRoom) onVoiceInvite(voiceRoom.id, voiceRoom.kind);
       showToast(t("onboarding.joinedInvite"));
       onClose();
     } catch (e) {

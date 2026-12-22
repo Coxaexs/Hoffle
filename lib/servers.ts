@@ -315,7 +315,7 @@ export async function listServers(
           .all(),
     scoped(
       (filter) =>
-        `SELECT id, server_id, name, kind, topic, slowmode, bitrate, soundboard, nsfw, forum_tags, position, category_id, created_at
+        `SELECT id, server_id, name, kind, topic, slowmode, bitrate, soundboard, rtc_region, nsfw, forum_tags, position, category_id, created_at
            FROM channels WHERE server_id != ?1 AND ${filter}
           ORDER BY position ASC, created_at ASC`,
     ),

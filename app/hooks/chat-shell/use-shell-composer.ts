@@ -23,12 +23,12 @@ import type { useShellMessaging } from "./use-shell-messaging";
 export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
   const {
     activeChannelId, activeDm, activeServer, activeServerId, beginEdit, botCommands,
-    canManageChannels, canMentionEveryone, composerRef, draft, dragChannelId, dragServerId,
+    canManageChannels, canMentionEveryone, composerRef, draft,
     editingId, emojiMap, features, inDmHome, joinServerDirectRef, loadServerFolders, members,
-    messages, openFolders, runCommand, sendMessage, sendVoiceMessage, serverDropHint,
+    messages, openFolders, runCommand, sendMessage, sendVoiceMessage,
     serverFolders, servers, setActiveChannelId, setActiveServerId, setBotMenu, setCollapsedCats,
-    setDraft, setDragChannelId, setDragServerId, setDragging, setGroupDmMenu, setKindMenu,
-    setNotice, setOpenFolders, setPendingFiles, setResolvedInvites, setServerDropHint,
+    setDraft, setDragging, setGroupDmMenu, setKindMenu,
+    setNotice, setOpenFolders, setPendingFiles, setResolvedInvites,
     setServerFolders, setServerSettingsOpen, setServers, setSettingsOpen, setSlashIndex, setStageChannelId, setUser,
     setUserMenu, showCustomConfirm, showCustomPrompt, slashIndex, touchInput, user, voice,
     wrapSelection,
@@ -408,6 +408,12 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     acceptAttachment(event.dataTransfer.files);
   }
 
+  /** An invite that names a voice room: open it and join it. */
+  function openVoiceInvite(channelId: string, kind: string) {
+    setStageChannelId(channelId);
+    if (voice.channelId !== channelId) void voice.join(channelId, { startMuted: kind === "stage" });
+  }
+
   const {
     leaveServer,
     joinServerDirect,
@@ -430,13 +436,11 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     deleteCategory,
     dropChannel,
     channelDragProps,
-    categoryDropProps,
     dropServer,
     saveServerFolders,
     toggleFolderOpen,
     folderIdOf,
     serverDragProps,
-    folderDropProps,
   } = useChannelServerActions({
     activeServer,
     activeServerId,
@@ -449,12 +453,6 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     setNotice,
     setKindMenu,
     canManageChannels,
-    dragChannelId,
-    setDragChannelId,
-    dragServerId,
-    setDragServerId,
-    serverDropHint,
-    setServerDropHint,
     serverFolders,
     setServerFolders,
     loadServerFolders,
@@ -465,10 +463,7 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     leaveVoice: voice.leave,
     showCustomPrompt,
     showCustomConfirm,
-    openVoiceInvite: (channelId, kind) => {
-      setStageChannelId(channelId);
-      if (voice.channelId !== channelId) void voice.join(channelId, { startMuted: kind === "stage" });
-    },
+    openVoiceInvite,
   });
 
   joinServerDirectRef.current = joinServerDirect;
@@ -550,12 +545,12 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     dismissedTagAt, setDismissedTagAt, tagQuery, dmMembers, mentionMatches, mentionActive,
     pickMention, emojiShortcodeMatch, emojiMatches, emojiActive, emojiIndex, setEmojiIndex,
     pickEmojiShortcode, onComposerKeyDown, pickCommand, acceptAttachment, chooseAttachment,
-    onChannelDragOver, onChannelDrop, leaveServer, joinServerDirect, joinServerByCode,
+    onChannelDragOver, onChannelDrop, leaveServer, joinServerDirect, joinServerByCode, openVoiceInvite,
     createChannel, changeChannelKind, renderKindMenu, renameChannel,
     editChannelTopic, editChannelSlowmode, toggleChannelNsfw, editChannelBitrate, toggleChannelSoundboard,
     editChannelRegion, deleteChannel, editServer, toggleCategory, addCategory, renameCategory,
-    deleteCategory, dropChannel, channelDragProps, categoryDropProps, dropServer,
-    saveServerFolders, toggleFolderOpen, folderIdOf, serverDragProps, folderDropProps, signOut,
+    deleteCategory, dropChannel, channelDragProps, dropServer,
+    saveServerFolders, toggleFolderOpen, folderIdOf, serverDragProps, signOut,
     openUserMenu, userMenuHandlers, openBotMenu, prepareCommand, voiceRecorder,
   };
 }
