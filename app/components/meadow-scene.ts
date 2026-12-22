@@ -13,7 +13,7 @@ import type { RoomTheme } from "../hooks/use-living-room";
 import {
   CABIN, CABIN_DOOR_HALF, CABIN_FLOOR_Y, CAMPFIRE, JETTY, LOOKOUT, MEADOW, MEADOW_HALF, MEADOW_TREES, PICNIC, POND, WATER_Y, inCabin, meadowHeight,
 } from "../lib/living-room";
-import { LOOKS, box, canvasTexture, cushion, floorMaterial, flameTexture, glowTexture, isNight, mat, plant, seeded, tagSeat, type BuiltRoom, type Look } from "./living-room-scene";
+import { box, canvasTexture, cushion, floorMaterial, flameTexture, glowTexture, isNight, mat, plant, seeded, tagSeat, lookOf, type BuiltRoom, type Look } from "./living-room-scene";
 import { dress } from "./room-surfaces";
 import { ThingKit } from "./room-things";
 import { playIgnite, playDouse, playPops, playSizzle, playSkips } from "./living-room-sounds";
@@ -161,7 +161,7 @@ function skyDome(night: boolean) {
 }
 
 export function buildMeadow(theme: RoomTheme, night = isNight()): BuiltRoom {
-  const look = LOOKS[theme];
+  const look = lookOf(theme);
   const root = new THREE.Group();
   const ceiling = new THREE.Group();
   root.add(ceiling);

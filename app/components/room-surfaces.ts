@@ -71,10 +71,18 @@ const clone = (texture: THREE.Texture, repeat: [number, number]) => {
  * brushed panels for the starship rooms; cloth keeps its scans. Set before a
  * room is built; materials made after it follow.
  */
-export type SurfaceStyle = "real" | "pixel" | "metal";
+export type SurfaceStyle = "real" | "pixel" | "metal" | "doodle";
 let surfaceStyle: SurfaceStyle = "real";
-export function setSurfaceStyle(style: SurfaceStyle) {
-  surfaceStyle = style;
+/**
+ * "doodle" hands every surface to a painter that lives with the Doodle theme
+ * (room-doodle.ts, loaded only while that theme is on): crayon fills and inked
+ * planks instead of scans.
+ */
+export type SurfacePainter = (material: THREE.MeshStandardMaterial, kind: Surface, repeat: [number, number], detail: boolean) => void;
+let painter: SurfacePainter | null = null;
+export function setSurfaceStyle(style: SurfaceStyle, paint: SurfacePainter | null = null) {
+  surfaceStyle = style === "doodle" && !paint ? "real" : style;
+  painter = paint;
 }
 
 /** Blocks per texture repeat in pixel mode: scans tile every metre or two, blocks are smaller. */
@@ -190,6 +198,11 @@ function metalMap(kind: Surface): THREE.Texture {
  */
 export function dress<T extends THREE.MeshStandardMaterial>(material: T, kind: Surface, options: Dress = {}): T {
   const { repeat = [1, 1], detail = true, bump = 1, rough = true } = options;
+  if (surfaceStyle === "doodle" && painter) {
+    material.userData.surface = `doodle|${kind}|${repeat.join("x")}|${detail}`;
+    painter(material, kind, repeat, detail);
+    return material;
+  }
   if (surfaceStyle === "metal" && METAL_KINDS[kind]) {
     material.userData.surface = `metal|${kind}|${repeat.join("x")}|${detail}`;
     if (detail && !material.map) material.map = clone(metalMap(kind), repeat);

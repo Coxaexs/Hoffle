@@ -60,6 +60,35 @@ export function useClubSkin(): ClubSkin {
   return skin;
 }
 
+/** The Doodle theme's crayon-and-ink dress for every venue (components/room-doodle.ts). */
+export type DoodleKit = typeof import("../components/room-doodle");
+let doodleKit: Promise<DoodleKit> | null = null;
+
+/**
+ * Whether the Doodle theme is on and, once it has loaded, its kit. Only that
+ * theme fetches the kit; until it arrives `kit` is null and the room waits.
+ */
+export function useRoomDoodle(): { on: boolean; kit: DoodleKit | null } {
+  const [on, setOn] = useState(false);
+  const [kit, setKit] = useState<DoodleKit | null>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setOn(root.dataset.customThemeId === "doodle");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-custom-theme-id"] });
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!on || kit) return;
+    let live = true;
+    doodleKit ??= import("../components/room-doodle");
+    doodleKit.then((loaded) => { if (live) setKit(loaded); }, () => { doodleKit = null; });
+    return () => { live = false; };
+  }, [on, kit]);
+  return { on, kit: on ? kit : null };
+}
+
 /** The room dresses (and sounds) for the app's current theme, and follows it when it changes. */
 export function useRoomTheme(): RoomTheme {
   const [theme, setTheme] = useState<RoomTheme>("cozy");

@@ -11,7 +11,7 @@ import * as THREE from "three";
 import type { RoomTheme } from "../hooks/use-living-room";
 import { CINEMA, CINEMA_FIRST_ROW_Z, CINEMA_RISE, CINEMA_ROWS, CINEMA_ROW_PITCH } from "../lib/living-room";
 import { buildBooth } from "./cinema-booth";
-import { LOOKS, box, canvasTexture, codeRain, glowTexture, mat, plasterOver, wallTexture, woodMaterial, type BuiltRoom } from "./living-room-scene";
+import { LOOKS, box, canvasTexture, codeRain, glowTexture, mat, plasterOver, wallTexture, woodMaterial, lookOf, type BuiltRoom } from "./living-room-scene";
 import { mergeStatics } from "./living-room-fx";
 import { dress, fabric } from "./room-surfaces";
 import { ThingKit, popcornBurst } from "./room-things";
@@ -157,7 +157,7 @@ function createCinemaLights(
 }
 
 export function buildCinema(theme: RoomTheme): BuiltRoom & { cinemaLights: CinemaLights } {
-  const look = LOOKS[theme];
+  const look = lookOf(theme);
   const root = new THREE.Group();
   const ceiling = new THREE.Group();
   root.add(ceiling);

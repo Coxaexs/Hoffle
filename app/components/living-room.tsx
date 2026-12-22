@@ -7,10 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Armchair, ChessPawn, Clapperboard, Crosshair, Crown, Disc3, DoorOpen, Dices, ExternalLink, Eye, EyeOff, Flame, Fish, Footprints, Gamepad2, Landmark, Music, Navigation, Map as MapIcon, Film, Maximize2, Minimize2, Settings2, SkipBack, SkipForward, SlidersHorizontal, Swords, Trees, UserRound, Users, X } from "lucide-react";
 import { playbackPosition, type DiceRollEvent, type PlayerState, type VoiceParticipant } from "@/lib/protocol";
-import { useClubSkin, type LivingRoom, type RoomTheme } from "../hooks/use-living-room";
+import { useClubSkin, useRoomDoodle, type LivingRoom, type RoomTheme } from "../hooks/use-living-room";
 import { CLUB_DJ_SEAT, CLUB_STAGE, GM_SEAT_ID, JUMP_SIGNAL, LOUNGE_EMOTES, TABLE_CENTRE, TABLE_RADIUS, VENUE_IDS, fishingSpot, headingTo, inAnnex, routeTo, seatById, stepTo, venueById, wrapHeading, type LoungePose, type VenueId } from "../lib/living-room";
 import { FishingRod, readTackle, recordCatch, type FishingPhase, type TackleEntry } from "./meadow-fishing";
-import { buildRoom, type BuiltRoom, type RoomThings } from "./living-room-scene";
+import { buildRoom, setRoomLook, type BuiltRoom, type RoomThings } from "./living-room-scene";
 import { buildApartment } from "./apartment-scene";
 import { useLoungeLayout } from "../lib/lounge-layout";
 import { setSurfaceStyle } from "./room-surfaces";
@@ -530,6 +530,10 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   // Winamp, Star Wars, the Matrix and Minecraft dress the club as their own (club-skins.ts).
   const themedClub = useClubSkin();
   const clubSkin = venueId === "club" ? themedClub : "plain";
+  // The Doodle theme draws every venue in crayon and ink; its kit loads only with that theme.
+  const doodle = useRoomDoodle();
+  const doodleKit = doodle.kit;
+  const doodleWaiting = doodle.on && !doodleKit;
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Hide every overlay for a clean view of the room; H or the eye button brings them back.
   const [controlsHidden, setControlsHidden] = useState(false);
@@ -789,7 +793,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
 
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return;
+    if (!mount || doodleWaiting) return;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -802,7 +806,9 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
     const house = new THREE.Group();
     scene.add(house);
     // Minecraft's venues are built from pixel blocks, not scanned wood and stone; the starship's from metal.
-    setSurfaceStyle(theme === "minecraft" ? "pixel" : theme === "galaxy" ? "metal" : "real");
+    if (doodleKit) setSurfaceStyle("doodle", doodleKit.paintSurface);
+    else setSurfaceStyle(theme === "minecraft" ? "pixel" : theme === "galaxy" ? "metal" : "real");
+    setRoomLook(doodleKit?.DOODLE_LOOK ?? null);
     const parts: BuiltRoom & { cinemaLights?: any; board?: FloorBoard; club?: ClubRig } = venueId === "cinema" ? buildCinema(theme)
       : venueId === "tabletop" ? buildTabletop(theme)
         : venueId === "boardhall" ? buildBoardHall(theme)
@@ -896,7 +902,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
     const eyeAt = (pose: LoungePose) => venue.floorY(pose.x, pose.z) + (pose.seat === "floor" ? EYE_FLOOR : pose.seat && pose.seat !== CLUB_DJ_SEAT ? (venueId === "tabletop" ? EYE_AT_TABLE : EYE_SEATED) : EYE_STANDING);
 
     // The finishing: ambient occlusion, bloom, filmic tones, SMAA. Outdoors the occlusion reaches further.
-    const post = new RoomPost(renderer, scene, camera, venueId === "meadow" ? { ...ROOM_POST, aoRadius: 0.9 }
+    const post = doodleKit ? new doodleKit.DoodlePost(renderer, scene, camera) : new RoomPost(renderer, scene, camera, venueId === "meadow" ? { ...ROOM_POST, aoRadius: 0.9 }
       : venueId === "club" ? { ...ROOM_POST, aoRadius: 0.7, vignette: 0.55, bloom: 1.25 }
         : venueId === "cinema" || venueId === "boardhall" ? { ...ROOM_POST, aoRadius: 0.7, vignette: 0.5 } : ROOM_POST);
     const resize = () => {
@@ -2057,7 +2063,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       renderer.forceContextLoss();
       mount.removeChild(canvas);
     };
-  }, [theme, venueId, clubSkin, apartment]);
+  }, [theme, venueId, clubSkin, apartment, doodleKit, doodleWaiting]);
 
   // A roll in the call: at the tabletop it is thrown onto the table from the roller's seat.
   useEffect(() => {

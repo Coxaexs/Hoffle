@@ -15,7 +15,7 @@ import { boardOf, spaceGlyph, tileSpot, travelDirection, type BoardGameState, ty
 import type { DiceRollEvent } from "@/lib/protocol";
 import { playDiceRollSound } from "../lib/dice-sounds";
 import { TableDice } from "./tabletop-dice";
-import { LOOKS, box, canvasTexture, cushion, floorMaterial, glowTexture, mat, plant, plasterOver, tagSeat, wallTexture, woodMaterial, type BuiltRoom } from "./living-room-scene";
+import { box, canvasTexture, cushion, floorMaterial, glowTexture, mat, plant, plasterOver, tagSeat, wallTexture, woodMaterial, lookOf, type BuiltRoom } from "./living-room-scene";
 import { mergeStatics } from "./living-room-fx";
 import { dress, fabric } from "./room-surfaces";
 import { ThingKit } from "./room-things";
@@ -668,7 +668,7 @@ function mergeGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 export function buildBoardHall(theme: RoomTheme): BuiltRoom & { board: FloorBoard } {
-  const look = LOOKS[theme];
+  const look = lookOf(theme);
   const root = new THREE.Group();
   const ceiling = new THREE.Group();
   root.add(ceiling);
