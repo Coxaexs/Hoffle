@@ -36,13 +36,14 @@ describe.skipIf(!sqliteAvailable)("invite dialog: POST /api/invites", () => {
         uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0, note TEXT, server_id TEXT,
         default_theme TEXT, default_server_id TEXT, channel_id TEXT)`),
       state.db.prepare("CREATE TABLE channels (id TEXT PRIMARY KEY, server_id TEXT, kind TEXT)"),
-      state.db.prepare("INSERT INTO channels VALUES ('general', 's1', 'text'), ('lounge', 's1', 'voice'), ('other', 's2', 'text')"),
+      state.db.prepare("INSERT INTO channels VALUES ('general', 's1', 'text'), ('lounge', 's1', 'voice'), ('podium', 's1', 'stage'), ('other', 's2', 'text')"),
     ]);
   });
 
-  it("keeps the landing channel, but only a message channel of that server", async () => {
+  it("keeps the landing channel, a text or voice room of that server", async () => {
     expect((await create({ serverId: "s1", channelId: "general", maxUses: 100 })).invite.channelId).toBe("general");
-    expect((await create({ serverId: "s1", channelId: "lounge", maxUses: 100 })).invite.channelId).toBeNull();
+    expect((await create({ serverId: "s1", channelId: "lounge", maxUses: 100 })).invite.channelId).toBe("lounge");
+    expect((await create({ serverId: "s1", channelId: "podium", maxUses: 100 })).invite.channelId).toBe("podium");
     expect((await create({ serverId: "s1", channelId: "other", maxUses: 100 })).invite.channelId).toBeNull();
   });
 
