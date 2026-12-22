@@ -90,6 +90,10 @@ pub enum Span {
     Code,
     Link,
     Mention { me: bool },
+    /// Over a mention: `@everyone` / `@here`, amber.
+    Everyone,
+    /// Over a mention: a role, in its colour.
+    Role(u32),
     /// `#name` naming one of this server's channels.
     Channel,
     Spoiler,
@@ -316,6 +320,29 @@ pub fn shortcode(name: &str) -> Option<&'static str> {
 /// seven no-break spaces (0.2em each in Instrument Sans) come closest.
 pub const EMOJI_SLOT: &str = "\u{00A0}\u{00A0}\u{00A0}\u{00A0}\u{00A0}\u{00A0}\u{00A0}";
 
+thread_local! {
+    /// The open server's roles by handle, so `@role` draws as the role's coloured pill.
+    static ROLES: std::cell::RefCell<std::collections::HashMap<String, (String, Option<u32>)>> = Default::default();
+}
+
+/// (name, colour as 0xRRGGBB) of each role.
+pub fn set_roles(roles: impl IntoIterator<Item = (String, Option<u32>)>) {
+    ROLES.with(|r| *r.borrow_mut() = roles.into_iter().map(|(name, color)| (name_to_handle(&name).to_lowercase(), (name, color))).filter(|(h, _)| !h.is_empty()).collect());
+}
+
+/// lib/mention-handles.ts nameToHandle: "Game Master" is written `@Game-Master`.
+fn name_to_handle(name: &str) -> String {
+    let joined = name.split_whitespace().collect::<Vec<_>>().join("-");
+    let mut out = String::new();
+    for c in joined.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')) {
+        if !(c == '-' && out.ends_with('-')) {
+            out.push(c);
+        }
+    }
+    let out = out.strip_prefix('-').unwrap_or(&out);
+    out.strip_suffix('-').unwrap_or(out).chars().take(32).collect()
+}
+
 pub fn set_channels(channels: impl IntoIterator<Item = (String, String)>) {
     CHANNELS.with(|c| *c.borrow_mut() = channels.into_iter().collect());
 }
@@ -494,20 +521,29 @@ pub fn inline(src: &str, my_username: &str) -> Inline {
             continue;
         }
 
-        // @mentions.
-        if rest.starts_with('@') && prev.is_none_or(|c| c.is_whitespace() || c == '(') {
-            let name_len = rest[1..]
-                .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-' || c == '.'))
-                .unwrap_or(rest.len() - 1);
-            if name_len > 0 {
-                let name = rest[1..1 + name_len].trim_end_matches('.');
+        // @mentions (`(?<![\w.+/@-])@[a-zA-Z0-9._-]{2,32}`). A name opens that person's card.
+        if rest.starts_with('@') && prev.is_none_or(|c| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '+' | '/' | '@' | '-'))) {
+            let len = rest[1..].find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))).unwrap_or(rest.len() - 1).min(32);
+            let name = rest[1..1 + len].trim_end_matches('.');
+            if name.len() >= 2 {
+                let everyone = matches!(name, "everyone" | "here");
+                let role = (!everyone).then(|| ROLES.with(|r| r.borrow().get(&name.to_lowercase()).cloned())).flatten();
                 let start = out.text.len();
                 out.text.push('\u{00A0}');
                 out.text.push('@');
-                out.text.push_str(name);
+                out.text.push_str(role.as_ref().map_or(name, |r| r.0.as_str()));
                 out.text.push('\u{00A0}');
-                let me = name.eq_ignore_ascii_case(my_username) || matches!(name, "everyone" | "here");
+                let me = everyone || (role.is_none() && name.eq_ignore_ascii_case(my_username));
                 out.spans.push((start..out.text.len(), Span::Mention { me }));
+                if everyone {
+                    out.spans.push((start..out.text.len(), Span::Everyone));
+                } else if let Some((_, color)) = role {
+                    if let Some(color) = color {
+                        out.spans.push((start..out.text.len(), Span::Role(color)));
+                    }
+                } else {
+                    out.links.push((start..out.text.len(), format!("mention:{name}")));
+                }
                 i += 1 + name.len();
                 continue;
             }

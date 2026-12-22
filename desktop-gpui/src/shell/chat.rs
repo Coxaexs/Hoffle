@@ -13,10 +13,28 @@ use crate::i18n::{t, tv};
 use crate::theme::{DISPLAY_FONT, MONO_FONT, Theme};
 use crate::ui::{self, icon};
 
-/// `.messages` padding is 36px 47.2px 8px, with `scrollbar-gutter: stable` keeping a 15px scrollbar
-/// lane on the right; each `article.message` adds an 8px margin and 10px padding on both sides; its
-/// grid is the avatar, a 13px gap and the body (433.6px at 1180 wide).
-const GUTTER: f32 = 15.;
+/// `.messages` padding is 36px 47.2px 8px; each `article.message` adds an 8px margin and 10px
+/// padding on both sides; its grid is the avatar, a 13px gap and the body.
+/// `.messages` also has `scrollbar-gutter: stable` and a `scrollbar-color`, so it reserves whatever
+/// lane the system's own scrollbar takes: none with macOS overlay scrollbars, 15px with "always show".
+fn gutter() -> f32 {
+    static LANE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *LANE.get_or_init(|| {
+        #[cfg(target_os = "macos")]
+        {
+            #[allow(unexpected_cfgs)]
+            // SAFETY: a plain class query (NSScrollerStyle: 0 legacy, 1 overlay).
+            let style: isize = unsafe {
+                use objc::{class, msg_send, sel, sel_impl};
+                msg_send![class!(NSScroller), preferredScrollerStyle]
+            };
+            if style == 1 {
+                return 0.;
+            }
+        }
+        15.
+    })
+}
 
 impl Shell {
     /// `.messages` side padding (globals.css): clamp(22px, 4vw, 54px); clamp(18px, 3vw, 40px) from
@@ -41,9 +59,9 @@ impl Shell {
         self.messages_pad(window) + 8. + 10.
     }
 
-    /// The same on the right, plus the 15px scrollbar lane.
+    /// The same on the right, plus the scrollbar lane.
     pub(super) fn row_right(&self, window: &gpui::Window) -> f32 {
-        self.messages_pad(window) + 8. + 10. + GUTTER
+        self.messages_pad(window) + 8. + 10. + gutter()
     }
 
     pub(super) fn render_chat_panel(&self, window: &gpui::Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -360,17 +378,19 @@ impl Shell {
         // In the call: Call View. A call going on without you: Join Call. Otherwise the two starts.
         let in_call = self.dm_call_here(&dm.channel_id);
         let ongoing = !in_call && self.rooms.get(&dm.channel_id).is_some_and(|p| !p.is_empty()) && self.call.as_ref().is_none_or(|c| c.channel_id != dm.channel_id);
+        // `.dm-call-btn.icon-only`: an empty label is an icon alone; only Call View and Join Call
+        // still carry words.
         let labels: Vec<String> = if mine {
             Vec::new()
         } else if group.is_some() {
-            // A group: Keep on top, Add, and the icon-only Rename and Leave.
-            vec![t(if dm.pinned { "header.pinned" } else { "header.pin" }), t("header.add"), String::new(), String::new()]
+            // Keep on top, Add, Rename, Leave.
+            vec![String::new(); 4]
         } else if in_call {
-            vec![t(if dm.pinned { "header.pinned" } else { "header.pin" }), t("header.callView")]
+            vec![String::new(), t("header.callView")]
         } else if ongoing {
-            vec![t(if dm.pinned { "header.pinned" } else { "header.pin" }), t("header.joinCall")]
+            vec![String::new(), t("header.joinCall")]
         } else {
-            vec![t(if dm.pinned { "header.pinned" } else { "header.pin" }), t("header.startCall"), t("header.videoCall")]
+            vec![String::new(); 3]
         };
         // Chrome's flexbox outcome in the redesigned 48px row (numbers measured in Chrome): the
         // heading keeps its width (flex 0 0 auto); the actions take what is left and shrink inside
@@ -382,22 +402,9 @@ impl Shell {
         let name = if mine { String::new() } else { dm.user.name().to_string() };
         let name_natural = if name.is_empty() { px(0.) } else { ui::text_width_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16.) };
         let topic_w = ui::text_width(window, &subtitle, FontWeight(450.), 13.);
-        let mut natural = Vec::new();
-        let mut least = Vec::new();
-        for label in &labels {
-            if label.is_empty() {
-                // An icon alone: padding, border and the icon, no gap.
-                natural.push(px(2. + 26. + 15.));
-                least.push(px(2. + 26. + 15.));
-                continue;
-            }
-            natural.push(measure(label, FontWeight::BOLD) + px(chrome));
-            let longest = label.split_whitespace().map(|w| measure(w, FontWeight::BOLD)).fold(px(0.), |a, b| a.max(b));
-            least.push(longest + px(chrome));
-        }
-        let gaps = px(8. * labels.len().saturating_sub(1) as f32);
+        let natural: Vec<gpui::Pixels> = labels.iter().map(|label| if label.is_empty() { px(34.) } else { measure(label, FontWeight::BOLD) + px(chrome) }).collect();
+        let gaps = px(2. * labels.len().saturating_sub(1) as f32);
         let calls_natural = natural.iter().fold(px(0.), |a, b| a + *b) + gaps;
-        let calls_least = least.iter().fold(px(0.), |a, b| a + *b) + gaps;
         let heading = name_natural + px(if name.is_empty() || subtitle.is_empty() { 0. } else { 14. }) + topic_w + self.e2ee_badge_width(window, &dm.channel_id);
         let content = self.chat_panel_width(window) - px(2.) - px(16.) - px(12.);
         let room = (content - px(22.) - px(11.) - heading - px(11.)).max(px(0.));
@@ -422,8 +429,25 @@ impl Shell {
         let inside = ui::css_shrink(&wants, &floors, room - px(148.) - px(3. * (items - 1) as f32));
         let tool_w = *inside.last().unwrap_or(&px(34.));
         let calls_w = if has_calls { inside[0] } else { px(0.) };
-        let widths: Vec<gpui::Pixels> = std::iter::once(px(0.)).chain(ui::css_shrink(&natural, &least, calls_w - gaps)).collect();
+        let widths: Vec<gpui::Pixels> = std::iter::once(px(0.)).chain(natural.iter().copied()).collect();
         let call_button = |id: &'static str, glyph: &'static str, label: String, width: gpui::Pixels| {
+            if label.is_empty() {
+                // 34px, no box; ink on 8% ink under the pointer, lavender while on.
+                let on = id == "dm-pin" && dm.pinned;
+                let ink: gpui::Hsla = Theme::ink().into();
+                return div()
+                    .id(id)
+                    .group(id)
+                    .flex_none()
+                    .size(px(34.))
+                    .rounded(px(10.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(ink.opacity(0.08)))
+                    .child(icon(glyph, 18., if on { Theme::lavender() } else { Theme::muted() }).when(!on, |g| g.group_hover(id, move |s| s.text_color(ink))));
+            }
             div()
                 .id(id)
                 .flex_none()
@@ -447,9 +471,9 @@ impl Shell {
                     // Inside a narrowed button Chrome shrinks the icon and the words together, in
                     // proportion to their widths (the icon too: an svg may shrink), then wraps.
                     let room = f32::from(width) - 28. - 6.;
-                    let text = if label.is_empty() { 0. } else { f32::from(measure(&label, FontWeight::BOLD)) };
+                    let text = f32::from(measure(&label, FontWeight::BOLD));
                     let over = (15. + text - room).max(0.);
-                    let glyph_w = if label.is_empty() || over <= 0. { 15. } else { (15. - over * 15. / (15. + text)).max(0.) };
+                    let glyph_w = if over <= 0. { 15. } else { (15. - over * 15. / (15. + text)).max(0.) };
                     let text_w = if over <= 0. { text } else { room - glyph_w };
                     div()
                         .flex()
@@ -457,7 +481,7 @@ impl Shell {
                         .gap(px(6.))
                         .child(icon(glyph, glyph_w, Theme::ink()))
                         // A hair of slack: GPUI's line breaking must keep what fits in Chrome on one line.
-                        .when(!label.is_empty(), |d| d.child(div().flex_none().w(px(text_w + 1.5)).text_center().when(over <= 0., |d| d.whitespace_nowrap()).child(label)))
+                        .child(div().flex_none().w(px(text_w + 1.5)).text_center().when(over <= 0., |d| d.whitespace_nowrap()).child(label))
                 })
         };
         let mut tools: Vec<(&'static str, &'static str)> = vec![("monitor", "tb.header.secondScreen"), ("at-sign", "header.mentions"), ("pin", "header.pinnedMessages"), ("bookmark", "header.savedMessages")];
@@ -473,7 +497,7 @@ impl Shell {
 
                 let (pinned, pin_channel) = (dm.pinned, dm.channel_id.clone());
                 let is_group = group.is_some();
-                let d = div().flex_none().flex().items_center().gap(px(8.)).child(
+                let d = div().flex_none().flex().items_center().gap(px(2.)).child(
                     call_button("dm-pin", "arrow-up-to-line", labels[0].clone(), widths[1])
                         .tooltip(ui::tooltip(t(match (is_group, pinned) {
                             (true, true) => "header.unpinGroup",
@@ -578,6 +602,7 @@ impl Shell {
                 .map(|s| s.channels.iter().map(|c| (c.name.clone(), c.id.clone())).collect::<Vec<_>>())
                 .unwrap_or_default(),
         );
+        self.hook_mentions(cx);
         let loading = self.channel_id.as_ref().is_some_and(|c| self.loading.contains(c) && !self.messages.contains_key(c));
         if loading {
             return div()

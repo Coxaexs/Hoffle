@@ -12,19 +12,21 @@ set -e
 here=${0:A:h}
 out=$here/../resources/web/watch.html
 mkdir -p ${out:h}
+# The web source is origin/main, copied to ~/.cache/fx-web-main on home.
+$here/fx-web-sync.sh
 ssh -o ClearAllForwardings=yes home 'mkdir -p ~/.cache/fx-bundle && cat > ~/.cache/fx-bundle/watch-entry.tsx <<"JS"
 import { createElement as h, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity, Eye, Maximize2, Minimize2, Monitor, Users, Pause, Play, Square, Volume1, Volume2, VolumeX } from "lucide-react";
-import { TileVideo, type WatchPlayback } from "/home/coxaexs/huddle/app/components/voice-stage/tiles";
-import { SubtitlePicker } from "/home/coxaexs/huddle/app/components/watch-subtitles";
-import { VoiceConnectionModal } from "/home/coxaexs/huddle/app/components/chat/voice-connection-modal";
-import { I18nProvider } from "/home/coxaexs/huddle/app/lib/i18n-context";
-import { subscribeTuneIn, tuneInChanged, tuneInVersion, tunedWatch, watchingParty } from "/home/coxaexs/huddle/app/lib/tune-in";
-import { watchPosition, type WatchState } from "/home/coxaexs/huddle/lib/lounge-shared";
+import { TileVideo, type WatchPlayback } from "/home/coxaexs/.cache/fx-web-main/app/components/voice-stage/tiles";
+import { SubtitlePicker } from "/home/coxaexs/.cache/fx-web-main/app/components/watch-subtitles";
+import { VoiceConnectionModal } from "/home/coxaexs/.cache/fx-web-main/app/components/chat/voice-connection-modal";
+import { I18nProvider } from "/home/coxaexs/.cache/fx-web-main/app/lib/i18n-context";
+import { subscribeTuneIn, tuneInChanged, tuneInVersion, tunedWatch, watchingParty } from "/home/coxaexs/.cache/fx-web-main/app/lib/tune-in";
+import { watchPosition, type WatchState } from "/home/coxaexs/.cache/fx-web-main/lib/lounge-shared";
 
 type Init = { roomId: string; theme: string; locale: string };
-type Shared = { watch: WatchState | null; clockOffset: number; deafened: boolean; mode?: "tile" | "focus"; viewers?: string[]; latency?: { rttMs: number; jitterMs: number; packetLoss: number; quality: "excellent" | "good" | "poor" }; theater?: boolean; full?: boolean; delayMs?: number };
+type Shared = { watch: WatchState | null; clockOffset: number; deafened: boolean; mode?: "tile" | "focus"; viewers?: string[]; latency?: { rttMs: number; jitterMs: number; packetLoss: number; quality: "excellent" | "good" | "poor" }; theater?: boolean; full?: boolean; delayMs?: number; host?: string; region?: string | null; regions?: { id: string; name: string }[] };
 const post = (message: Record<string, unknown>) => {
   try {
     (window as any).webkit?.messageHandlers?.hoffle?.postMessage(JSON.stringify(message));
@@ -126,7 +128,7 @@ function Bridge() {
               h("span", null, shared.latency?.rttMs ? `${Math.round(shared.latency.rttMs)}ms` : "—")),
             latencyOpen && h(VoiceConnectionModal, {
               onClose: () => setLatencyOpen(false), latency: shared.latency, micSettings: { delayMs: shared.delayMs ?? 0 },
-              serverNodeName: "c-ams08-f0224067", isSfu: true, defaultTab: "voice", className: "absolute top-full mt-2 right-0 z-50 shadow-2xl",
+              serverNodeName: shared.host ?? "", voiceRegion: shared.region ?? undefined, voiceRegions: shared.regions ?? [], onSwitchRegion: async (id: string) => { post({ t: "region", id }); }, isSfu: true, defaultTab: "voice", className: "absolute top-full mt-2 right-0 z-50 shadow-2xl",
             })),
           !shared.full && h("button", {
             type: "button", className: `voice-focus-full ${shared.theater ? "active" : ""}`,
@@ -169,7 +171,7 @@ window.addEventListener("error", (event) => post({ t: "error", message: String(e
 // Drawn once the styles are in, so nothing transitions from the default look.
 void Promise.race([styles, new Promise((resolve) => setTimeout(resolve, 4000))]).then(() => createRoot(document.getElementById("root")!).render(h(Bridge)));
 JS
-cd ~/huddle && NODE_PATH=$HOME/huddle/node_modules node_modules/.bin/esbuild ~/.cache/fx-bundle/watch-entry.tsx --bundle --format=iife --target=es2020 --jsx=automatic --minify --define:process.env.NODE_ENV=\"production\" --tsconfig=tsconfig.json --loader:.png=dataurl --loader:.svg=dataurl --log-level=error --outfile=$HOME/.cache/fx-bundle/watch.js'
+cd ~/.cache/fx-web-main && NODE_PATH=$HOME/huddle/node_modules $HOME/huddle/node_modules/.bin/esbuild ~/.cache/fx-bundle/watch-entry.tsx --bundle --format=iife --target=es2020 --jsx=automatic --minify --define:process.env.NODE_ENV=\"production\" --tsconfig=tsconfig.json --loader:.png=dataurl --loader:.svg=dataurl --log-level=error --outfile=$HOME/.cache/fx-bundle/watch.js'
 js=$(ssh -o ClearAllForwardings=yes home 'cat ~/.cache/fx-bundle/watch.js')
 {
   print -r -- '<!doctype html><html data-theme="cozy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'

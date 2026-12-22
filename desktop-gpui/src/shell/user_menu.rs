@@ -123,6 +123,7 @@ impl Shell {
             }
         }
         self.apply_spatial_gains(&mut gains);
+        self.apply_table_gains(&mut gains);
         self.voice.send(crate::voice::VoiceCmd::Volumes(gains));
     }
 

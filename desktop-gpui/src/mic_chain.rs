@@ -833,6 +833,7 @@ pub fn measure_voice(samples: &[f32], rate: u32) -> (u32, u32, f32) {
             continue;
         }
         let (mut best, mut best_lag) = (0f32, 0usize);
+        let mut scores = Vec::with_capacity(max_lag - min_lag + 1);
         for lag in min_lag..=max_lag {
             let (mut sum, mut a, mut b) = (0f32, 0f32, 0f32);
             for i in 0..N - lag {
@@ -841,10 +842,19 @@ pub fn measure_voice(samples: &[f32], rate: u32) -> (u32, u32, f32) {
                 b += frame[i + lag] * frame[i + lag];
             }
             let r = sum / (a * b).max(1e-12).sqrt();
+            scores.push(r);
             if r > best {
                 best = r;
                 best_lag = lag;
             }
+        }
+        // A steady voice matches itself at two and three periods too: the shortest lag nearly as good
+        // as the best is the pitch, not an octave below it (the top of that first hump).
+        if let Some(mut i) = scores.iter().position(|&r| r >= best * 0.95) {
+            while i + 1 < scores.len() && scores[i + 1] > scores[i] {
+                i += 1;
+            }
+            best_lag = min_lag + i;
         }
         if best > 0.6 && best_lag > 0 {
             pitches.push(rate as f32 / best_lag as f32);

@@ -196,6 +196,17 @@ impl Shell {
         window.focused(cx).is_some_and(|f| f != self.focus)
     }
 
+    /// HOFFLE_DEV_WHISPER (tests): latches onto the first other person, once.
+    pub(super) fn whisper_dev(&mut self, cx: &mut Context<Self>) {
+        if self.extras.whisper.target.is_some() {
+            return;
+        }
+        let first = self.call.as_ref().and_then(|c| self.rooms.get(&c.channel_id)).and_then(|l| l.iter().find(|p| p.id != self.me.id && !p.bot).map(|p| p.connection_id.clone()));
+        if let Some(c) = first {
+            self.whisper_latch(&c, cx);
+        }
+    }
+
     /// Leaving the call ends whatever whisper was running, with nothing left to wait for.
     pub(super) fn whisper_reset(&mut self) {
         self.extras.whisper = Whisper::default();

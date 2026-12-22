@@ -214,6 +214,19 @@ impl Client {
         Ok(response.into_body().read_to_vec()?)
     }
 
+    /// A picture's bytes (a cover through the image proxy, say); the cookie only goes to our server.
+    pub fn image_bytes(&self, path: &str) -> Result<Vec<u8>> {
+        let url = self.absolute(path);
+        let mut request = self.agent.get(&url);
+        if url.starts_with(&self.absolute(""))
+            && let Some(cookie) = self.cookie_header()
+        {
+            request = request.header("Cookie", &cookie);
+        }
+        let mut response = request.call().context("GET image")?;
+        Ok(response.body_mut().with_config().limit(8 * 1024 * 1024).read_to_vec()?)
+    }
+
     fn take_cookie(&self, response: &ureq::http::Response<ureq::Body>) {
         let mut changed = false;
         for value in response.headers().get_all("set-cookie") {
@@ -874,12 +887,20 @@ impl Client {
         Ok(())
     }
 
+    /// The voice servers a room can be set to.
+    pub fn voice_regions(&self) -> Result<Vec<crate::model::VoiceRegion>> {
+        let mut data: Value = self.get("/api/voice/regions")?;
+        Ok(serde_json::from_value(data["regions"].take())?)
+    }
+
     /// A LiveKit login for one voice room, tied to this app's hub connection id.
-    pub fn voice_token(&self, channel_id: &str, connection_id: &str) -> Result<VoiceToken> {
+    /// `region` asks for one voice server; None takes the room's setting.
+    pub fn voice_token(&self, channel_id: &str, connection_id: &str, region: Option<&str>) -> Result<VoiceToken> {
         let token: VoiceToken = self.get(&format!(
-            "/api/voice/token?channelId={}&connectionId={}",
+            "/api/voice/token?channelId={}&connectionId={}{}",
             encode(channel_id),
-            encode(connection_id)
+            encode(connection_id),
+            region.map(|r| format!("&region={}", encode(r))).unwrap_or_default()
         ))?;
         if !token.enabled {
             bail!("Voice is not set up on this Hoffle.");
@@ -911,6 +932,8 @@ pub struct VoiceToken {
     pub token: String,
     pub identity: String,
     pub region: Option<String>,
+    /// Every voice server this Hoffle has, by name.
+    pub regions: Vec<crate::model::VoiceRegion>,
 }
 
 fn signed_in_or_second_factor(reply: Value) -> Result<LoginOutcome> {

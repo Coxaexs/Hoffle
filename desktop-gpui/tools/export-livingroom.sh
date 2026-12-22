@@ -5,7 +5,7 @@
 # activities.html). The app shows it in a web view that covers the window, drawing only the stage's
 # box (src/shell/living_room.rs):
 #   window.__set({ roomId, connectionId, participants, speaking, deafened, nowPlaying, canProject,
-#                  serverId, clockOffset, theme, open })   (any of them, whenever they change)
+#                  serverId, clockOffset, theme, open, loungeLayout })   (any of them, whenever they change)
 #   window.__hub(payload)       (hub lounge, lounge-state, lounge-venue, lounge-shared, club, club-desk, club-fx)
 #   window.__dice(roll)         (a dice roll in the call: thrown onto the table at the tabletop)
 #   window.__setRect(x, y, w, h)
@@ -15,11 +15,15 @@ set -e
 here=${0:A:h}
 out=$here/../resources/web/livingroom.html
 mkdir -p ${out:h}
+# The web source is origin/main, copied to ~/.cache/fx-web-main on home.
+$here/fx-web-sync.sh
 ssh -o ClearAllForwardings=yes home 'mkdir -p ~/.cache/fx-bundle && cat > ~/.cache/fx-bundle/livingroom-entry.tsx <<"JS"
 import { createElement, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { LivingRoomView } from "/home/coxaexs/huddle/app/components/living-room";
-import { useLivingRoom, LOUNGE_EVENT } from "/home/coxaexs/huddle/app/hooks/use-living-room";
+import { LivingRoomView } from "/home/coxaexs/.cache/fx-web-main/app/components/living-room";
+import { useLivingRoom, LOUNGE_EVENT } from "/home/coxaexs/.cache/fx-web-main/app/hooks/use-living-room";
+
+import { syncLoungeLayout } from "/home/coxaexs/.cache/fx-web-main/app/lib/lounge-layout";
 
 type State = {
   roomId: string | null;
@@ -33,8 +37,9 @@ type State = {
   clockOffset: number;
   theme: string;
   open: boolean;
+  loungeLayout: string | null;
 };
-const EMPTY: State = { roomId: null, connectionId: null, participants: [], speaking: [], deafened: false, nowPlaying: null, canProject: false, serverId: null, clockOffset: 0, theme: "cozy", open: false };
+const EMPTY: State = { roomId: null, connectionId: null, participants: [], speaking: [], deafened: false, nowPlaying: null, canProject: false, serverId: null, clockOffset: 0, theme: "cozy", open: false, loungeLayout: null };
 const post = (message: Record<string, unknown>) => {
   try {
     (window as any).webkit?.messageHandlers?.hoffle?.postMessage(JSON.stringify(message));
@@ -49,6 +54,8 @@ function Bridge() {
   const [diceRoll, setDiceRoll] = useState<any>(null);
   api.set = (patch: Partial<State>) => setState((current) => ({ ...current, ...patch }));
   api.dice = setDiceRoll;
+  // The home this server chose (classic or an apartment), told on each render as the web shell does.
+  syncLoungeLayout(state.loungeLayout);
   // The theme the room dresses for (useRoomTheme reads data-custom-theme-id).
   useEffect(() => {
     const root = document.documentElement;
@@ -131,7 +138,7 @@ window.addEventListener("error", (event) => post({ t: "error", message: String(e
 window.addEventListener("unhandledrejection", (event) => post({ t: "error", message: String((event as PromiseRejectionEvent).reason) }));
 createRoot(document.getElementById("root")!).render(createElement(Bridge));
 JS
-cd ~/huddle && NODE_PATH=$HOME/huddle/node_modules node_modules/.bin/esbuild ~/.cache/fx-bundle/livingroom-entry.tsx --bundle --format=iife --target=es2020 --jsx=automatic --minify --define:process.env.NODE_ENV=\"production\" --tsconfig=tsconfig.json --loader:.png=dataurl --loader:.svg=dataurl --loader:.jpg=dataurl --loader:.glb=dataurl --loader:.wav=dataurl --loader:.mp3=dataurl --log-level=error --outfile=$HOME/.cache/fx-bundle/livingroom.js'
+cd ~/.cache/fx-web-main && NODE_PATH=$HOME/huddle/node_modules $HOME/huddle/node_modules/.bin/esbuild ~/.cache/fx-bundle/livingroom-entry.tsx --bundle --format=iife --target=es2020 --jsx=automatic --minify --define:process.env.NODE_ENV=\"production\" --tsconfig=tsconfig.json --loader:.png=dataurl --loader:.svg=dataurl --loader:.jpg=dataurl --loader:.glb=dataurl --loader:.wav=dataurl --loader:.mp3=dataurl --log-level=error --outfile=$HOME/.cache/fx-bundle/livingroom.js'
 js=$(ssh -o ClearAllForwardings=yes home 'cat ~/.cache/fx-bundle/livingroom.js')
 {
   print -r -- '<!doctype html><html data-theme="cozy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'

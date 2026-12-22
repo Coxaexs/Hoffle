@@ -115,6 +115,10 @@ impl Shell {
         let actor = message.user_id.as_ref().and_then(|id| self.member(id).or_else(|| self.member_anywhere(id)));
         let actor_name = actor.map(|m| m.display_name_or_name()).filter(|n| !n.is_empty()).unwrap_or_else(|| message.author.clone());
         let pinned_id = (kind == "system-pin").then(|| message.payload.as_ref().and_then(|p| p.get("messageId")).and_then(|v| v.as_str()).map(str::to_string)).flatten();
+        // canDelete (message-row.tsx): only the pin notice has the button; the message stays pinned.
+        let moderate = !self.home && self.my_permissions() & (1 << 2) != 0;
+        let mine = [&message.user_id, &message.sender_id].iter().any(|id| id.as_deref() == Some(self.me.id.as_str()));
+        let deletable = kind == "system-pin" && (mine || self.me.is_admin || moderate);
         let (icon, icon_color): (&str, Hsla) = match kind {
             "system-pin" => ("pin", muted),
             "system-group-leave" | "system-group-remove" => ("log-out", rgb(0xf23f43).into()),
@@ -129,11 +133,11 @@ impl Shell {
         if kind == "system-pin" {
             text.push_str(" pinned ");
             let start = text.len();
-            text.push_str("a message");
+            text.push_str("a\u{00a0}message");
             bold.push(start..text.len());
             text.push_str(" to this channel. See all ");
             let start = text.len();
-            text.push_str("pinned messages");
+            text.push_str("pinned\u{00a0}messages");
             bold.push(start..text.len());
             // The link is an inline-block button: the line may break right after it.
             text.push('\u{200b}');
@@ -163,7 +167,7 @@ impl Shell {
         // the time no longer fit after it (GPUI does not break at a zero-width space).
         if let Some(cut) = text.find('\u{200b}') {
             let head = &text[..cut];
-            let width = self.chat_panel_width(window) - px(2. + self.row_left(window) + self.row_right(window) + 38.);
+            let width = self.chat_panel_width(window) - px(2. + self.row_left(window) + self.row_right(window) + 38. + if deletable { 36. } else { 0. });
             let runs: Vec<gpui::TextRun> = {
                 let mut runs = Vec::new();
                 let mut at = 0;
@@ -233,8 +237,43 @@ impl Shell {
         .top_0()
         .left_0()
         .size_full();
+        let row = SharedString::from(format!("sysmsg-{}", message.id));
+        // `.system-message-delete`: a 24x20 trash after the text, there on hover.
+        let delete = deletable.then(|| {
+            let (id, group) = (message.id.clone(), SharedString::from(format!("sys-del-{}", message.id)));
+            div()
+                .id(group.clone())
+                .group(group.clone())
+                .flex_none()
+                .w(px(24.))
+                .h(px(20.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .invisible()
+                .group_hover(row.clone(), |s| s.visible())
+                .tooltip(ui::tooltip(crate::i18n::t("message.delete")))
+                .child(ui::icon("trash-2", 14., muted).group_hover(group, |s| s.text_color(rgb(0xed4245))))
+                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                    if event.modifiers().shift {
+                        this.delete_message(id.clone(), cx);
+                    } else {
+                        this.confirm = Some(super::context_menu::Confirm {
+                            title: crate::i18n::t("message.deleteConfirmTitle"),
+                            text: crate::i18n::t("message.deleteConfirmText"),
+                            ok: crate::i18n::t("common.delete"),
+                            cancel: crate::i18n::t("common.cancel"),
+                            action: super::context_menu::ConfirmAction::Delete(id.clone()),
+                        });
+                        cx.notify();
+                    }
+                }))
+        });
         div()
-            .id(SharedString::from(format!("sysmsg-{}", message.id)))
+            .id(row.clone())
+            .group(row)
             .w_full()
             .pt(px(4.))
             .pb(px(4.))
@@ -248,7 +287,9 @@ impl Shell {
             .text_color(muted)
             .hover(|s| s.bg(rgba(0x0000000f)))
             .child(div().flex_none().w(px(20.)).pt(px(2.)).flex().justify_center().child(ui::icon(icon, 15., icon_color)))
-            .child(div().relative().flex_1().min_w_0().child(paragraph).child(painter))
+            // `<p>` is only as wide as its words, so the button follows them.
+            .child(div().relative().when(!deletable, |d| d.flex_1()).min_w_0().child(paragraph).child(painter))
+            .children(delete)
             .into_any_element()
     }
 }

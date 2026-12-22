@@ -1468,12 +1468,20 @@ impl Shell {
     }
 
     /// The wink in flight, drawn every frame: starts a requested one, moves its view, ends it.
-    pub(in crate::shell) fn wink_overlay(&self, window: &Window) -> Option<AnyElement> {
+    pub(in crate::shell) fn wink_overlay(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         if let Some(id) = WINK_REQ.lock().unwrap().take() {
             WINK_VIEW.with(|v| *v.borrow_mut() = None);
             let ruffle = self.client.absolute("/hangout/ruffle/");
             let swf = self.client.absolute(&format!("/hangout/winks/{id}.swf"));
             if let Some(view) = crate::webview::wink_overlay(window, &ruffle, &swf, std::env::var_os("HOFFLE_DEV_MUTED").is_some()) {
+                // HOFFLE_DEV_MSN_WINK_SHOT=<png>: the view's own picture 3 s in (the window snapshot lacks web views).
+                if let Ok(path) = std::env::var("HOFFLE_DEV_MSN_WINK_SHOT") {
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(Duration::from_secs(3)).await;
+                        this.update(cx, |_, _| WINK_VIEW.with(|v| if let Some((view, _)) = v.borrow().as_ref() { view.snapshot(&path) })).ok();
+                    })
+                    .detach();
+                }
                 WINK_VIEW.with(|v| *v.borrow_mut() = Some((view, Instant::now())));
                 *WINK.lock().unwrap() = None;
             }

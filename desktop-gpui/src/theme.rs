@@ -752,6 +752,7 @@ pub fn selected_row() -> Option<(gpui::Background, Rgba, f32, Option<Rgba>, f32,
         "zombie" => Some((g(rgb(0x9ad53b), 0.24, rgb(0x9ad53b), 0.03), rgb(0x9ad53b), 3., Some(rgb(0xf0f7e4)), 12., false)),
         "sunset" => Some((g(rgb(0xffa25e), 0.22, rgb(0xff5e62), 0.08), rgb(0xffa25e), 2., None, 12., false)),
         "dark-academia" => Some((g(rgb(0x9b3030), 0.28, rgb(0x9b3030), 0.06), rgb(0x9b3030), 3., None, 12., true)),
+        "star-wars" => Some((g(rgb(0x39a7ff), 0.2, rgb(0x39a7ff), 0.04), rgb(0x39a7ff), 0., Some(rgb(0xf2f8ff)), 12., false)),
         "matrix" => Some((gpui::Background::from(Rgba { a: 0.14, ..rgb(0x00ff66) }), rgb(0x00ff66), 2., Some(rgb(0xd8ffe4)), 2., false)),
         _ => None,
     }
@@ -769,4 +770,31 @@ pub fn gilt_rule() -> gpui::Div {
         .h(gpui::px(3.))
         .child(gpui::div().absolute().left_0().right_0().top_0().h(gpui::px(1.)).bg(gilt))
         .child(gpui::div().absolute().left_0().right_0().bottom_0().h(gpui::px(1.)).bg(gilt))
+}
+
+/// star-wars.css `.channel.selected::before/::after`: a lightsaber along the open row's bottom edge, a
+/// ridged hilt at the left and a humming blade (ignition is not drawn). Add it to a relative row.
+pub fn lightsaber() -> gpui::Div {
+    use gpui::prelude::*;
+    let glow = |c: u32, a: f32, blur: f32| gpui::BoxShadow { color: gpui::Hsla::from(Rgba { a, ..rgb(c) }), offset: gpui::point(gpui::px(0.), gpui::px(0.)), blur_radius: gpui::px(blur), spread_radius: gpui::px(0.) };
+    let grip = gpui::div()
+        .absolute()
+        .left(gpui::px(5.))
+        .bottom_0()
+        .w(gpui::px(18.))
+        .h(gpui::px(5.))
+        .rounded(gpui::px(1.5))
+        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(rgb(0xe2e6ee), 0.), gpui::linear_color_stop(rgb(0x4a505c), 1.)))
+        // repeating-linear-gradient(90deg, transparent 0 3px, black 45% 3px 4px)
+        .children((0..4).map(|i| gpui::div().absolute().top_0().bottom_0().left(gpui::px(3. + 4. * i as f32)).w(gpui::px(1.)).bg(gpui::hsla(0., 0., 0., 0.45))));
+    let blade = gpui::div()
+        .absolute()
+        .left(gpui::px(23.))
+        .right(gpui::px(8.))
+        .bottom(gpui::px(1.5))
+        .h(gpui::px(2.))
+        .rounded_r(gpui::px(2.))
+        .bg(rgb(0xeaf6ff))
+        .shadow(vec![glow(0xeaf6ff, 1., 2.), glow(0x39a7ff, 1., 6.), glow(0x39a7ff, 0.7, 14.)]);
+    gpui::div().absolute().top_0().left_0().size_full().child(grip).child(blade)
 }

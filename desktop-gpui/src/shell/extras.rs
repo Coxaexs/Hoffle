@@ -87,6 +87,7 @@ pub(super) struct Extras {
     conn_dev: bool,
     pub(super) conn: super::conn_modal::ConnModal,
     pub(super) whisper: super::whisper::Whisper,
+    pub(super) lab: super::voice_lab::VoiceLab,
     mic: Option<crate::mic_test::MicTest>,
     mic_level: f32,
     mic_error: String,
@@ -131,6 +132,7 @@ impl Extras {
             conn_dev: false,
             conn: Default::default(),
             whisper: Default::default(),
+            lab: Default::default(),
             mic: None,
             mic_level: -80.,
             mic_error: String::new(),
@@ -334,6 +336,11 @@ impl Shell {
             self.extras.conn_dev = true;
             self.conn_modal_toggle(cx);
         }
+        self.relay_tick(cx);
+        // Development: HOFFLE_DEV_WHISPER=1 keeps whispering to the first other person once in a call.
+        if std::env::var_os("HOFFLE_DEV_WHISPER").is_some() && self.call.as_ref().is_some_and(|c| matches!(c.state, super::CallState::Connected)) {
+            self.whisper_dev(cx);
+        }
         // Development: HOFFLE_DEV_DMOVE=1 opens the Discord-move dialog on made-up numbers.
         if std::env::var_os("HOFFLE_DEV_DMOVE").is_some() && self.extras.dmove.is_none() && !self.servers.is_empty() && !self.extras.dmove_dev {
             self.extras.dmove_dev = true;
@@ -507,6 +514,7 @@ impl Shell {
 
     /// The settings page closed: nothing keeps listening.
     pub(super) fn stop_mic_test(&mut self) {
+        self.voice_lab_stop();
         self.extras.mic = None;
         self.extras.mic_level = -80.;
     }

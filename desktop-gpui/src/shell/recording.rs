@@ -1044,8 +1044,10 @@ impl Shell {
         banner = if red {
             banner.bg(gpui::linear_gradient(90., gpui::linear_color_stop(rgba(0x9a1f29f0), 0.), gpui::linear_color_stop(rgba(0x371b20f5), 1.)))
         } else {
-            banner.bg(mix(Theme::panel(), 0.92, gpui::black()))
+            // `.recording-room-banner:not(.live)`: no bar, small words at the right.
+            banner.min_h(px(0.)).pt(px(6.)).pb(px(0.)).border_b_0().justify_end().text_size(px(12.5)).line_height(px(18.75))
         };
+        let plain = |id: &'static str, color: Hsla| plain(id, color).when(!red, |d| d.text_size(px(12.5)).line_height(px(18.75)).h(px(20.)));
         match state.filter(|_| !hidden) {
             Some(state) => {
                 let label = match state.status.as_str() {
@@ -1121,7 +1123,7 @@ impl Shell {
                 }
                 if my_consent.is_none_or(|c| c.decision == "accepted") && red && people.iter().any(|p| p.id == me) {
                     banner = banner.child(
-                        plain("rec-withdraw-btn", rgb(0xffd3d7))
+                        plain("rec-withdraw-btn", rgb(0xffd3d7).into())
                             .bg(rgba(0x63161fe6))
                             .border_1()
                             .border_color(rgba(0xff7e8b66))
@@ -1151,9 +1153,21 @@ impl Shell {
                 let _ = busy;
             }
             None if can => {
+                let strong: Hsla = Theme::ink().into();
                 banner = banner.child(
-                    plain("rec-record-btn", ink)
-                        .child(ui::icon("circle", 15., ink))
+                    div()
+                        .id("rec-record-btn")
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(8.))
+                        .py(px(4.))
+                        .rounded(px(8.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .cursor_pointer()
+                        .hover(move |s| s.text_color(strong).bg(strong.opacity(0.08)))
+                        .child(div().flex_none().size(px(9.)).rounded_full().bg(rgb(0xe5484d)))
                         .child(t("rec.recordSession"))
                         .on_click(cx.listener(|this, _, window, cx| this.rec_open_setup(window, cx))),
                 );
@@ -1188,12 +1202,12 @@ impl Shell {
                                 .child(div().font_weight(FontWeight::BOLD).text_size(px(16.)).line_height(px(24.)).child(t("rec.consentTitle")))
                                 .child(div().mt(px(3.)).text_size(px(13.)).line_height(px(19.5)).text_color(rgb(0xcfc6b3)).whitespace_normal().child(tv("rec.consentBody", &[("title", &state.title)]))),
                         )
-                        .child(plain("rec-consent-yes", rgb(0xf7f0dd)).child(t("rec.iConsent")).on_click(cx.listener(|this, _, _, cx| {
+                        .child(self::plain("rec-consent-yes", rgb(0xf7f0dd)).child(t("rec.iConsent")).on_click(cx.listener(|this, _, _, cx| {
                             if !this.rec.busy {
                                 this.rec_act("consent", json!({ "decision": "accepted" }), cx);
                             }
                         })))
-                        .child(plain("rec-consent-no", gpui::white()).bg(rgb(DANGER_BG)).child(t("rec.decline")).on_click(cx.listener(|this, _, _, cx| {
+                        .child(self::plain("rec-consent-no", gpui::white()).bg(rgb(DANGER_BG)).child(t("rec.decline")).on_click(cx.listener(|this, _, _, cx| {
                             if !this.rec.busy {
                                 this.rec_act("consent", json!({ "decision": "declined" }), cx);
                             }

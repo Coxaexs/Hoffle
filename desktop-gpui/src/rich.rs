@@ -23,6 +23,17 @@ pub struct Wrap<'a> {
     pub size: Pixels,
 }
 
+/// Opens the card of someone named with `@` (message-body.tsx onMention).
+pub type OnMention = Rc<dyn Fn(String, &mut Window, &mut App)>;
+
+thread_local! {
+    static ON_MENTION: std::cell::RefCell<Option<OnMention>> = Default::default();
+}
+
+pub fn set_on_mention(open: OnMention) {
+    ON_MENTION.with(|m| *m.borrow_mut() = Some(open));
+}
+
 pub fn ui_font(size: f32) -> (Font, Pixels) {
     (font(crate::theme::ui_font()), px(size))
 }
@@ -132,8 +143,14 @@ fn line_wrapped(
         .w_full()
         .children(painter)
         .child(
-            InteractiveText::new(SharedString::from(id.to_string()), styled).on_click(ranges, move |ix, _, cx| {
+            InteractiveText::new(SharedString::from(id.to_string()), styled).on_click(ranges, move |ix, window, cx| {
                 if let Some(url) = urls.get(ix) {
+                    if let Some(name) = url.strip_prefix("mention:") {
+                        if let Some(open) = ON_MENTION.with(|m| m.borrow().clone()) {
+                            open(name.to_string(), window, cx);
+                        }
+                        return;
+                    }
                     match (url.strip_prefix("channel:"), &on_channel) {
                         (Some(id), Some(open)) => open(id.to_string(), cx),
                         (Some(_), None) => {}
@@ -322,6 +339,18 @@ impl Look {
                 self.background = Some(lavender.opacity(if me { 0.40 } else { 0.22 }));
                 self.color = Some(lavender);
                 self.weight = Some(FontWeight::SEMIBOLD);
+            }
+            // `.mention-everyone`
+            Span::Everyone => {
+                let amber: Hsla = gpui::rgb(0xf59e0b).into();
+                self.background = Some(amber.opacity(0.22));
+                self.color = Some(gpui::rgb(0xfbbf24).into());
+            }
+            // `.mention-role`: the role's colour on 18% of itself.
+            Span::Role(c) => {
+                let color: Hsla = gpui::rgb(c).into();
+                self.background = Some(color.opacity(0.18));
+                self.color = Some(color);
             }
             Span::Color(c) => self.color = Some(gpui::rgb(c).into()),
             // `.fx-highlight`: the soft highlighter colour with dark text on it.

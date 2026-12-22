@@ -654,7 +654,7 @@ impl gpui::Render for Shell {
             && !self.players.get(&room).is_some_and(|p| p["track"]["id"] == "qa1")
         {
             let now = self.hub_now();
-            let t = |id: &str, title: &str, artist: &str, dur: f64| serde_json::json!({ "id": id, "title": title, "artist": artist, "thumbnail": null, "duration": dur, "audioUrl": "", "pageUrl": null, "requestedBy": "claude-listener" });
+            let t = |id: &str, title: &str, artist: &str, dur: f64| serde_json::json!({ "id": id, "title": title, "artist": artist, "thumbnail": std::env::var("HOFFLE_DEV_PLAYER_ART").ok(), "duration": dur, "audioUrl": "", "pageUrl": null, "requestedBy": "claude-listener" });
             self.players.insert(room.clone(), serde_json::json!({ "channelId": room, "track": t("qa1", "Midnight City", "M83", 243.), "queue": [t("qa2", "Strobe", "deadmau5", 637.), t("qa3", "Intro", "The xx", 128.)], "history": [], "paused": true, "positionMs": 61000, "updatedAt": now, "volume": 100, "loop": "off" }));
             // HOFFLE_DEV_NP=1: a now-playing card and a lyrics card for that song at the end of the open channel.
             if std::env::var_os("HOFFLE_DEV_NP").is_some() {
@@ -1185,7 +1185,7 @@ impl gpui::Render for Shell {
             .when(self.widgets_customizing(), |d| d.pb(px(280.)))
             .children(self.render_backdrop_fx(window, cx))
             .children(panels)
-            .children(self.wink_overlay(window))
+            .children(self.wink_overlay(window, cx))
             .children(self.render_panel(window, cx))
             .children(self.render_user_menu(window, cx))
             .children(self.render_group_menu(window, cx))
@@ -1220,6 +1220,7 @@ impl gpui::Render for Shell {
             .children(self.render_theme_preview(cx))
             .children(self.render_prompts(window, cx))
             .children(self.render_stage_full(window, cx))
+            .children(self.render_watch_hover(window, cx))
             .children(self.render_group_dialog(window, cx))
             .children(self.render_invite(window, cx))
             .children(self.render_server_settings(window, cx))
@@ -1227,6 +1228,7 @@ impl gpui::Render for Shell {
             .children(self.render_tabletop_dock(cx))
             .children(self.render_help(window, cx))
             .children(self.render_role_picker(window, cx))
+            .children(self.render_table_audio(window, cx))
             .children(self.render_welcome_gate(window, cx))
             .children(self.render_second_screen(window, cx))
             .children(self.render_party_stash(window, cx))

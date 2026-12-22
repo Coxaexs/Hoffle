@@ -508,3 +508,74 @@ pub(super) fn paint_flow_edge(bounds: gpui::Bounds<gpui::Pixels>, stops: &[(Rgba
     }
     window.request_animation_frame();
 }
+
+/// The host overlays that follow the pointer: `.pst-glare` (tilt cards, while pointed at) and
+/// `.pst-foil` (holo cards: drifting on its own, brighter and under the pointer while pointed at).
+/// The web blends them (overlay, colour dodge); here they are thin washes of the same colours.
+/// The tilt itself is a 3D transform, which GPUI does not have.
+pub(super) fn paint_sheen(bounds: gpui::Bounds<gpui::Pixels>, foil: bool, glare: bool, window: &mut gpui::Window) {
+    let mouse = window.mouse_position();
+    let over = bounds.contains(&mouse);
+    let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+    if w < 1. || h < 1. {
+        return;
+    }
+    // --mx/--my as fractions of the card.
+    let (mx, my) = (f32::from(mouse.x - bounds.origin.x) / w, f32::from(mouse.y - bounds.origin.y) / h);
+    let at = |x: f32, y: f32, bw: f32, bh: f32| gpui::Bounds::new(gpui::point(bounds.origin.x + px(x), bounds.origin.y + px(y)), gpui::size(px(bw), px(bh)));
+    window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+        if foil {
+            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            let t = START.get_or_init(std::time::Instant::now).elapsed().as_secs_f32() / 10.;
+            // pstFoil: 10s there and back.
+            let drift = 1. - (t.rem_euclid(2.) - 1.).abs();
+            let (fx, fy) = if over { (mx, my) } else { (drift, drift) };
+            // background-size 260%, placed like background-position.
+            let (bw, bh) = (w * 2.6, h * 2.6);
+            let _ = window.paint_image(at((w - bw) * fx, (h - bh) * fy, bw, bh), gpui::Corners::default(), sheen_picture(true, over), 0, false);
+            if !over {
+                window.request_animation_frame();
+            }
+        }
+        if over && (glare || foil) {
+            // radial-gradient at the pointer, to 56% of the farthest corner.
+            let r = (mx.max(1. - mx) * w).hypot(my.max(1. - my) * h);
+            let _ = window.paint_image(at(mx * w - r, my * h - r, 2. * r, 2. * r), gpui::Corners::default(), sheen_picture(false, false), 0, false);
+        }
+    });
+}
+
+/// The two pictures the sheen is painted from, small and stretched: the foil's stripes, and the
+/// white spot.
+fn sheen_picture(foil: bool, strong: bool) -> std::sync::Arc<gpui::RenderImage> {
+    static CACHE: std::sync::OnceLock<[std::sync::Arc<gpui::RenderImage>; 3]> = std::sync::OnceLock::new();
+    let all = CACHE.get_or_init(|| {
+        let make = |f: &dyn Fn(f32, f32) -> [f32; 4]| {
+            const N: u32 = 256;
+            let img = image::RgbaImage::from_fn(N, N, |x, y| {
+                let [r, g, b, a] = f(x as f32 / (N - 1) as f32, y as f32 / (N - 1) as f32);
+                image::Rgba([b as u8, g as u8, r as u8, (a * 255.) as u8])
+            });
+            std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(img)]))
+        };
+        // repeating-linear-gradient(115deg, …): five colours in each 30% of the line.
+        let stops: [[f32; 4]; 7] = [[255., 130., 210., 0.], [255., 140., 220., 0.6], [255., 228., 140., 0.6], [140., 255., 205., 0.6], [140., 210., 255., 0.6], [200., 150., 255., 0.6], [255., 140., 220., 0.]];
+        let stripes = |alpha: f32| {
+            move |x: f32, y: f32| {
+                let (sin, cos) = 115f32.to_radians().sin_cos();
+                let along = ((x - 0.5) * sin - (y - 0.5) * cos) / (sin.abs() + cos.abs()) + 0.5;
+                let k = (along.rem_euclid(0.3) / 0.05).min(5.999);
+                let (a, b, f) = (stops[k as usize], stops[k as usize + 1], k.fract());
+                let mix = |i: usize| a[i] + (b[i] - a[i]) * f;
+                [mix(0), mix(1), mix(2), mix(3) * alpha]
+            }
+        };
+        let spot = |x: f32, y: f32| {
+            let d = ((x - 0.5).hypot(y - 0.5) * 2.) / 0.56;
+            let a = if d < 0.5 { 0.14 - 0.2 * d } else { (0.04 * (1. - d) * 2.).max(0.) };
+            [255., 255., 255., a]
+        };
+        [make(&stripes(0.16)), make(&stripes(0.28)), make(&spot)]
+    });
+    all[if foil { strong as usize } else { 2 }].clone()
+}

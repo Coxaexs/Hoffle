@@ -1,6 +1,6 @@
 //! components/chat/voice-connection-modal.tsx, voice tab: the mini voice bar's signal button opens
 //! a Discord-style card with the ping graph, the stats, the audio delay and the debug panel. The
-//! stream tab and the region switch need the stage and the relay, which are not wired here.
+//! stream tab needs the stage, which is not wired here.
 
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -19,6 +19,10 @@ pub(super) struct ConnModal {
     pub below: bool,
     sampling: bool,
     debug: bool,
+    pub(super) switching: bool,
+    /// The screen share the card was opened on (its connection id): adds the Stream tab.
+    pub(super) stream: Option<String>,
+    pub(super) stream_tab: bool,
     copied: Option<Instant>,
     /// (ping ms, "h:mm PM"), a sample every 3 s, newest last.
     history: Vec<(u32, String)>,
@@ -78,22 +82,12 @@ impl Shell {
         let jitter = crate::voice::JITTER_X10.load(Ordering::Relaxed) as f32 / 10.;
         let loss = crate::voice::LOSS_X10.load(Ordering::Relaxed) as f32 / 10.;
         let avg = if m.history.is_empty() { current } else { (m.history.iter().map(|h| h.0 as f64).sum::<f64>() / m.history.len() as f64).round() as u32 };
-        let region = self.call.as_ref().and_then(|c| c.region.clone());
-        let node = match region.as_deref() {
-            Some("de") => "c-fra02-de-oracle (130.61.25.137)",
-            Some(_) => "c-ams08-nl-optiplex (livekit.hoffle.online)",
-            None => "c-ams08-f0224067",
-        };
-        let title = match region.as_deref() {
-            Some("de") => t("voice.conn.regionDe"),
-            Some(_) => t("voice.conn.regionNl"),
-            None => node.to_string(),
-        };
-        let badge = match region.as_deref() {
-            Some("de") => t("voice.conn.oracleCloud"),
-            Some(_) => t("voice.conn.homeServer"),
-            None => "SFU".to_string(),
-        };
+        let region = self.call_region();
+        let node = self.call.as_ref().map(|c| c.host.clone()).unwrap_or_default();
+        let title = region.map(super::voice_regions::label).unwrap_or_else(|| node.clone());
+        let badge = "SFU".to_string();
+        let switch = self.call.as_ref().and_then(|c| super::voice_regions::next(&c.regions, c.region.as_deref())).map(|r| (r.id.clone(), super::voice_regions::label(r)));
+        let switching = m.switching;
         let delay = super::settings::load_mic().delay_ms;
         let ms = |v: u32| if v > 0 { format!("{v} ms") } else { "—".to_string() };
         let stat = |label: String, value: String| {
@@ -200,7 +194,7 @@ impl Shell {
         info = info
             .child(
                 div().pb(px(4.)).mb(px(8.)).border_b_1().border_color(rgba(0xffffff0d)).child(
-                    div()
+                    div().flex().items_center().justify_between().gap(px(8.)).child(div().min_w_0()
                         .child(
                             div()
                                 .flex()
@@ -212,7 +206,29 @@ impl Shell {
                                 .child(title)
                                 .child(div().px(px(6.)).py(px(2.)).rounded(px(4.)).bg(rgba(0xffffff1a)).text_size(px(10.)).font_family(MONO_FONT).font_weight(FontWeight::NORMAL).text_color(rgba(0xffffffb3)).child(badge)),
                         )
-                        .child(div().text_size(px(11.)).line_height(px(16.5)).font_family(MONO_FONT).text_color(rgba(0xffffff66)).child(node)),
+                        .child(div().text_size(px(11.)).line_height(px(16.5)).font_family(MONO_FONT).text_color(rgba(0xffffff66)).child(node.clone())))
+                        .children(switch.map(|(id, name)| {
+                            div()
+                                .id("conn-switch")
+                                .flex_none()
+                                .px(px(10.))
+                                .py(px(4.))
+                                .rounded(px(4.))
+                                .bg(rgb(0x5865f2))
+                                .hover(|s| s.bg(rgb(0x4752c4)))
+                                .when(switching, |d| d.opacity(0.5))
+                                .cursor_pointer()
+                                .text_size(px(12.))
+                                .line_height(px(16.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(0xffffff))
+                                .child(if switching { t("voice.conn.switching") } else { tv("voice.conn.switchTo", &[("target", &name)]) })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if !this.extras.conn.switching {
+                                        this.switch_voice_region(id.clone(), cx);
+                                    }
+                                }))
+                        })),
                 ),
             )
             .child(div().flex().flex_col().gap(px(4.)).child(stat(t("voice.conn.avgPing"), ms(avg))).child(stat(t("voice.conn.lastPing"), ms(current))).child(stat(t("voice.conn.packetLoss"), format!("{loss:.1}%"))))
@@ -298,6 +314,103 @@ impl Shell {
                 }))),
         );
 
+        // `.connection-tab`: the Stream tab is there for a screen share (streamStats).
+        let on_stream = m.stream.is_some() && m.stream_tab;
+        let tab = |id: &'static str, label: String, on: bool, stream: bool, cx: &mut Context<Self>| {
+            div()
+                .id(id)
+                .relative()
+                .pb(px(8.))
+                .text_size(px(14.))
+                .line_height(px(21.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(if on { rgb(0xffffff) } else { rgb(0x949ba4) })
+                .cursor_pointer()
+                .child(label)
+                .when(on, |d| d.child(div().absolute().bottom(px(-1.)).left_0().right_0().h(px(2.)).rounded_t(px(2.)).bg(rgb(0x5865f2))))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.extras.conn.stream_tab = stream;
+                    cx.notify();
+                }))
+        };
+        let tabs = div()
+            .flex()
+            .gap(px(16.))
+            .child(tab("conn-tab-voice", t("voice.conn.tabVoice"), !on_stream, false, cx))
+            .children(m.stream.is_some().then(|| tab("conn-tab-stream", t("voice.conn.tabStream"), on_stream, true, cx)));
+        // Stream Stats View: what the web shows for the share (it has no measured bitrate either).
+        let stream_view = on_stream.then(|| {
+            let connection = m.stream.clone().unwrap_or_default();
+            let viewers = self
+                .call
+                .as_ref()
+                .and_then(|c| self.rooms.get(&c.channel_id))
+                .and_then(|p| p.iter().find(|p| p.connection_id == connection))
+                .map_or(0, |p| p.screen_viewers.len());
+            // voice.screenQuality: what this app would share at.
+            let quality = format!("{}p{}", self.share.height, self.share.fps);
+            let row = |l: String, v: String, green: bool| {
+                div()
+                    .flex()
+                    .justify_between()
+                    .text_size(px(13.))
+                    .line_height(px(17.5))
+                    .child(div().text_color(rgb(0x949ba4)).font_weight(FontWeight::MEDIUM).child(l))
+                    .child(div().text_color(if green { rgb(0x34d399) } else { rgb(0xf2f3f5) }).font_weight(FontWeight::BOLD).child(v))
+            };
+            div()
+                .px(px(16.))
+                .py(px(14.))
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .bg(rgb(0x2b2d31))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(0xffffff))
+                        .child(t("voice.conn.streamPerf"))
+                        .child(div().px(px(8.)).py(px(2.)).rounded_full().bg(rgba(0x10b98133)).text_size(px(11.)).text_color(rgb(0x34d399)).child(t("voice.conn.liveBadge"))),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(row(t("voice.conn.resolution"), quality, false))
+                        .child(row(t("voice.conn.streamLatency"), ms(current), false))
+                        .child(row(t("voice.conn.bitrate"), "4,500 kbps".into(), false))
+                        .child(row(t("voice.conn.viewers"), crate::i18n::tc("voice.conn.watchingCount", viewers as i64, &[]), true))
+                        .child(row(t("voice.conn.videoCodec"), t("voice.conn.videoCodecVal"), false)),
+                )
+                .child(
+                    div()
+                        .mt(px(2.))
+                        .px(px(10.))
+                        .py(px(8.))
+                        .rounded(px(8.))
+                        .bg(rgba(0x00000033))
+                        .border_1()
+                        .border_color(rgba(0xffffff0f))
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(div().flex().justify_between().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::SEMIBOLD).text_color(rgba(0xffffffe6)).child(t("voice.conn.syncDelay")).child(div().font_family(MONO_FONT).font_weight(FontWeight::BOLD).text_color(rgb(0x5865f2)).child(format!("{delay} ms"))))
+                        .child(self.conn_slider(delay, cx))
+                        .child(div().flex().justify_between().text_size(px(9.)).line_height(px(13.5)).font_family(MONO_FONT).text_color(rgba(0xffffff66)).child(t("voice.conn.realTimeZero")).child("1000 ms").child("2000 ms")),
+                )
+                .child(div().flex().mt(px(4.)).child(button("conn-diag", if copied { "check" } else { "upload" }, if copied { t("voice.conn.logsCopied") } else { t("voice.conn.diagLogs") }, false).on_click(cx.listener(move |this, _, _, cx| {
+                    let report = serde_json::json!({ "timestamp": chrono::Utc::now().to_rfc3339(), "currentPingMs": crate::voice::PING_MS.load(Ordering::Relaxed), "audioDelayMs": super::settings::load_mic().delay_ms });
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(serde_json::to_string_pretty(&report).unwrap_or_default()));
+                    this.extras.conn.copied = Some(Instant::now());
+                    cx.notify();
+                }))))
+        });
+
         let card = div()
             .id("conn-modal")
             .absolute()
@@ -323,14 +436,17 @@ impl Shell {
                     .px(px(16.))
                     .border_b_1()
                     .border_color(rgba(0xffffff14))
-                    .child(div().relative().pb(px(8.)).text_size(px(14.)).line_height(px(21.)).font_weight(FontWeight::BOLD).text_color(rgb(0xffffff)).child(t("voice.conn.tabVoice")).child(div().absolute().bottom(px(-1.)).left_0().right_0().h(px(2.)).rounded_t(px(2.)).bg(rgb(0x5865f2))))
+                    .child(tabs)
                     .child(
                         div().id("conn-x").mt(px(-6.)).mr(px(-4.)).p(px(4.)).rounded(px(4.)).cursor_pointer().hover(|s| s.bg(rgba(0xffffff14))).child(ui::icon("x", 16., rgb(0x949ba4))).on_click(cx.listener(|this, _, _, cx| {
                             this.extras.conn.open = false;
                             cx.notify();
                         })),
                     ),
-            )
+            );
+        let card = match stream_view {
+            Some(view) => card.child(view),
+            None => card
             .child(
                 div()
                     .px(px(16.))
@@ -358,8 +474,8 @@ impl Shell {
                     .text_color(rgb(0x23a55a))
                     .child(ui::icon("shield-check", 14., rgb(0x34d399)))
                     .child(t("voice.conn.encrypted")),
-            );
-        let _ = tv;
+            ),
+        };
         Some(gpui::deferred(card).with_priority(900).into_any_element())
     }
 

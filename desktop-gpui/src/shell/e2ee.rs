@@ -204,26 +204,26 @@ impl Shell {
         let bundle = state.bundles.get(channel)?;
         let needs_restore = state.status.as_ref().is_some_and(|s| s.has_backup && !s.matches_this_device);
         let ready = bundle.ready;
-        let emerald = rgb(0x34d399);
         let channel = channel.to_string();
+        // Quiet muted words, not a pill; ink on hover, fainter while the keys are pending.
         let pill = div()
             .id("dm-e2ee-badge")
+            .group("dm-e2ee-badge")
             .flex_none()
             .flex()
             .items_center()
             .gap(px(4.))
-            .px(px(8.))
-            .py(px(2.))
-            .rounded_full()
-            .border_1()
-            .text_size(px(11.))
-            .line_height(px(16.5))
+            .px(px(4.))
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .font_weight(FontWeight::MEDIUM)
             .whitespace_nowrap()
             .cursor_pointer()
-            .when(ready, |d| d.font_weight(FontWeight::SEMIBOLD).bg(Hsla::from(rgb(0x10b981)).opacity(0.15)).text_color(emerald).border_color(Hsla::from(rgb(0x10b981)).opacity(0.25)).hover(|s| s.bg(Hsla::from(rgb(0x10b981)).opacity(0.25))))
-            .when(!ready, |d| d.font_weight(FontWeight::MEDIUM).bg(Hsla::from(Theme::line()).opacity(0.6)).border_color(gpui::transparent_black()).text_color(Theme::muted()).hover(|s| s.text_color(Theme::ink())))
+            .text_color(Theme::muted())
+            .hover(|s| s.text_color(Theme::ink()))
+            .when(!ready, |d| d.opacity(0.7))
             .tooltip(ui::tooltip(t(if ready { "header.e2eeActiveTitle" } else { "header.e2eePendingTitle" })))
-            .child(ui::icon(if ready { "lock" } else { "lock-open" }, 11., if ready { Hsla::from(emerald) } else { Hsla::from(Theme::muted()) }))
+            .child(ui::icon(if ready { "lock" } else { "lock-open" }, 11., Theme::muted()).group_hover("dm-e2ee-badge", |s| s.text_color(Theme::ink())))
             .child(t(if ready { "header.e2eeActive" } else { "header.e2eePending" }))
             .when(needs_restore, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(rgb(0xfbbf24))))
             .on_click(cx.listener(move |this, _, _, cx| this.open_e2ee_dialog(channel.clone(), cx)));
@@ -234,9 +234,8 @@ impl Shell {
     pub(super) fn e2ee_badge_width(&self, window: &Window, channel: &str) -> gpui::Pixels {
         let Some(bundle) = self.prompts.e2ee.as_ref().and_then(|e| e.bundles.get(channel)) else { return px(0.) };
         let key = if bundle.ready { "header.e2eeActive" } else { "header.e2eePending" };
-        let weight = if bundle.ready { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM };
         let dot = if self.prompts.e2ee.as_ref().and_then(|e| e.status.as_ref()).is_some_and(|s| s.has_backup && !s.matches_this_device) { 10. } else { 0. };
-        px(8. + 2. + 16. + 11. + 4. + dot) + ui::text_width(window, &t(key), weight, 11.)
+        px(8. + 8. + 11. + 4. + dot) + ui::text_width(window, &t(key), FontWeight::MEDIUM, 12.)
     }
 
     fn e2ee_input(&self, at: Where) -> Option<Entity<TextInput>> {

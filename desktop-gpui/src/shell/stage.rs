@@ -697,6 +697,7 @@ impl Shell {
         let loss = crate::voice::LOSS_X10.load(std::sync::atomic::Ordering::Relaxed) as f32 / 10.;
         let quality: Hsla = if ping > 250 || loss > 10. { rgb(0xfb7185).into() } else if ping > 100 || loss > 3. { rgb(0xfbbf24).into() } else { rgb(0x34d399).into() };
         let conn_open = self.extras.conn.open && self.extras.conn.below;
+        let stream_of = key.1.then(|| key.0.rsplit('|').next().unwrap_or_default().to_string());
         let latency_pill = div()
             .relative()
             .child(
@@ -720,9 +721,12 @@ impl Shell {
                     .tooltip(ui::tooltip("Stream Connection & Latency"))
                     .child(ui::icon("activity", 13., quality))
                     .child(if ping > 0 { format!("{ping}ms") } else { "\u{2014}".to_string() })
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.extras.conn.below = true;
+                        // A screen share opens on the Stream tab (defaultTab).
+                        this.extras.conn.stream = stream_of.clone();
+                        this.extras.conn.stream_tab = stream_of.is_some();
                         this.conn_modal_toggle(cx);
                     })),
             )
@@ -1096,7 +1100,14 @@ impl Shell {
         // Customize → Düğmeler: every button with its id; the order, the hidden ones and the dividers
         // with nothing beside them follow the account's layout.
         let mut items: Vec<(&'static str, AnyElement)> = Vec::new();
-        items.push(("table", button("sb-settings", "sliders-horizontal").into_any_element()));
+        items.push((
+            "table",
+            button("sb-settings", "sliders-horizontal")
+                .when(self.table_audio_on(), |d| d.bg(Theme::lavender_muted()).border_color(Hsla::from(Theme::lavender()).opacity(0.35)))
+                .tooltip(ui::tooltip(t("tableAudio.spatialAudio")))
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_table_audio(cx)))
+                .into_any_element(),
+        ));
         // The Living Room: a shared 3D room (shown while the module is on, or while you are in it).
         if self.living_room_button() {
             let on = self.living_room.open;
@@ -1560,8 +1571,8 @@ impl Shell {
         // A DM call is named after the other person (a group, after its name).
         let name = self.channel_by_id(&call.channel_id).map(|c| c.name.clone()).or_else(|| self.dm(&call.channel_id).map(|d| d.group.as_ref().map(|g| g.name.clone()).unwrap_or_else(|| d.user.name().to_string()))).unwrap_or_default();
         let status = match call.state {
-            CallState::Connected => match call.region.as_deref() {
-                Some(region) => tv("voiceStage.connectedRegion", &[("region", if region == "de" { "Germany" } else { "Netherlands" })]),
+            CallState::Connected => match self.call_region() {
+                Some(region) => tv("voiceStage.connectedRegion", &[("region", &super::voice_regions::label(region))]),
                 None => t("voiceStage.connected"),
             },
             CallState::Joining => "connecting…".into(),
@@ -1616,6 +1627,7 @@ impl Shell {
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.extras.conn.below = false;
+                                    this.extras.conn.stream = None;
                                     this.conn_modal_toggle(cx)
                                 }))
                                 .size(px(28.))

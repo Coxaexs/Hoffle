@@ -1403,7 +1403,7 @@ impl Shell {
             .child(label.upper())
     }
 
-    fn hint(text: impl Into<SharedString>) -> gpui::Div {
+    pub(super) fn hint(text: impl Into<SharedString>) -> gpui::Div {
         div().text_size(px(13.)).line_height(px(19.5)).text_color(rgb(0xaaaeba)).child(text.into())
     }
 
@@ -2199,7 +2199,7 @@ impl Shell {
             .child(label.into())
     }
 
-    fn switch_box(id: &str) -> gpui::Stateful<gpui::Div> {
+    pub(super) fn switch_box(id: &str) -> gpui::Stateful<gpui::Div> {
         div().id(SharedString::from(id.to_string())).px(px(12.)).py(px(11.)).rounded(px(12.)).bg(Theme::panel()).border_1().border_color(Theme::line()).flex()
     }
 
@@ -3611,6 +3611,8 @@ pub struct MicPrefs {
     /// What measuring the voice found (middle pitch Hz, brightness Hz); 0 = not measured.
     pub character_pitch_hz: u32,
     pub character_bright_hz: u32,
+    /// A race was picked or the voice measured: the panel shows what it came to.
+    pub character_set: bool,
     /// "off", "browser", "rnnoise" or "voice".
     pub suppression: String,
     pub clarity: bool,
@@ -3635,6 +3637,7 @@ impl Default for MicPrefs {
             character_race: "human".into(),
             character_pitch_hz: 0,
             character_bright_hz: 0,
+            character_set: false,
             suppression: "browser".into(),
             clarity: true,
             voice_effect: "none".into(),
@@ -3680,7 +3683,12 @@ pub fn load_mic() -> MicPrefs {
 
 /// Gives the capture hook (mic_chain) the saved gate, clarity, effect and delay; nothing on = no hook.
 pub(super) fn apply_mic_chain(m: &MicPrefs) {
-    crate::mic_chain::apply(crate::mic_chain::Settings {
+    crate::mic_chain::apply(chain_settings(m));
+}
+
+/// What the mic chain does for these saved choices.
+pub(super) fn chain_settings(m: &MicPrefs) -> crate::mic_chain::Settings {
+    crate::mic_chain::Settings {
         // Automatic sensitivity leaves the gate to libwebrtc (its voice detection); only a manual threshold gates here.
         gate: m.input_mode == "voice" && !m.auto_sensitivity,
         sensitivity: (!m.auto_sensitivity).then_some(m.sensitivity as f32),
@@ -3689,7 +3697,7 @@ pub(super) fn apply_mic_chain(m: &MicPrefs) {
         race: m.character_race.clone(),
         measured: (m.character_pitch_hz > 0).then_some((m.character_pitch_hz as f32, m.character_bright_hz as f32)),
         delay_ms: m.delay_ms,
-    });
+    }
 }
 
 pub(super) fn save_mic(prefs: &MicPrefs) {
@@ -3763,7 +3771,7 @@ impl Shell {
 
     /// A `<select>` as Chrome draws it on this page: the value and a chevron, the options in a list
     /// under it when open.
-    fn select_box(&self, key: &'static str, value: String, options: Vec<(String, String)>, width: f32, on_pick: std::rc::Rc<dyn Fn(&mut Self, String, &mut Context<Self>)>, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn select_box(&self, key: &'static str, value: String, options: Vec<(String, String)>, width: f32, on_pick: std::rc::Rc<dyn Fn(&mut Self, String, &mut Context<Self>)>, cx: &mut Context<Self>) -> gpui::Div {
         let s = self.settings.as_ref();
         let open = s.is_some_and(|s| s.open_select == Some(key));
         let label = options.iter().find(|(v, _)| *v == value).map(|(_, l)| l.clone()).unwrap_or_else(|| options.first().map(|(_, l)| l.clone()).unwrap_or_default());
@@ -4107,7 +4115,7 @@ impl Shell {
                         Self::switch_box("mv-effect")
                             .items_center()
                             .justify_between()
-                            .child(div().flex().flex_col().gap(px(2.)).child(strong(&t("settings.voice.voiceEffect"))).child(small(tt("settings.voice.effects.none.hint", "Your normal voice"))))
+                            .child(div().flex().flex_col().gap(px(2.)).child(strong(&t("settings.voice.voiceEffect"))).child(small(format!("{}{}", t(&format!("settings.voice.effects.{}.hint", s.mic.voice_effect)), if s.mic.voice_effect != "none" { t("settings.voice.voiceEffectRoom").to_string() } else { String::new() }).into())))
                             .child(self.select_box(
                                 "effect",
                                 s.mic.voice_effect.clone(),
@@ -4119,6 +4127,7 @@ impl Shell {
                                 cx,
                             )),
                     )
+                    .when(s.mic.voice_effect == "character", |d| d.child(self.render_character_voice(&s.mic, cx)))
                     .child(
                         div()
                             .mt(px(6.))
@@ -4126,18 +4135,10 @@ impl Shell {
                             .flex_col()
                             .gap(px(8.))
                             .child(div().flex().justify_between().child(strong(&t("settings.voice.voiceDelay"))).child(div().text_size(px(12.8)).line_height(px(19.2)).text_color(Theme::ink()).child(format!("{} ms", s.mic.delay_ms))))
-                            .child(div().relative().h(px(16.)).child(div().absolute().left_0().right_0().top(px(4.)).h(px(8.)).rounded_full().bg(rgb(0x2b2a33)).border_1().border_color(rgb(0x767680))).child(div().absolute().left_0().top_0().size(px(16.)).rounded_full().bg(Theme::lavender())))
+                            .child(self.range("mic-delay", s.mic.delay_ms as f32 / 2000., 744., std::rc::Rc::new(|this, share, cx| this.change_mic(|m| m.delay_ms = ((share * 2000. / 25.).round() as u32) * 25, cx)), cx))
                             .child(Self::hint(t("settings.voice.voiceDelayDesc"))),
                     )
-                    .child(
-                        div()
-                            .mt(px(14.))
-                            .flex()
-                            .items_center()
-                            .gap(px(10.))
-                            .child(Self::discord_button("mv-record".into(), &t("settings.voice.recordSample"), false).h(px(38.3)).on_click(cx.listener(|this, _, _, cx| this.settings_note("Recording a sample is not in this app yet.", cx))))
-                            .child(Self::hint(tv("settings.voice.recordIdleHint", &[("seconds", "10")]))),
-                    ),
+                    .child(div().mt(px(14.)).child(self.render_record_test(cx))),
             );
         }
         out.push(more.into_any_element());
@@ -4355,15 +4356,7 @@ impl Shell {
                 .on_click(cx.listener(|this, _, _, cx| this.settings_note("Spatial audio is not in this app yet.", cx))),
         );
         out.push(foldout("spatial", &t("settings.voice.spatialAudio"), s.open_details.contains("spatial"), spatial, cx));
-        let region = self.call.as_ref().and_then(|c| c.region.clone());
-        let connection = div()
-            .flex()
-            .flex_col()
-            .child(Self::hint(match region {
-                Some(r) => format!("Connected through the {} relay.", if r == "de" { t("voice.conn.germany") } else { t("voice.conn.netherlands") }),
-                None => "Not checked yet. Join a voice room to test the relay.".into(),
-            }))
-            .child(div().flex().child(Self::plain("conn-check".into(), &t("settings.voice.checkAgain"))));
+        let connection = self.render_relay(cx);
         out.push(foldout("connection", &t("settings.voice.connection"), s.open_details.contains("connection"), connection, cx));
         out.push(Self::hint(t("settings.voice.footnote")).flex_none().mt(px(8.)).opacity(0.8).into_any_element());
         let _ = window;

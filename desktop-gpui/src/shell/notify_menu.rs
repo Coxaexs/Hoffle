@@ -23,6 +23,9 @@ pub(super) struct NotifyMenu {
 
 impl Shell {
     pub(super) fn open_notify_menu(&mut self, target: NotifyTarget, at: Point<Pixels>, cx: &mut Context<Self>) {
+        if matches!(&target, NotifyTarget::Channel(id) if self.channel_by_id(id).is_some_and(|c| c.is_voice())) {
+            self.load_voice_regions(cx);
+        }
         self.notify_menu = Some(NotifyMenu { target, at });
         cx.notify();
     }
@@ -177,8 +180,11 @@ impl Shell {
             } else {
                 tools.push(("bitrate".into(), crate::i18n::tv("channelMenu.voiceBitrate", &[("bitrate", &(clamp_bitrate(channel.bitrate) / 1000).to_string())]), None));
                 tools.push(("soundboard".into(), t(if channel.soundboard == Some(false) { "channelMenu.soundboardOn" } else { "channelMenu.soundboardOff" }), None));
-                let region = t(match channel.rtc_region.as_deref() { Some("de") => "channelMenu.region.de", Some("nl") => "channelMenu.region.nl", _ => "channelMenu.region.auto" });
-                tools.push(("region".into(), crate::i18n::tv("channelMenu.regionOverride", &[("region", &region)]), None));
+                // With one voice server there is nothing to choose.
+                if self.voice_regions.as_ref().map_or(true, |r| r.len() > 1) {
+                    let region = self.region_setting_label(channel.rtc_region.as_deref());
+                    tools.push(("region".into(), crate::i18n::tv("channelMenu.regionOverride", &[("region", &region)]), None));
+                }
             }
             for kind in convertible(&channel.kind) {
                 tools.push((format!("kind:{kind}"), crate::i18n::tv("channelMenu.makeKind", &[("kind", &with_article(kind_label(kind)))]), Some(kind_icon(kind))));

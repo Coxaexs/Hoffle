@@ -232,6 +232,7 @@ unsafe impl Send for Capture {}
 
 impl Drop for Capture {
     fn drop(&mut self) {
+        crate::objc_guard::run("capture.rs drop", move || {
         self.stop.store(true, Ordering::Relaxed);
         if self.session != nil {
             extern "C" fn nothing(_: *mut c_void) {}
@@ -248,6 +249,7 @@ impl Drop for Capture {
                 drop(Arc::from_raw(self.sink));
             }
         }
+    }).unwrap_or_default()
     }
 }
 
@@ -269,6 +271,7 @@ fn text(string: id) -> String {
 
 /// The cameras the Mac has: (unique id, name).
 pub fn list_cameras() -> Vec<(String, String)> {
+        crate::objc_guard::run("capture.rs list_cameras", move || {
     objc::rc::autoreleasepool(|| {
         let mut out = Vec::new();
         // SAFETY: AVCaptureDevice's list of video devices (AVMediaTypeVideo is "vide").
@@ -284,10 +287,12 @@ pub fn list_cameras() -> Vec<(String, String)> {
         }
         out
     })
-}
+}).unwrap_or_default()
+    }
 
 /// The camera's permission, asking macOS (its prompt) when it was never asked.
 fn camera_allowed() -> Result<(), String> {
+        crate::objc_guard::run("capture.rs camera_allowed", move || {
     // SAFETY: AVCaptureDevice's class methods; the block is copied and kept by AVFoundation.
     unsafe {
         let status: i64 = msg_send![class!(AVCaptureDevice), authorizationStatusForMediaType: ns("vide")];
@@ -308,7 +313,8 @@ fn camera_allowed() -> Result<(), String> {
             _ => Err("Camera access was blocked. Allow it in System Settings → Privacy & Security → Camera.".into()),
         }
     }
-}
+}).unwrap_or_else(|| Err("The camera or screen could not start.".into()))
+    }
 
 extern "C" fn did_output(this: &Object, _: Sel, _output: id, sample: *mut c_void, _connection: id) {
     // SAFETY: the sample buffer's pixel buffer is locked for reading only while the copy is made;
@@ -353,6 +359,7 @@ fn delegate_class() -> &'static objc::runtime::Class {
 
 /// Opens the camera (the saved one, else the system's) at up to 1280x720, 30 a second.
 pub fn start_camera(device: Option<&str>, sink: Arc<Sink>) -> Result<Capture, String> {
+        crate::objc_guard::run("capture.rs start_camera", move || {
     if std::env::var_os("HOFFLE_DEV_FAKE_CAM").is_some() {
         return Ok(fake(sink));
     }
@@ -405,7 +412,8 @@ pub fn start_camera(device: Option<&str>, sink: Arc<Sink>) -> Result<Capture, St
             Ok(Capture { stop: Arc::new(AtomicBool::new(false)), session, output, queue, delegate, sink: sink_ptr })
         }
     })
-}
+}).unwrap_or_else(|| Err("The camera or screen could not start.".into()))
+    }
 
 /// Shares a screen, window or app. `fps` paces the capturer; the picker is Apple's own.
 pub fn start_screen(fps: u32, sink: Arc<Sink>) -> Result<Capture, String> {
@@ -547,6 +555,7 @@ unsafe impl Send for AudioCapture {}
 
 impl Drop for AudioCapture {
     fn drop(&mut self) {
+        crate::objc_guard::run("capture.rs drop", move || {
         self.stop.store(true, Ordering::Relaxed);
         if self.stream == nil {
             return;
@@ -568,6 +577,7 @@ impl Drop for AudioCapture {
             dispatch_release(self.queue);
             drop(Box::from_raw(self.ctx));
         }
+    }).unwrap_or_default()
     }
 }
 
@@ -650,6 +660,7 @@ fn audio_delegate_class() -> &'static objc::runtime::Class {
 /// Captures what the Mac plays (not this app's own sound) and sends it as 48 kHz stereo i16.
 /// `HOFFLE_DEV_FAKE_CAM=1`: a quiet 440 Hz tone instead.
 pub fn start_share_audio(tx: UnboundedSender<Vec<i16>>) -> Result<AudioCapture, String> {
+        crate::objc_guard::run("capture.rs start_share_audio", move || {
     if std::env::var_os("HOFFLE_DEV_FAKE_CAM").is_some() {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
@@ -737,4 +748,5 @@ pub fn start_share_audio(tx: UnboundedSender<Vec<i16>>) -> Result<AudioCapture, 
             Ok(AudioCapture { stop: Arc::new(AtomicBool::new(false)), stream, delegate, queue, ctx })
         }
     })
-}
+}).unwrap_or_else(|| Err("The camera or screen could not start.".into()))
+    }

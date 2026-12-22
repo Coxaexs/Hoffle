@@ -75,6 +75,7 @@ impl Shell {
                 cx.background_executor().timer(std::time::Duration::from_millis(ms)).await;
                 this.update(cx, |this, _| {
                     if let Some(view) = &this.dice.view {
+                        view.eval_with("(()=>{const c=document.querySelector('canvas'),h=document.querySelector('.dice-box-canvas'),o=document.querySelector('.dice-result-overlay');return ['vis',document.visibilityState,'win',innerWidth,innerHeight,'host',h&&h.clientWidth,h&&h.clientHeight,'canvas',c&&c.width,c&&c.height,'result',o&&o.innerText].join(' ')})()", |r| eprintln!("DICEDBG {r}"));
                         view.snapshot(&path);
                     }
                 })

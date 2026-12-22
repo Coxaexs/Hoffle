@@ -408,6 +408,8 @@ impl Shell {
             .when_some(crate::theme::selected_row().filter(|_| selected && !ts), |d, (bg, edge, w, text, radius, italic)| {
                 d.bg(bg).rounded(px(radius)).when_some(text, |d, c| d.text_color(c)).when(italic, |d| d.italic()).child(div().absolute().inset_0().rounded(px(radius)).border_l(px(w)).border_color(edge))
             })
+            // star-wars.css: the lightsaber under the open channel.
+            .when(selected && !ts && crate::theme::active_theme() == "star-wars", |d| d.child(crate::theme::lightsaber()))
             // `.channel.selected` (redesign.css): a 2px accent edge on its left, in every mode.
             .when(selected && !ts && !cyber && !mc && crate::theme::selected_row().is_none(), |d| d.child(div().absolute().inset_0().rounded(px(12.)).border_l_2().border_color(Theme::lavender())))
             // cyberpunk.css `.channel.selected`: a solid yellow block, square, dark text (the cut corner is not drawn).
@@ -681,13 +683,16 @@ impl Shell {
             .line_height(px(18.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(if speaking { Theme::ink() } else { Theme::quiet() })
-            .child(
+            .child({
+                // VoiceAura: their own ring while speaking, else the plain emerald one.
+                let look = self.member_anywhere(&person.id).and_then(|m| m.profile_style.as_ref());
+                let own = look.is_some_and(|s| s.get("ring").and_then(|r| r.as_str()).is_some());
                 div()
                     .rounded_full()
                     .border_2()
-                    .border_color(if speaking { gpui::rgba(0x10b981cc) } else { gpui::rgba(0x00000000) })
-                    .child(ui::avatar(picture, &person.avatar, &person.color, person.name(), 24.)),
-            )
+                    .border_color(if speaking && !own { gpui::rgba(0x10b981cc) } else { gpui::rgba(0x00000000) })
+                    .child(crate::voice_aura::voice_aura(ui::avatar(picture, &person.avatar, &person.color, person.name(), 24.).into_any_element(), look, &person.color, speaking, None, 24.))
+            })
             .child({
                 // StyledName for everyone but you ("You" is plain), then " (speaking)".
                 let style = if me { None } else { self.name_style(&person.id) };

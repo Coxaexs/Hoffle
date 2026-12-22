@@ -177,17 +177,7 @@ impl Shell {
                 window,
                 cx,
             ),
-            "region" => self.open_prompt(
-                PromptKind::Region(c.id.clone()),
-                format!("Region Override for #{}", c.name),
-                "Select the primary voice server region for this channel.\n• \"auto\" - Netherlands normally, automatically routes to Germany when 40+ people join\n• \"nl\" - Netherlands (Home Server)\n• \"de\" - Germany (Oracle Cloud)".into(),
-                c.rtc_region.clone().unwrap_or_else(|| "auto".into()),
-                "auto, nl, or de",
-                "Set Region",
-                None,
-                window,
-                cx,
-            ),
+            "region" => self.prompt_channel_region(c.id.clone(), window, cx),
             "nsfw" => {
                 let on = !c.nsfw;
                 let name = c.name.clone();
@@ -231,7 +221,7 @@ impl Shell {
     }
 
     /// PATCH /api/channels/<id>; the servers come back reloaded, then the notice.
-    fn patch_channel(&mut self, id: String, body: Value, done: impl FnOnce() -> String + 'static, cx: &mut Context<Self>) {
+    pub(super) fn patch_channel(&mut self, id: String, body: Value, done: impl FnOnce() -> String + 'static, cx: &mut Context<Self>) {
         let path = format!("/api/channels/{}", url::form_urlencoded::byte_serialize(id.as_bytes()).collect::<String>());
         self.server_call(move |c| c.settings_patch(&path, body), move |this, cx| {
             let text = done();
@@ -339,15 +329,7 @@ impl Shell {
                 let name = value.clone();
                 self.server_call(move |c| c.settings_post("/api/roles", json!({ "serverId": server, "name": name })), move |this, cx| this.role_created(value, cx), cx);
             }
-            PromptKind::Region(id) => {
-                let val = value.to_lowercase();
-                if !matches!(val.as_str(), "auto" | "nl" | "de") {
-                    return self.set_notice("Invalid region. Choose 'auto', 'nl', or 'de'.", cx);
-                }
-                let name = self.channel_by_id(&id).map(|c| c.name.clone()).unwrap_or_default();
-                let label = match val.as_str() { "de" => "Germany", "nl" => "Netherlands", _ => "Automatic" };
-                self.patch_channel(id, json!({ "rtcRegion": val }), move || format!("Voice region set to {label} for #{name}."), cx);
-            }
+            PromptKind::Region(id) => self.set_channel_region(id, &value, cx),
         }
     }
 

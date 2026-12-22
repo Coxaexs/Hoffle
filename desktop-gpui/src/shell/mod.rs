@@ -102,6 +102,7 @@ mod dmove;
 mod extras;
 mod settings_invites;
 mod whisper;
+mod voice_lab;
 mod welcome_gate;
 mod dock;
 mod second_screen;
@@ -110,6 +111,8 @@ mod widgets;
 mod accounts;
 mod directory;
 mod tutorial;
+mod voice_regions;
+mod table_audio;
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -152,8 +155,10 @@ enum CallState {
 struct Call {
     channel_id: String,
     state: CallState,
-    /// Where the media server is ("nl" or "de"), once the token said.
+    /// The voice server's id, once the token said; every server's name, and this one's address.
     region: Option<String>,
+    regions: Vec<model::VoiceRegion>,
+    host: String,
     /// LiveKit identities talking right now.
     speaking: HashSet<String>,
 }
@@ -485,6 +490,10 @@ pub struct Shell {
     bot_menu: Option<bot_menu::BotMenu>,
     bot_menus: HashMap<String, HashMap<String, bot_menu::AppMenu>>,
     voice_prefs: HashMap<String, user_menu::VoicePref>,
+    /// GET /api/voice/regions, as last read.
+    voice_regions: Option<Vec<model::VoiceRegion>>,
+    /// The spatial audio map and its seats.
+    table_audio: table_audio::TableAudio,
     volume_spot: profile_card::Spot,
     /// The ••• menu under the server's name, and notification levels by channel / `server:<id>`.
     server_menu: bool,
@@ -955,6 +964,8 @@ impl Shell {
             bot_menu: None,
             bot_menus: HashMap::new(),
             voice_prefs: HashMap::new(),
+            voice_regions: None,
+            table_audio: table_audio::TableAudio::new(),
             volume_spot: profile_card::spot(),
             unfurls: Default::default(),
             unfurl_pending: Default::default(),
@@ -2008,7 +2019,7 @@ impl Shell {
             cx.notify();
             return;
         };
-        self.call = Some(Call { channel_id: channel_id.clone(), state: CallState::Joining, region: None, speaking: HashSet::new() });
+        self.call = Some(Call { channel_id: channel_id.clone(), state: CallState::Joining, region: None, regions: Vec::new(), host: String::new(), speaking: HashSet::new() });
         // Take the seat first: the token is tied to this connection, and other people's apps only
         // trust a LiveKit identity they can find in the room's roster.
         self.hub.send(json!({
@@ -2039,7 +2050,7 @@ impl Shell {
             let room = channel_id.clone();
             let token = cx
                 .background_executor()
-                .spawn(async move { client.voice_token(&room, &connection_id) })
+                .spawn(async move { client.voice_token(&room, &connection_id, None) })
                 .await;
             this.update(cx, |this, cx| {
                 // Left or moved on while the token was on its way.
@@ -2049,10 +2060,10 @@ impl Shell {
                 crate::trace(format!("voice token: {}", token.as_ref().map(|t| t.identity.clone()).unwrap_or_else(|e| e.to_string())));
                 match token {
                     Ok(token) => {
-                        // connectSfu: the grant's region, else read off the server's address.
-                        let region = token.region.clone().unwrap_or_else(|| if token.url.contains("-de.") { "de".into() } else { "nl".into() });
                         if let Some(call) = this.call.as_mut() {
-                            call.region = Some(region);
+                            call.region = token.region.clone();
+                            call.regions = token.regions.clone();
+                            call.host = voice_regions::host(&token.url);
                         }
                         settings::apply_mic_chain(&settings::load_mic());
                         this.voice.send(VoiceCmd::Join { url: token.url, token: token.token, bitrate, muted, deafened })

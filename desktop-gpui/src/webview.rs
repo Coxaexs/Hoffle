@@ -161,6 +161,7 @@ mod mac {
         }
 
         fn make_with(parent: id, html: Option<&str>, base: &str, class: &Class, messages: bool, start_js: Option<&str>) -> Self {
+        crate::objc_guard::run("webview.rs make_with", move || {
             static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
             unsafe {
                 let config: id = msg_send![class!(WKWebViewConfiguration), new];
@@ -204,6 +205,10 @@ mod mac {
                 if std::env::var_os("HOFFLE_DEV_MUTED").is_some() && msg_send![view, respondsToSelector: sel!(_setPageMuted:)] {
                     let _: () = msg_send![view, _setPageMuted: 1u64];
                 }
+                // Test windows sit behind the owner's: keep the page running there (rAF stops in a covered window).
+                if std::env::var_os("HOFFLE_DEV_MUTED").is_some() && msg_send![view, respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)] {
+                    let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: NO];
+                }
                 let _: () = msg_send![parent, addSubview: view];
                 let url: id = msg_send![class!(NSURL), URLWithString: NSString::alloc(nil).init_str(base)];
                 match html {
@@ -217,10 +222,12 @@ mod mac {
                 }
                 Self { view, parent, frame: (0., 0., 0., 0.), tag }
             }
-        }
+        }).unwrap_or(Self { view: nil, parent, frame: (0., 0., 0., 0.), tag: None })
+    }
 
         /// Where it sits, in window points from the top left.
         pub fn set_frame(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        crate::objc_guard::run("webview.rs set_frame", move || {
             if self.frame == (x, y, w, h) {
                 return;
             }
@@ -233,10 +240,12 @@ mod mac {
                 let _: () = msg_send![self.view, setFrame: rect];
                 let _: () = msg_send![self.view, setHidden: NO];
             }
-        }
+        }).unwrap_or_default()
+    }
 
         /// Runs `js` and hands its result (as text) to `done`.
         pub fn eval_with(&self, js: &str, done: impl Fn(String) + 'static) {
+        crate::objc_guard::run("webview.rs eval_with", move || {
             unsafe {
                 let source = NSString::alloc(nil).init_str(js);
                 let handler = block::ConcreteBlock::new(move |result: id, _error: id| {
@@ -252,7 +261,8 @@ mod mac {
                 .copy();
                 let _: () = msg_send![self.view, evaluateJavaScript: source completionHandler: &*handler];
             }
-        }
+        }).unwrap_or_default()
+    }
 
         /// What the page posted since the last call.
         pub fn messages(&self) -> Vec<String> {
@@ -265,6 +275,7 @@ mod mac {
 
         /// The box that takes clicks (a region view's), in window points from the top left.
         pub fn set_region(&self, x: f32, y: f32, w: f32, h: f32) {
+        crate::objc_guard::run("webview.rs set_region", move || {
             unsafe {
                 let view = &mut *self.view;
                 view.set_ivar::<f64>("rx", x as f64);
@@ -272,31 +283,39 @@ mod mac {
                 view.set_ivar::<f64>("rw", w as f64);
                 view.set_ivar::<f64>("rh", h as f64);
             }
-        }
+        }).unwrap_or_default()
+    }
 
         /// The size of the view it sits in (the window's content), in points.
         pub fn parent_size(&self) -> (f32, f32) {
+        crate::objc_guard::run("webview.rs parent_size", move || {
             unsafe {
                 let bounds: NSRect = msg_send![self.parent, bounds];
                 (bounds.size.width as f32, bounds.size.height as f32)
             }
-        }
+        }).unwrap_or_default()
+    }
 
         pub fn set_hidden(&self, hidden: bool) {
+        crate::objc_guard::run("webview.rs set_hidden", move || {
             unsafe {
                 let _: () = msg_send![self.view, setHidden: if hidden { YES } else { NO }];
             }
-        }
+        }).unwrap_or_default()
+    }
 
         pub fn eval(&self, js: &str) {
+        crate::objc_guard::run("webview.rs eval", move || {
             unsafe {
                 let source = NSString::alloc(nil).init_str(js);
                 let _: () = msg_send![self.view, evaluateJavaScript: source completionHandler: nil];
             }
-        }
+        }).unwrap_or_default()
+    }
 
         /// The view's own picture, for tests (the window snapshot holds only GPUI's drawing).
         pub fn snapshot(&self, path: &str) {
+        crate::objc_guard::run("webview.rs snapshot", move || {
             let path = path.to_string();
             unsafe {
                 let handler = block::ConcreteBlock::new(move |image: id, _error: id| {
@@ -313,11 +332,13 @@ mod mac {
                 .copy();
                 let _: () = msg_send![self.view, takeSnapshotWithConfiguration: nil completionHandler: &*handler];
             }
-        }
+        }).unwrap_or_default()
+    }
     }
 
     impl Drop for WebOverlay {
         fn drop(&mut self) {
+        crate::objc_guard::run("webview.rs drop", move || {
             unsafe {
                 if self.tag.is_some() {
                     // The controller holds the handler: let it go, so neither outlives the view.
@@ -328,7 +349,8 @@ mod mac {
                 let _: () = msg_send![self.view, removeFromSuperview];
                 let _: () = msg_send![self.view, release];
             }
-        }
+        }).unwrap_or_default()
+    }
     }
 
     /// A plain view that clips what is inside it to its frame (the message list's area), for
@@ -357,6 +379,7 @@ mod mac {
 
         /// In window points from the top left, like WebOverlay::set_frame.
         pub fn set_frame(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        crate::objc_guard::run("webview.rs set_frame", move || {
             if self.frame == (x, y, w, h) {
                 return;
             }
@@ -368,27 +391,33 @@ mod mac {
                 let top = if flipped == YES { y as f64 } else { bounds.size.height - (y + h) as f64 };
                 let _: () = msg_send![self.view, setFrame: NSRect::new(NSPoint::new(x as f64, top), NSSize::new(w as f64, h as f64))];
             }
-        }
+        }).unwrap_or_default()
+    }
 
         pub fn set_hidden(&self, hidden: bool) {
+        crate::objc_guard::run("webview.rs set_hidden", move || {
             unsafe {
                 let _: () = msg_send![self.view, setHidden: if hidden { YES } else { NO }];
             }
-        }
+        }).unwrap_or_default()
+    }
     }
 
     impl Drop for ClipHost {
         fn drop(&mut self) {
+        crate::objc_guard::run("webview.rs drop", move || {
             unsafe {
                 let _: () = msg_send![self.view, removeFromSuperview];
                 let _: () = msg_send![self.view, release];
             }
-        }
+        }).unwrap_or_default()
+    }
     }
 
     /// Puts the app's session cookie in WebKit's cookie store (a session cookie: it is not kept
     /// once the app quits), so pages from `base` are signed in.
     pub fn set_session_cookie(base: &str, name: &str, value: &str) {
+        crate::objc_guard::run("webview.rs set_session_cookie", move || {
         let Ok(url) = url::Url::parse(base) else { return };
         let Some(host) = url.host_str() else { return };
         unsafe {
@@ -411,10 +440,12 @@ mod mac {
             let cookies: id = msg_send![store, httpCookieStore];
             let _: () = msg_send![cookies, setCookie: cookie completionHandler: nil];
         }
+    }).unwrap_or_default()
     }
 
     /// The session cookie the web views hold for `base`'s host, handed to `done` (None if none).
     pub fn session_cookie(base: &str, name: &str, done: impl Fn(Option<String>) + 'static) {
+        crate::objc_guard::run("webview.rs session_cookie", move || {
         let Some(host) = url::Url::parse(base).ok().and_then(|u| u.host_str().map(str::to_string)) else {
             done(None);
             return;
@@ -445,10 +476,12 @@ mod mac {
             .copy();
             let _: () = msg_send![cookies, getAllCookies: &*handler];
         }
+    }).unwrap_or_default()
     }
 
     /// Forgets the web views' session for `base`'s host (signing out, or before the sign-in page).
     pub fn delete_session_cookie(base: &str, name: &str) {
+        crate::objc_guard::run("webview.rs delete_session_cookie", move || {
         let Some(host) = url::Url::parse(base).ok().and_then(|u| u.host_str().map(str::to_string)) else { return };
         let name = name.to_string();
         unsafe {
@@ -476,6 +509,7 @@ mod mac {
             .copy();
             let _: () = msg_send![cookies, getAllCookies: &*handler];
         }
+    }).unwrap_or_default()
     }
 
     /// The content view of the window GPUI draws into.
@@ -554,12 +588,17 @@ window.RufflePlayer={{config:{{publicPath:dir,polyfills:false,autoplay:"on",unmu
 function say(m){{ try{{ webkit.messageHandlers.hoffle.postMessage(m); }}catch(e){{}} }}
 function done(e){{ say("done"+(e?":"+e:"")); }}
 window.onerror=function(m){{say("log:"+m)}};
+say("log:start "+dir);
+["log","warn","error"].forEach(function(k){{console[k]=function(){{say("log:"+k+" "+Array.prototype.join.call(arguments," "))}}}});
+window.onunhandledrejection=function(e){{say("log:rejected "+e.reason)}};
 var tag=document.createElement("script"); tag.src=dir+"ruffle.js";
 tag.onload=function(){{
+  say("log:loaded "+innerWidth+"x"+innerHeight);
   var src=window.RufflePlayer.newest&&window.RufflePlayer.newest(); if(!src){{done("noplayer");return;}}
   var p=src.createPlayer(); p.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%"; document.body.appendChild(p);
-  p.addEventListener("loadedmetadata",function(){{ var m=p.ruffle().metadata; var secs=m&&m.frameRate>0?m.numFrames/m.frameRate:8; setTimeout(done,(Math.min(Math.max(secs,2),18))*1000+400); }});
-  p.ruffle().load({{url:swf,volume:muted?0:1}}).catch(function(e){{done("load "+e)}});
+  p.addEventListener("loadedmetadata",function(){{ var m=p.ruffle().metadata; var secs=m&&m.frameRate>0?m.numFrames/m.frameRate:8; say("log:meta "+secs); setTimeout(done,(Math.min(Math.max(secs,2),18))*1000+400); }});
+  var n=0, iv=setInterval(function(){{ var a=p.ruffle(); say("log:state "+a.readyState+" "+(p.shadowRoot?p.shadowRoot.textContent.replace(/\s+/g," ").slice(-300):"-")+" fetched "+performance.getEntriesByType("resource").map(function(e){{return e.name.split("/").pop()}}).join(",")); if(++n>4)clearInterval(iv); }},2000);
+  p.ruffle().load({{url:swf,volume:muted?0:1}}).then(function(){{say("log:swf ok")}}).catch(function(e){{done("load "+e)}});
 }};
 tag.onerror=function(){{done("script")}}; document.head.appendChild(tag);
 </script></body></html>"#,

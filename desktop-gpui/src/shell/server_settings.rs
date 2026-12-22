@@ -2972,8 +2972,103 @@ impl Shell {
             .child(div().mt(px(4.)).mb(px(12.)).text_size(px(13.5)).line_height(px(18.9)).text_color(muted).child(tv("serverSettings.access.subtitle", &[("server", &(server.name).to_string())])))
             .child(top.mt(px(24.)))
             .child(bottom.mt(px(24.)))
+            .child(self.render_lounge_layout(s, server, can, cx))
             .children(self.render_federation_access(&server.id, cx).map(|d| div().mt(px(24.)).child(d)))
             .into_any_element()
+    }
+
+    /// The Living room card (access-tab.tsx): the classic room or an apartment, for everyone here.
+    fn render_lounge_layout(&self, s: &ServerSettings, server: &crate::model::Server, can: Can, cx: &mut Context<Self>) -> AnyElement {
+        let ink: Hsla = Theme::ink().into();
+        let chosen = server.lounge_layout.as_deref().filter(|l| matches!(*l, "purple" | "upperwest")).unwrap_or("classic");
+        let manage = can.manage_server && !s.saving_access;
+        // LAYOUT_SWATCH: each home's colours in hard stops.
+        let swatches: [(&'static str, &[(u32, f32)]); 3] = [
+            ("classic", &[(0x8a5d3b, 0.30), (0xe8d5b9, 0.40), (0xff9a4a, 0.30)]),
+            ("purple", &[(0x9483c9, 0.45), (0x5fb3b3, 0.25), (0xf2c94c, 0.10), (0x6b3fa0, 0.20)]),
+            ("upperwest", &[(0xb4654a, 0.45), (0xecdca8, 0.25), (0x2f5fa8, 0.12), (0xf2d024, 0.18)]),
+        ];
+        let mut homes = div().pt(px(4.)).flex().flex_wrap().gap(px(8.));
+        for (id, colors) in swatches {
+            let on = id == chosen;
+            let name = t(&format!("serverSettings.lounge.{id}"));
+            let mut strip = div().w_full().h(px(34.)).mb(px(8.)).rounded(px(4.)).overflow_hidden().flex();
+            for (n, (color, share)) in colors.iter().enumerate() {
+                strip = strip.child(div().h_full().w(gpui::relative(*share)).bg(rgb(*color)).when(n == 0, |d| d.rounded_l(px(4.))).when(n + 1 == colors.len(), |d| d.rounded_r(px(4.))));
+            }
+            homes = homes.child(
+                div()
+                    .id(SharedString::from(format!("ss-lounge-{id}")))
+                    .flex_1()
+                    .min_w(px(190.))
+                    .p(px(12.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(if on { rgb(0x818cf8).into() } else { gpui::white().opacity(0.12) })
+                    .when(on, |d| d.bg(gpui::rgba(0x818cf829)))
+                    .flex()
+                    .flex_col()
+                    // A grid's buttons centre their content, so the shorter card's sits lower.
+                    .justify_center()
+                    .child(strip)
+                    .child(div().text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::BOLD).text_color(ink).child(if on { format!("{name} ✓") } else { name }))
+                    .child(div().mt(px(4.)).opacity(0.7).text_size(px(12.)).line_height(px(16.)).text_color(ink).child(t(&format!("serverSettings.lounge.{id}Desc"))))
+                    .when(manage && !on, |d| d.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.save_lounge_layout(id, cx)))),
+            );
+        }
+        div()
+            .mt(px(24.))
+            .p(px(16.))
+            .rounded(px(12.))
+            .bg(Theme::panel())
+            .border_1()
+            .border_color(Theme::line())
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(
+                div()
+                    .child(div().flex().items_center().gap(px(8.)).text_size(px(14.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(ui::icon("sofa", 16., rgb(0x818cf8))).child(t("serverSettings.lounge.title")))
+                    .child(div().mt(px(4.)).opacity(0.75).text_size(px(12.)).line_height(px(16.)).text_color(ink).child(t("serverSettings.lounge.desc"))),
+            )
+            .child(homes)
+            .when(!can.manage_server, |d| d.child(div().opacity(0.6).text_size(px(12.)).line_height(px(16.)).text_color(ink).child(t("serverSettings.lounge.managersOnly"))))
+            .into_any_element()
+    }
+
+    fn save_lounge_layout(&mut self, layout: &'static str, cx: &mut Context<Self>) {
+        let Some(s) = self.server_settings.as_mut() else { return };
+        s.saving_access = true;
+        let sid = s.server_id.clone();
+        let path = format!("/api/servers/{}", url::form_urlencoded::byte_serialize(sid.as_bytes()).collect::<String>());
+        let Some(server) = self.servers.iter_mut().find(|x| x.id == sid) else { return };
+        let was = server.lounge_layout.replace(layout.into());
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let saved = cx.background_executor().spawn(async move { client.settings_patch(&path, json!({ "loungeLayout": layout })) }).await;
+            this.update(cx, |this, cx| {
+                if let Some(s) = this.server_settings.as_mut() {
+                    s.saving_access = false;
+                }
+                match saved {
+                    Ok(_) => {
+                        this.load_servers(cx);
+                        let name = t(&format!("serverSettings.lounge.{layout}"));
+                        this.server_notice(tv("serverSettings.lounge.saved", &[("layout", &name)]).into(), cx);
+                    }
+                    Err(err) => {
+                        if let Some(server) = this.servers.iter_mut().find(|x| x.id == sid) {
+                            server.lounge_layout = was;
+                        }
+                        this.server_notice(err.to_string(), cx);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
     }
 
     fn welcome_field(&self, id: String, label: String, kind: &'static str, required: bool, cx: &mut Context<Self>) -> WelcomeField {

@@ -233,6 +233,7 @@ struct Segmenter {
 
 /// Person segmentation of one BGRA picture: an 8-bit matte, 255 where a person is.
 fn segment(bgra: &[u8], w: u32, h: u32) -> Option<Mask> {
+        crate::objc_guard::run("fx.rs segment", move || {
     if std::env::var_os("HOFFLE_DEV_FAKE_MASK").is_some() {
         let mut data = vec![0u8; (w * h) as usize];
         let (cx, cy, rx, ry) = (w as f32 / 2., h as f32 * 0.55, w as f32 * 0.2, h as f32 * 0.42);
@@ -296,7 +297,8 @@ fn segment(bgra: &[u8], w: u32, h: u32) -> Option<Mask> {
             mask
         }
     })
-}
+}).flatten()
+    }
 
 impl Segmenter {
     fn start(latest: Arc<Mutex<Option<(u64, Mask)>>>) -> Self {

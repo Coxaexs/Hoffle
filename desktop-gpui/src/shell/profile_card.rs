@@ -39,7 +39,8 @@ enum NoteState {
 
 pub(super) struct OpenProfile {
     member: Member,
-    anchor: Anchor,
+    /// `None`: in the middle of the window (opened from an @mention).
+    anchor: Option<Anchor>,
     mutuals: Option<Mutuals>,
     /// The note box; `saved` is what the server has, `None` until it loaded.
     note: Entity<TextArea>,
@@ -73,6 +74,52 @@ impl Shell {
     pub(super) fn open_profile(&mut self, user_id: &str, bounds: gpui::Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(member) = self.member(user_id).cloned().or_else(|| self.member_anywhere(user_id).cloned()) else { return };
         let anchor = Anchor { x: f32::from(bounds.origin.x), y: f32::from(bounds.origin.y), right: f32::from(bounds.origin.x + bounds.size.width) };
+        self.show_profile(member, Some(anchor), window, cx);
+    }
+
+    /// What message text needs for `@` mentions: the server's roles, and what a click on a name does.
+    pub(super) fn hook_mentions(&self, cx: &mut Context<Self>) {
+        crate::markdown::set_roles(self.server().map(|s| {
+            s.roles.iter().map(|r| {
+                let color = css_color(&r.color).map(|c| u32::from(gpui::Rgba::from(c)) >> 8);
+                (r.name.clone(), color)
+            }).collect::<Vec<_>>()
+        }).unwrap_or_default());
+        let weak = cx.weak_entity();
+        crate::rich::set_on_mention(Rc::new(move |name, window, cx| {
+            weak.update(cx, |this, cx| this.open_profile_by_handle(&name, window, cx)).ok();
+        }));
+    }
+
+    /// openProfileByHandle: someone in one of your servers, else their public profile by exact name
+    /// (a mention in a DM, say).
+    pub(super) fn open_profile_by_handle(&mut self, handle: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let lower = handle.to_lowercase();
+        let here = (!self.home).then(|| self.server_id.as_ref().and_then(|s| self.members.get(s))).flatten();
+        let known = here.into_iter().chain(self.members.values()).flatten().find(|m| m.username.to_lowercase() == lower).cloned();
+        if let Some(member) = known {
+            self.show_profile(member, None, window, cx);
+            return;
+        }
+        let (client, handle) = (self.client.clone(), handle.to_string());
+        cx.spawn_in(window, async move |this, cx| {
+            let found = cx
+                .background_executor()
+                .spawn(async move {
+                    let value = client.get_value(&format!("/api/users/by-name/{lower}"))?;
+                    anyhow::Ok(serde_json::from_value::<Member>(value["member"].clone())?)
+                })
+                .await;
+            this.update_in(cx, |this, window, cx| match found {
+                Ok(member) => this.show_profile(member, None, window, cx),
+                Err(_) => this.set_notice(format!("Couldn't find @{handle}."), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn show_profile(&mut self, member: Member, anchor: Option<Anchor>, window: &mut Window, cx: &mut Context<Self>) {
         // On a styled card the note writes in the card's own ink (dark on light cards).
         let note_ink: Hsla = super::profile_look::card_look(member.profile_style.as_ref(), &member.color).map(|l| l.ink).unwrap_or_else(|| Theme::ink().into());
         let note = cx.new(|cx| TextArea::new(t("common.loading"), cx).text(12., 16.8).max_lines(7).color(note_ink).placeholder_color(note_ink.opacity(0.45)));
@@ -259,16 +306,20 @@ impl Shell {
         let size = window.viewport_size();
         let (vw, vh) = (f32::from(size.width), f32::from(size.height));
         let width = CARD_WIDTH.min(vw - 24.);
-        let a = open.anchor;
-        let room_left = a.x - CARD_GAP - 12.;
-        let room_right = vw - a.right - CARD_GAP - 12.;
-        let place_left = room_left >= width || (room_right < width && room_left > room_right);
-        let raw_left = if place_left { a.x - CARD_GAP - width } else { a.right + CARD_GAP };
+        let (raw_left, raw_top) = match open.anchor {
+            Some(a) => {
+                let room_left = a.x - CARD_GAP - 12.;
+                let room_right = vw - a.right - CARD_GAP - 12.;
+                let place_left = room_left >= width || (room_right < width && room_left > room_right);
+                (if place_left { a.x - CARD_GAP - width } else { a.right + CARD_GAP }, a.y)
+            }
+            None => ((vw - width) / 2., (vh - open.height.get()) / 2.),
+        };
         let height = open.height.get();
         // Frames draw art above and below the card, so leave room for it.
         let frame = m.profile_frame.clone().unwrap_or_default();
         let framed = !frame.is_empty() && frame != "none";
-        let top = a.y.min(vh - height - if framed { 40. } else { 12. }).max(if framed { 64. } else { 12. });
+        let top = raw_top.min(vh - height - if framed { 40. } else { 12. }).max(if framed { 64. } else { 12. });
 
         let left = raw_left.min(vw - width - 12.).max(12.);
 
@@ -1013,6 +1064,16 @@ impl Shell {
         });
         let body = div().flex_none().pt(px(8.)).px(px(14.)).pb(px(14.)).flex().flex_col().gap(px(8.)).child(header).children(shelf).children(achievements).children(socials).children(self.render_profile_activity(m, cx)).child(panel).child(actions);
         let measured = open.height.clone();
+        let style_is = |key: &str, value: &str| m.profile_style.as_ref().and_then(|s| s.get(key)).and_then(|v| v.as_str()) == Some(value);
+        let (holo, tilt) = (look.is_some() && style_is("finish", "holo"), look.is_some() && style_is("motion", "tilt"));
+        // `.pst-foil`, `.pst-glare`: over the card's contents, following the pointer.
+        let sheen = (holo || tilt).then(|| {
+            gpui::canvas(|_, _, _| {}, move |bounds, _, window, _| super::profile_look::paint_sheen(bounds, holo, tilt, window))
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+        });
         // The card's layers: the edge (a frame's gradient, the style's gradient line, or a plain
         // line), then the background inside it (the style's finish, or the accent fading down).
         let frame_edge = if framed { super::profile_look::frame_edge(&frame) } else { None };
@@ -1100,6 +1161,8 @@ impl Shell {
             .child(banner.relative())
             .child(avatar_row.relative())
             .child(body.relative())
+            .children(sheen)
+            .when(holo || tilt, |d| d.on_mouse_move(cx.listener(|_, _, _, cx| cx.notify())))
             .children(flow_ring)
             // `.pfx`: the effect, played by the web's own code in a web view kept over the card.
             .children(self.profile_effect_layer(m, open.key, window, cx))

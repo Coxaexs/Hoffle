@@ -89,6 +89,7 @@ impl Shell {
 
     /// Each frame: follow the call, read what the page said, keep it told.
     pub(super) fn living_room_tick(&mut self, cx: &mut Context<Self>) {
+        self.table_audio_tick();
         let room = self.living_room_for();
         if room != self.living_room.room {
             let open = self.living_room.open;
@@ -225,6 +226,7 @@ impl Shell {
             "clockOffset": self.hub_now() - chrono::Utc::now().timestamp_millis() as f64,
             "theme": crate::theme::active_theme(),
             "open": true,
+            "loungeLayout": server.and_then(|s| s.lounge_layout.clone()),
         })
     }
 

@@ -40,6 +40,10 @@ pub(super) struct Watch {
     /// A player is showing the party (hub `watching`).
     party: bool,
     pub(super) party_sent: Option<bool>,
+    /// "Streaming Now" over the sidebar row (stream-preview-popover.tsx): its room and the row's box.
+    hover: Option<(String, gpui::Bounds<gpui::Pixels>)>,
+    /// Bumped on every enter and leave, so a pending open or close that was overtaken does nothing.
+    hover_turn: u64,
 }
 
 impl Shell {
@@ -160,6 +164,11 @@ impl Shell {
                     }
                 }
                 "theater" => self.toggle_theater(cx),
+                "region" => {
+                    if let Some(id) = m["id"].as_str() {
+                        self.switch_voice_region(id.to_string(), cx);
+                    }
+                }
                 "full" => self.toggle_stage_full(cx),
                 "focus" | "unfocus" => {
                     let on = m["t"].as_str() == Some("focus");
@@ -194,7 +203,8 @@ impl Shell {
                 "quality": if ping > 250 || loss > 10. { "poor" } else if ping > 100 || loss > 3. { "good" } else { "excellent" },
             });
             let (theater, full) = self.stage.as_ref().map(|s| (s.theater, s.full)).unwrap_or_default();
-            let text = json!({ "watch": film, "mode": mode, "viewers": viewers, "latency": latency, "theater": theater, "full": full, "delayMs": super::settings::load_mic().delay_ms, "clockOffset": (self.hub_now() - chrono::Utc::now().timestamp_millis() as f64).round(), "deafened": self.deafened }).to_string();
+            let call = self.call.as_ref();
+            let text = json!({ "watch": film, "mode": mode, "viewers": viewers, "latency": latency, "theater": theater, "full": full, "host": call.map(|c| c.host.clone()), "region": call.and_then(|c| c.region.clone()), "regions": call.map(|c| c.regions.iter().map(|r| json!({ "id": r.id, "name": r.name })).collect::<Vec<_>>()).unwrap_or_default(), "delayMs": super::settings::load_mic().delay_ms, "clockOffset": (self.hub_now() - chrono::Utc::now().timestamp_millis() as f64).round(), "deafened": self.deafened }).to_string();
             if self.watch.sent.as_ref() != Some(&text)
                 && let Some(view) = &self.watch.view
             {
@@ -313,9 +323,13 @@ impl Shell {
         let title = w["title"].as_str().filter(|t| !t.is_empty()).unwrap_or("Video Stream").to_string();
         let viewers = w["viewers"].as_array().map_or(0, |v| v.len());
         let id = channel_id.to_string();
+        let hover_id = id.clone();
+        let spot = super::profile_card::spot();
         Some(
             div()
                 .id(gpui::SharedString::from(format!("party-{channel_id}")))
+                .relative()
+                .child(super::profile_card::track(&spot))
                 .flex_none()
                 .w_full()
                 .h(px(30.))
@@ -330,7 +344,10 @@ impl Shell {
                 .opacity(0.85)
                 .hover(|s| s.opacity(1.))
                 .cursor_pointer()
-                .tooltip(crate::ui::tooltip(crate::i18n::tv("chat.renderer.watchPartyTitle", &[("title", title.as_str())])))
+                .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                    let next = over.then(|| (hover_id.clone(), spot.get()));
+                    this.watch_hover(next, cx);
+                }))
                 .child(crate::ui::icon("film", 14., crate::theme::Theme::quiet()))
                 .child(div().flex_1().min_w_0().truncate().child(title.clone()))
                 .when(viewers > 0, |d| {
@@ -364,8 +381,176 @@ impl Shell {
                         .child(div().size(px(6.)).rounded_full().bg(gpui::white()))
                         .child(crate::i18n::t("chat.renderer.live")),
                 )
-                .on_click(cx.listener(move |this, _, window, cx| this.watch_stream(id.clone(), window, cx)))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.watch.hover = None;
+                    this.watch_stream(id.clone(), window, cx)
+                }))
                 .into_any_element(),
         )
+    }
+
+    /// queueStreamHover(): shows the card after 250 ms on a row, hides it 200 ms after leaving.
+    fn watch_hover(&mut self, to: Option<(String, gpui::Bounds<gpui::Pixels>)>, cx: &mut Context<Self>) {
+        self.watch.hover_turn += 1;
+        let turn = self.watch.hover_turn;
+        let wait = std::time::Duration::from_millis(if to.is_some() { 250 } else { 200 });
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            let shown = this
+                .update(cx, |this, cx| {
+                    if this.watch.hover_turn != turn {
+                        return false;
+                    }
+                    this.watch.hover = to;
+                    cx.notify();
+                    this.watch.hover.is_some()
+                })
+                .unwrap_or(false);
+            // The running time ticks while the card is up.
+            while shown {
+                cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+                let up = this
+                    .update(cx, |this, cx| {
+                        cx.notify();
+                        this.watch.hover.is_some()
+                    })
+                    .unwrap_or(false);
+                if !up {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Development: HOFFLE_DEV_WATCH_HOVER=1 opens the card on the call room's film row.
+    fn dev_watch_hover(&mut self) {
+        if std::env::var_os("HOFFLE_DEV_WATCH_HOVER").is_some()
+            && self.watch.hover.is_none()
+            && let Some(room) = self.watch.rooms.keys().next().cloned()
+        {
+            let at = gpui::Bounds { origin: gpui::point(px(80.), px(520.)), size: gpui::size(px(198.), px(30.)) };
+            self.watch.hover = Some((room, at));
+        }
+    }
+
+    /// StreamPreviewPopover for a watch party.
+    pub(super) fn render_watch_hover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::i18n::{t, tc};
+        use crate::ui;
+        use gpui::{FontWeight, rgb, rgba};
+        self.dev_watch_hover();
+        let (room, anchor) = self.watch.hover.clone()?;
+        let w = self.watch.rooms.get(&room)?;
+        let heading = w["title"].as_str().filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| t("voice.streamPreview.watchParty"));
+        let viewers = w["viewers"].as_array().map_or(0, |v| v.len()) as i64;
+        let elapsed = w["startedAt"].as_f64().filter(|s| *s > 0.).map(|s| {
+            let n = ((self.hub_now() - s).max(0.) / 1000.) as i64;
+            if n >= 3600 { format!("{}:{:02}:{:02}", n / 3600, n % 3600 / 60, n % 60) } else { format!("{}:{:02}", n / 60, n % 60) }
+        });
+        let size = window.viewport_size();
+        let (ww, wh) = (f32::from(size.width), f32::from(size.height));
+        let width = 340f32.min(ww - 20.);
+        let right = f32::from(anchor.origin.x + anchor.size.width);
+        let left = if right + 12. + width > ww { (f32::from(anchor.origin.x) - width - 12.).min(ww - width - 10.).max(10.) } else { right + 12. };
+        let top = (f32::from(anchor.origin.y) - 20.).max(10.).min(wh - 340.);
+        let dot = || div().text_color(rgb(0x4b5563)).child("\u{b7}");
+        let card = div()
+            .id("stream-preview")
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(width))
+            .p(px(12.))
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .rounded(px(12.))
+            .bg(rgb(0x111214))
+            .border_1()
+            .border_color(rgb(0x2b2d31))
+            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.5), offset: gpui::point(px(0.), px(25.)), blur_radius: px(50.), spread_radius: px(-12.) }])
+            .text_color(gpui::white())
+            .occlude()
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                let keep = over.then(|| (room.clone(), anchor));
+                this.watch_hover(keep, cx);
+            }))
+            .child(
+                div()
+                    .px(px(4.))
+                    .pt(px(2.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(rgb(0xd1d5db)).child(t("voice.streamPreview.streamingNow")))
+                    .child(div().px(px(6.)).py(px(2.)).rounded(px(4.)).bg(rgb(0xed4245)).flex().items_center().gap(px(4.)).text_size(px(10.)).font_weight(FontWeight::BLACK).child(div().size(px(6.)).rounded_full().bg(gpui::white())).child(t("voice.streamPreview.live"))),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px((width - 26.) * 9. / 16.))
+                    .rounded(px(8.))
+                    .bg(rgba(0x000000cc))
+                    .border_1()
+                    .border_color(rgba(0xffffff1a))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(8.))
+                    .child(ui::icon("film", 36., rgba(0xed4245cc)))
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(0xe5e7eb)).child(t("voice.streamPreview.watchingTogether"))),
+            )
+            .child(
+                div()
+                    .px(px(4.))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(div().flex_none().size(px(36.)).rounded(px(8.)).bg(rgb(0x1e1f22)).border_1().border_color(rgba(0xffffff1a)).flex().items_center().justify_center().child(ui::icon("film", 18., rgb(0xfbbf24))))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).truncate().child(heading))
+                            .child(
+                                div()
+                                    .mt(px(2.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .text_size(px(11.))
+                                    .text_color(rgb(0x9ca3af))
+                                    .when_some(elapsed, |d, e| d.child(div().font_family(crate::theme::MONO_FONT).child(e)).child(dot()))
+                                    .child(div().truncate().child(t("chat.renderer.watchParty")))
+                                    .when(viewers > 0, |d| d.child(dot()).child(div().flex_none().flex().items_center().gap(px(4.)).child(ui::icon("eye", 11., rgb(0x9ca3af))).child(tc("voice.streamPreview.watching", viewers, &[])))),
+                            ),
+                    ),
+            )
+            .child({
+                let id = self.watch.hover.as_ref().map(|h| h.0.clone()).unwrap_or_default();
+                div()
+                    .id("stream-preview-join")
+                    .w_full()
+                    .py(px(10.))
+                    .rounded(px(8.))
+                    .bg(rgb(0x23a55a))
+                    .hover(|s| s.bg(rgb(0x1d8c4c)))
+                    .cursor_pointer()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(8.))
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(ui::icon("tv", 16., gpui::white()))
+                    .child(t("voice.streamPreview.joinWatchParty"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.watch.hover = None;
+                        this.watch_stream(id.clone(), window, cx)
+                    }))
+            });
+        Some(gpui::deferred(card).with_priority(800).into_any_element())
     }
 }

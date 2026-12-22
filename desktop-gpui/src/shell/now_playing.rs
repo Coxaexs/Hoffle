@@ -39,6 +39,25 @@ impl Np {
         map.get(key).copied().unwrap_or(0.)
     }
 
+    /// "Correct timing": the offset a tap says, to hundredths.
+    pub(super) fn set_offset(&self, key: &str, value: f64) {
+        self.offset(key);
+        if let Some(map) = self.offsets.borrow_mut().as_mut() {
+            map.insert(key.to_string(), value);
+            if value == 0. {
+                map.remove(key);
+            }
+        }
+        self.save();
+    }
+
+    fn save(&self) {
+        if let (Some(path), Some(map)) = (offsets_path(), self.offsets.borrow().as_ref()) {
+            let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
+            let _ = std::fs::write(path, serde_json::to_vec(map).unwrap_or_default());
+        }
+    }
+
     /// nudge(): 0 resets, otherwise moves by `delta` (rounded to tenths); a zero offset is forgotten.
     pub(super) fn nudge(&self, key: &str, delta: f64) {
         let next = if delta == 0. { 0. } else { ((self.offset(key) + delta) * 10.).round() / 10. };
@@ -49,10 +68,8 @@ impl Np {
         } else {
             map.insert(key.to_string(), next);
         }
-        if let Some(path) = offsets_path() {
-            let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
-            let _ = std::fs::write(path, serde_json::to_vec(map).unwrap_or_default());
-        }
+        drop(all);
+        self.save();
     }
 }
 

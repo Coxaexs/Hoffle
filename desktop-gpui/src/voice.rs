@@ -214,6 +214,10 @@ async fn measure_quality(room: &Room) {
                 n += 1;
                 lost += r.received.packets_lost.max(0);
                 got += r.received.packets_received;
+                // Tests: what has arrived of each person's sound (energy stays 0 when nothing does).
+                if std::env::var_os("HOFFLE_DEV_VOICE_LOG").is_some() {
+                    log_err(format!("inbound audio: energy {:.5}, level {:.4}, packets {}", r.inbound.total_audio_energy, r.inbound.audio_level, r.received.packets_received));
+                }
             }
         }
     }
@@ -298,12 +302,23 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                 let Some(command) = command else { break };
                 match command {
                     VoiceCmd::Join { url, token, bitrate, muted, deafened } => {
+                        // A whisper running across a change of server stays a whisper: the new room gets
+                        // the restriction before the microphone opens.
+                        let mut whisper = None;
                         if let Some(mut old) = session.take() {
+                            whisper = old.whisper.take();
                             stop_shares(&mut old).await;
                             let _ = old.room.close().await;
                         }
-                        match join(&url, &token, bitrate, muted, deafened, &prefs).await {
-                            Ok(s) => {
+                        match join(&url, &token, bitrate, muted || whisper.is_some(), deafened, &prefs).await {
+                            Ok(mut s) => {
+                                if whisper.is_some() {
+                                    s.whisper = whisper;
+                                    apply_whisper(&s).await;
+                                    if !muted {
+                                        s.mic.unmute();
+                                    }
+                                }
                                 session = Some(s);
                                 let _ = events.send(VoiceEvent::Connected).await;
                             }

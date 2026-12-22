@@ -42,7 +42,8 @@ pub fn decorate_grey(avatar: AnyElement, frame: &str, size: f32, grey: bool) -> 
         };
         let c = |(r, g, b): (u8, u8, u8), a: f32| gpui::Hsla::from(gpui::Rgba { r: r as f32 / 255., g: g as f32 / 255., b: b as f32 / 255., a });
         let corner = corner.map_or(size / 2., |r| r.min(size / 2.));
-        let glow_shadow = vec![gpui::BoxShadow { color: c(glow, glow_a), offset: gpui::point(px(0.), px(0.)), blur_radius: px(blur), spread_radius: px(0.) }];
+        // CSS blurs with half the radius as its sigma; gpui takes the radius as the sigma.
+        let glow_shadow = vec![gpui::BoxShadow { color: c(glow, glow_a), offset: gpui::point(px(0.), px(0.)), blur_radius: px(blur / 2.), spread_radius: px(1.5) }];
         // gpui's shadow spread keeps the corner radius, so the ring is a 3px border on a box 3px larger all round.
         let ring_box = div().absolute().left(px(-3.)).top(px(-3.)).size(px(size + 6.)).rounded(px(corner + 3.)).border_3().border_color(c(ring, 1.)).shadow(glow_shadow);
         return div()

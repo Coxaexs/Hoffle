@@ -3,8 +3,7 @@
 //! music-player.css): where it plays, the views (Lyrics, Up next, Search, Playlists, DJ), the song
 //! with its cover, progress, controls and your own volume, and the chosen view beside it.
 
-use crate::i18n::tv;
-use crate::i18n::t;
+use crate::i18n::{t, tv};
 use crate::i18n::Upper;
 use std::cell::Cell;
 
@@ -60,6 +59,19 @@ struct Lyrics {
     /// (start in s, text, the words when the song is timed word by word)
     lines: Vec<(f64, String, Option<Vec<Word>>)>,
     plain: String,
+    /// The word timing is another upload's: (borrowed by hand, its title, marked as right).
+    words_from: Option<(bool, String, bool)>,
+}
+
+/// A timed version of the song to borrow word timing from: (id, title, match 0..1, seconds).
+type Donor = (String, String, f64, f64);
+
+/// WordsBorrow: the versions found (None while looking), what went wrong, the one being taken.
+#[derive(Default)]
+struct Borrow {
+    donors: Option<Vec<Donor>>,
+    error: Option<String>,
+    busy: Option<String>,
 }
 
 /// TimedWord (lib/musicbot.ts): when a word starts and ends (s), the word, and when each of its
@@ -104,6 +116,13 @@ pub(super) struct MusicPlayer {
     finding: bool,
     lyrics_error: Option<String>,
     lyrics_scroll: gpui::ScrollHandle,
+    /// "Correct timing": the line to tap on, and its song.
+    tap: Option<(String, usize)>,
+    /// "Word by word…", for the song it was opened on.
+    borrow: Option<(String, Borrow)>,
+    saving_timing: bool,
+    /// The blurred cover behind the player: (cover and window shape, the picture once made).
+    art: std::cell::RefCell<Option<(String, Option<std::sync::Arc<gpui::RenderImage>>)>>,
     last_line: Cell<Option<usize>>,
     lyrics_asked: std::cell::RefCell<Option<String>>,
     volume_spot: super::profile_card::Spot,
@@ -394,6 +413,10 @@ impl Shell {
             finding: false,
             lyrics_error: None,
             lyrics_scroll: gpui::ScrollHandle::new(),
+            tap: None,
+            borrow: None,
+            saving_timing: false,
+            art: Default::default(),
             last_line: Cell::new(None),
             lyrics_asked: std::cell::RefCell::new(None),
             volume_spot: super::profile_card::spot(),
@@ -1269,7 +1292,10 @@ impl Shell {
                                 })
                                 .unwrap_or_default();
                             let plain = body.get("lyrics").and_then(Value::as_str).unwrap_or_default().to_string();
-                            p.lyrics = Some(Lyrics { track: key, lines, plain });
+                            let words_from = body.get("wordsFrom").filter(|w| w.is_object()).map(|w| {
+                                (w["borrowed"].as_bool().unwrap_or(false), w["title"].as_str().unwrap_or_default().to_string(), w["confirmed"].as_bool().unwrap_or(false))
+                            });
+                            p.lyrics = Some(Lyrics { track: key, lines, plain, words_from });
                             p.last_line.set(None);
                         }
                     }
@@ -1709,6 +1735,7 @@ impl Shell {
             0.,
             scale,
         );
+        let art_behind = track.as_ref().and_then(|t| t.thumbnail.clone()).and_then(|src| self.blurred_cover(p, super::links::proxied(&src), vw, vh, cx));
         let mut root = div()
             .id("music-player")
             .absolute()
@@ -1718,6 +1745,8 @@ impl Shell {
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
             .children(backdrop.map(|b| gpui::img(gpui::ImageSource::Render(b)).absolute().top_0().left_0().w(px(vw)).h(px(vh))))
+            // `.mp-backdrop::before`: the cover, 90px past every edge, blurred, at half strength.
+            .children(art_behind.map(|b| gpui::img(gpui::ImageSource::Render(b)).absolute().top(px(-90.)).left(px(-90.)).w(px(vw + 180.)).h(px(vh + 180.))))
             // `.mp-backdrop::after`: the paper over it, 45% → 70% (at 55%) → whole.
             .child(div().absolute().top_0().left_0().w(px(vw)).h(px(vh * 0.55)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(paper.opacity(0.45), 0.), gpui::linear_color_stop(paper.opacity(0.7), 1.))))
             .child(div().absolute().left_0().top(px(vh * 0.55)).w(px(vw)).h(px(vh * 0.45)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(paper.opacity(0.7), 0.), gpui::linear_color_stop(paper, 1.))))
@@ -2829,6 +2858,7 @@ impl Shell {
                     (66., "At night the city grows".into(), None),
                 ],
                 plain: String::new(),
+                words_from: Some((true, "City Lights (Official Audio)".into(), false)),
             };
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
@@ -2885,6 +2915,27 @@ impl Shell {
                 .child(div().mt(px(16.)).text_size(px(18.)).line_height(px(30.6)).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(lyrics.plain.clone()))
                 .into_any_element();
         }
+        let track_id = self.players.get(&room).and_then(|v| v["track"]["id"].as_str()).unwrap_or_default().to_string();
+        // Development: HOFFLE_DEV_PLAYER_BORROW=1 shows the borrow view with made-up versions.
+        if std::env::var_os("HOFFLE_DEV_PLAYER_BORROW").is_some() && p.borrow.is_none() {
+            cx.spawn(async move |this, cx| {
+                this.update(cx, |this, cx| {
+                    if let Some(p) = this.music_player.as_mut() {
+                        let donors = vec![("a".into(), "City Lights (Remastered)".into(), 0.96, 243.), ("b".into(), "City Lights (Live)".into(), 0.81, 301.)];
+                        let id = p.room.as_ref().and_then(|r| this.players.get(r)).and_then(|v| v["track"]["id"].as_str()).unwrap_or_default().to_string();
+                        p.borrow = Some((id, Borrow { donors: Some(donors), ..Default::default() }));
+                    }
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+        if let Some((_, borrow)) = p.borrow.as_ref().filter(|(id, _)| *id == track_id) {
+            return self.render_words_borrow(borrow, cx);
+        }
+        let offset = self.np.offset(&format!("lyricsOffset:{track_id}"));
+        let position_ms = position_ms + offset * 1000.;
         let current = lyrics.lines.iter().rposition(|(at, _, _)| *at * 1000. <= position_ms + 150.);
         let playing = self.room_player(&room).is_some_and(|r| !r.paused);
         // Keep the sung line a little above the middle, as the web scrolls it.
@@ -2899,7 +2950,8 @@ impl Shell {
             p.lyrics_scroll.set_offset(gpui::point(px(0.), -target.max(px(0.))));
             p.last_line.set(Some(n));
         }
-        let size = 27.14f32.clamp(20., 32.);
+        // clamp(20px, 2.3vw, 32px)
+        let size = (f32::from(window_width(self)) * 0.023).clamp(20., 32.);
         let mut list = div().id("mp-lyrics").flex_1().min_h_0().overflow_y_scroll().track_scroll(&p.lyrics_scroll).pt(px(vh * 0.16)).pb(px(vh * 0.3)).px(px(side));
         for (n, (at, text, words)) in lyrics.lines.iter().enumerate() {
             let color = match current {
@@ -2946,11 +2998,364 @@ impl Shell {
                         Some(row) => d.child(row),
                         None => d.child(if text.is_empty() { "♪".to_string() } else { text.clone() }),
                     })
-                    .when(can_seek, |d| d.cursor_pointer().hover(move |s| s.bg(ink.opacity(0.07)).text_color(ink)).on_click(cx.listener(move |this, _, _, cx| this.player_seek(at * 1000., cx)))),
+                    .when(can_seek, |d| d.cursor_pointer().hover(move |s| s.bg(ink.opacity(0.07)).text_color(ink)).on_click(cx.listener(move |this, _, _, cx| this.player_seek((at - offset) * 1000., cx)))),
             );
         }
-        list.into_any_element()
+        let timed = lyrics.lines.iter().any(|l| l.2.is_some());
+        let lavender: Hsla = Theme::lavender().into();
+        let muted: Hsla = Theme::muted().into();
+        let line: Hsla = Theme::line().into();
+        let mut wrap = div().flex_1().min_h_0().flex().flex_col();
+        let tapping = p.tap.as_ref().filter(|(id, _)| *id == track_id).and_then(|(_, n)| lyrics.lines.get(*n));
+        if let Some((_, text, words)) = tapping {
+            let start = words.as_ref().and_then(|w| w.iter().find_map(|w| w.start));
+            let raw = position_ms - offset * 1000.;
+            let id = track_id.clone();
+            let has_from = lyrics.words_from.is_some();
+            let mut now = div().id("mp-tap-now").h(px(32.)).px(px(16.)).rounded_full().bg(lavender).flex().items_center().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(0x15121f)).child(t("music.player.nowBtn"));
+            now = match (playing, start) {
+                (true, Some(start)) => now.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
+                    // The tap says where the song is against the words.
+                    this.np.set_offset(&format!("lyricsOffset:{id}"), ((start - raw / 1000.) * 100.).round() / 100.);
+                    if let Some(p) = this.music_player.as_mut() {
+                        p.tap = None;
+                        p.last_line.set(None);
+                    }
+                    this.music_note(if has_from { "Lined up with your tap. Sounds right? Save this timing for everyone, or correct it again." } else { "Lined up with your tap (on this device). Correct it again any time." }.into(), cx);
+                })),
+                _ => now.opacity(0.42),
+            };
+            wrap = wrap.child(
+                div()
+                    .mt(px(12.))
+                    .mx(px(16.))
+                    .px(px(14.))
+                    .py(px(12.))
+                    .rounded(px(14.))
+                    .border_1()
+                    .border_color(lavender.opacity(0.45))
+                    .bg(lavender.opacity(0.10))
+                    .child(div().mb(px(10.)).text_color(muted).child(t("music.player.tapNowPrompt")).child(div().mt(px(4.)).text_size(px(18.)).font_weight(FontWeight::BOLD).text_color(ink).child(format!("\u{201c}{text}\u{201d}"))))
+                    .child(div().flex().items_center().gap(px(12.)).child(now).child(mp_link("mp-tap-cancel", t("common.cancel")).on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(p) = this.music_player.as_mut() {
+                            p.tap = None;
+                        }
+                        cx.notify();
+                    }))))
+                    .when(!playing, |d| d.child(div().mt(px(8.)).text_size(px(11.)).text_color(muted).child(t("music.player.playSongFirst")))),
+            );
+        }
+        wrap = wrap.child(list);
+        if let Some((borrowed, title, confirmed)) = &lyrics.words_from
+            && (!confirmed || offset != 0.)
+        {
+            let from = if *borrowed {
+                format!("Word timing borrowed from {}.", if title.is_empty() { "another version" } else { title })
+            } else if title.is_empty() {
+                "Word timing from another upload of this recording.".to_string()
+            } else {
+                format!("Word timing from another upload of this recording ({title}).")
+            };
+            let first = if offset != 0. {
+                mp_link("mp-save-timing", if p.saving_timing { "Saving\u{2026}".into() } else { "Save this timing for everyone".into() })
+                    .on_click(cx.listener(move |this, _, _, cx| this.words_call("shift", Some(-offset), "Saved: everyone gets this timing for this song.", cx)))
+            } else {
+                mp_link("mp-right", t("music.player.timingRight"))
+                    .tooltip(ui::tooltip(t("music.player.timingRightTitle")))
+                    .on_click(cx.listener(|this, _, _, cx| this.words_call("confirm", None, "Thanks! Marked as right for everyone.", cx)))
+            };
+            wrap = wrap.child(
+                div()
+                    .mt(px(14.))
+                    .mx(px(16.))
+                    .px(px(12.))
+                    .py(px(8.))
+                    .rounded(px(10.))
+                    .bg(Hsla::from(Theme::coral()).opacity(0.14))
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(10.))
+                    .text_size(px(13.))
+                    .line_height(px(18.2))
+                    .child(from)
+                    .child(first)
+                    .child(mp_link("mp-remove-words", t("music.player.removeWordTiming")).on_click(cx.listener(|this, _, _, cx| this.words_call("clear", None, "Back to line-by-line lyrics for this song.", cx)))),
+            );
+        }
+        // `.mp-lyrics-bar`: the timing nudges.
+        let pill = |id: &'static str, label: String, tip: Option<String>| {
+            div()
+                .id(id)
+                .px(px(10.))
+                .py(px(3.))
+                .rounded_full()
+                .border_1()
+                .border_color(line)
+                .text_color(ink)
+                .cursor_pointer()
+                .hover(move |s| s.border_color(lavender))
+                .when_some(tip, |d, tip| d.tooltip(ui::tooltip(tip)))
+                .child(label)
+        };
+        let nudge = |id: &'static str, label: &'static str, tip: &'static str, delta: f64, cx: &mut Context<Self>| {
+            let key = format!("lyricsOffset:{track_id}");
+            pill(id, label.to_string(), Some(t(tip))).on_click(cx.listener(move |this, _, _, cx| {
+                this.np.nudge(&key, delta);
+                if let Some(p) = this.music_player.as_ref() {
+                    p.last_line.set(None);
+                }
+                cx.notify();
+            }))
+        };
+        let mut bar = div()
+            .flex_none()
+            .px(px(16.))
+            .py(px(10.))
+            .border_t_1()
+            .border_color(line)
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(8.))
+            .text_size(px(12.))
+            .text_color(muted)
+            .child(nudge("mp-n-05", "\u{2212}0.5s", "music.player.nudgeHalfLater", -0.5, cx));
+        if timed {
+            bar = bar.child(nudge("mp-n-01", "\u{2212}0.1s", "music.player.nudgeTenthLater", -0.1, cx));
+        }
+        bar = bar.child(div().min_w(px(52.)).flex().justify_center().child(if offset == 0. { t("music.player.inSyncCap") } else { format!("{}{offset}s", if offset > 0. { "+" } else { "" }) }));
+        if timed {
+            bar = bar.child(nudge("mp-n+01", "+0.1s", "music.player.nudgeTenthEarlier", 0.1, cx));
+        }
+        bar = bar.child(nudge("mp-n+05", "+0.5s", "music.player.nudgeHalfEarlier", 0.5, cx));
+        if offset != 0. {
+            bar = bar.child(nudge("mp-n-reset", "", "music.player.reset", 0., cx).child(t("music.player.reset")));
+        }
+        if timed && tapping.is_none() {
+            // A line with timed words a few seconds ahead, so there is time to read it.
+            let soon = position_ms / 1000. + 3.;
+            let has = |l: &(f64, String, Option<Vec<Word>>)| l.2.is_some();
+            let ahead = lyrics.lines.iter().position(|l| has(l) && l.0 >= soon).or_else(|| lyrics.lines.iter().position(has));
+            if let Some(n) = ahead {
+                let id = track_id.clone();
+                bar = bar.child(pill("mp-correct", t("music.player.correctTiming"), Some(t("music.player.tapAlongTitle"))).on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(p) = this.music_player.as_mut() {
+                        p.tap = Some((id.clone(), n));
+                    }
+                    cx.notify();
+                })));
+            }
+        }
+        if !timed && !track_id.is_empty() {
+            bar = bar.child(pill("mp-borrow", t("music.player.wordByWordBtn"), Some(t("music.player.wordByWordTitleTip"))).on_click(cx.listener(|this, _, _, cx| this.open_words_borrow(cx))));
+        }
+        bar = bar
+            .child(pill("mp-wrong", t("music.lyrics.wrong"), Some(t("music.lyrics.wrongTitle"))).on_click(cx.listener(|this, _, _, cx| this.music_note("Picking lyrics by hand is not in this app yet; use the web player.".into(), cx))))
+            .child(div().ml_auto().text_size(px(10.)).child(format!("{}{}LRCLIB", if can_seek { t("music.player.clickToJump") } else { t("music.player.joinToJump") }, t("music.player.lyricsFromSep"))));
+        wrap.child(bar).into_any_element()
     }
+
+    /// The cover as CSS paints it with `cover` + `blur(80px) saturate(1.4)`: cut to the shape,
+    /// shrunk, blurred there (80px of the full size) and left to the GPU to stretch back.
+    fn blurred_cover(&self, p: &MusicPlayer, src: String, vw: f32, vh: f32, cx: &mut Context<Self>) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        let (w, h) = (64u32, ((64. * (vh + 180.) / (vw + 180.)).round() as u32).clamp(16, 128));
+        let key = format!("{src}|{h}");
+        if let Some((k, image)) = p.art.borrow().as_ref()
+            && *k == key
+        {
+            return image.clone();
+        }
+        // The last cover stays up while the next one loads.
+        let old = p.art.borrow().as_ref().and_then(|a| a.1.clone());
+        *p.art.borrow_mut() = Some((key.clone(), old.clone()));
+        let sigma = 80. * w as f32 / (vw + 180.);
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let made = cx
+                .background_executor()
+                .spawn(async move {
+                    let bytes = client.image_bytes(&src).ok()?;
+                    let small = image::load_from_memory(&bytes).ok()?.resize_to_fill(w, h, image::imageops::FilterType::Triangle).to_rgba8();
+                    let mut blurred = image::imageops::blur(&small, sigma);
+                    for p in blurred.pixels_mut() {
+                        let [r, g, b, a] = p.0.map(f32::from);
+                        // saturate(1.4), then opacity .5, in the renderer's BGRA order.
+                        let grey = 0.213 * r + 0.715 * g + 0.072 * b;
+                        let sat = |c: f32| (grey + (c - grey) * 1.4).clamp(0., 255.) as u8;
+                        p.0 = [sat(b), sat(g), sat(r), (a * 0.5) as u8];
+                    }
+                    Some(std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(blurred)])))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Some(p) = this.music_player.as_ref()
+                    && p.art.borrow().as_ref().is_some_and(|a| a.0 == key)
+                {
+                    *p.art.borrow_mut() = Some((key, made));
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+        old
+    }
+
+    /// POST /api/music/lyrics/words for the playing song.
+    fn words_body(&self, action: &str) -> Option<(String, Value)> {
+        let room = self.music_player.as_ref()?.room.clone()?;
+        let track = self.players.get(&room)?["track"]["id"].as_str()?.to_string();
+        let body = serde_json::json!({ "voiceChannelId": room, "trackId": track, "action": action });
+        Some((track, body))
+    }
+
+    /// Save ("shift"), mark as right ("confirm") or remove ("clear") the word timing.
+    fn words_call(&mut self, action: &'static str, delta: Option<f64>, done: &'static str, cx: &mut Context<Self>) {
+        let Some((track, mut body)) = self.words_body(action) else { return };
+        if let Some(delta) = delta {
+            body["delta"] = delta.into();
+        }
+        if let Some(p) = self.music_player.as_mut() {
+            p.saving_timing = action == "shift";
+        }
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_executor().spawn(async move { client.settings_post("/api/music/lyrics/words", body) }).await;
+            this.update(cx, |this, cx| {
+                if let Some(p) = this.music_player.as_mut() {
+                    p.saving_timing = false;
+                }
+                match result {
+                    Ok(_) => {
+                        if action != "confirm" {
+                            this.np.nudge(&format!("lyricsOffset:{track}"), 0.);
+                        }
+                        this.music_note(done.into(), cx);
+                        this.load_player_lyrics(false, cx);
+                    }
+                    Err(e) => this.music_note(e.to_string(), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn open_words_borrow(&mut self, cx: &mut Context<Self>) {
+        let Some((track, body)) = self.words_body("donors") else { return };
+        if let Some(p) = self.music_player.as_mut() {
+            p.borrow = Some((track.clone(), Borrow::default()));
+        }
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_executor().spawn(async move { client.settings_post("/api/music/lyrics/words", body) }).await;
+            this.update(cx, |this, cx| {
+                let Some((_, borrow)) = this.music_player.as_mut().and_then(|p| p.borrow.as_mut()).filter(|b| b.0 == track) else { return };
+                match result {
+                    Ok(v) => {
+                        borrow.donors = Some(v["donors"].as_array().map(|a| a.iter().filter_map(|d| {
+                            Some((d["id"].as_str()?.to_string(), d["title"].as_str().unwrap_or_default().to_string(), d["match"].as_f64().unwrap_or(0.), d["duration"].as_f64().unwrap_or(0.)))
+                        }).collect()).unwrap_or_default());
+                    }
+                    Err(e) => borrow.error = Some(e.to_string()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn borrow_words(&mut self, donor: String, title: String, cx: &mut Context<Self>) {
+        let Some((track, mut body)) = self.words_body("borrow") else { return };
+        body["from"] = donor.clone().into();
+        if let Some((_, b)) = self.music_player.as_mut().and_then(|p| p.borrow.as_mut()) {
+            b.busy = Some(donor);
+            b.error = None;
+        }
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_executor().spawn(async move { client.settings_post("/api/music/lyrics/words", body) }).await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(_) => {
+                        if let Some(p) = this.music_player.as_mut() {
+                            p.borrow = None;
+                        }
+                        this.np.nudge(&format!("lyricsOffset:{track}"), 0.);
+                        this.music_note(format!("Borrowed the word timing from {title}."), cx);
+                        this.load_player_lyrics(false, cx);
+                    }
+                    Err(e) => {
+                        if let Some((_, b)) = this.music_player.as_mut().and_then(|p| p.borrow.as_mut()) {
+                            b.busy = None;
+                            b.error = Some(e.to_string());
+                        }
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// WordsBorrow (`.mp-picker`): the timed versions of this song to take word timing from.
+    fn render_words_borrow(&self, borrow: &Borrow, cx: &mut Context<Self>) -> AnyElement {
+        let ink: Hsla = Theme::ink().into();
+        let muted: Hsla = Theme::muted().into();
+        let lavender: Hsla = Theme::lavender().into();
+        let mut el = div()
+            .id("mp-borrow-view")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .p(px(16.))
+            .child(
+                div().px(px(8.)).pt(px(4.)).pb(px(10.)).flex().items_center().justify_between()
+                    .child(div().font_family(DISPLAY_FONT).text_size(px(18.)).font_weight(FontWeight::BOLD).text_color(ink).child(t("music.player.wordByWordTitle")))
+                    .child(div().id("mp-borrow-close").flex_none().size(px(32.)).rounded_full().flex().items_center().justify_center().cursor_pointer().hover(move |s| s.bg(ink.opacity(0.1))).tooltip(ui::tooltip(t("music.player.backToLyrics"))).child(ui::icon("x", 16., ink)).on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(p) = this.music_player.as_mut() {
+                            p.borrow = None;
+                        }
+                        cx.notify();
+                    }))),
+            )
+            .child(div().mx(px(16.)).mt(px(14.)).px(px(12.)).py(px(8.)).rounded(px(10.)).bg(Hsla::from(Theme::coral()).opacity(0.14)).text_size(px(13.)).line_height(px(18.2)).child(t("music.player.wordByWordDesc")));
+        if let Some(err) = &borrow.error {
+            el = el.child(div().mt(px(10.)).mx(px(16.)).text_size(px(13.)).text_color(Theme::coral()).child(err.clone()));
+        }
+        match &borrow.donors {
+            None if borrow.error.is_none() => el = el.child(div().mt(px(40.)).flex().flex_col().items_center().gap(px(10.)).child(ui::icon("loader-2", 28., muted)).child(t("music.player.lookingTimed"))),
+            None => {}
+            Some(list) if list.is_empty() => el = el.child(div().mt(px(40.)).flex().flex_col().items_center().gap(px(8.)).text_color(muted).child(ui::icon("mic-vocal", 28., lavender)).child(div().font_family(DISPLAY_FONT).text_size(px(18.)).text_color(ink).child(t("music.player.noTimedTitle"))).child(div().max_w(px(336.)).text_center().text_size(px(14.)).child(t("music.player.noTimedText")))),
+            Some(list) => {
+                for (n, (id, title, matched, duration)) in list.iter().enumerate() {
+                    let (id2, title2) = (id.clone(), title.clone());
+                    let busy = borrow.busy.as_deref() == Some(id.as_str());
+                    let mut use_it = div().id(SharedString::from(format!("mp-donor-{n}"))).flex_none().h(px(28.)).px(px(12.)).rounded_full().bg(lavender).flex().items_center().gap(px(5.)).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(0x15121f)).when(busy, |d| d.child(ui::icon("loader-2", 14., rgb(0x15121f)))).child(t("music.player.useThis"));
+                    use_it = if borrow.busy.is_some() { use_it.opacity(0.42) } else { use_it.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.borrow_words(id2.clone(), title2.clone(), cx))) };
+                    el = el.child(
+                        div().mt(px(if n == 0 { 10. } else { 2. })).px(px(8.)).py(px(8.)).rounded(px(12.)).flex().items_center().gap(px(10.)).hover(move |s| s.bg(ink.opacity(0.06)))
+                            .child(div().flex_1().min_w_0().child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(title.clone())).child(div().text_size(px(12.)).text_color(muted).child(tv("music.player.matchPct", &[("pct", &((matched * 100.).round() as i64).to_string())]))))
+                            .when(*duration > 0., |d| d.child(div().flex_none().text_size(px(12.)).text_color(muted).child(format!("{}:{:02}", *duration as i64 / 60, *duration as i64 % 60))))
+                            .child(use_it),
+                    );
+                }
+            }
+        }
+        el.into_any_element()
+    }
+}
+
+/// `.mp-link`: an underlined lavender word.
+fn mp_link(id: &'static str, label: String) -> gpui::Stateful<gpui::Div> {
+    div().id(id).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::lavender()).underline().cursor_pointer().child(label)
 }
 
 type Click = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static>;

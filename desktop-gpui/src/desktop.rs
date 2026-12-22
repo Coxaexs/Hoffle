@@ -35,6 +35,7 @@ mod mac {
 
     /// `app.setBadgeCount(n)`: the number on the dock icon, nothing at 0.
     pub fn set_badge(count: u32) {
+        crate::objc_guard::run("desktop.rs set_badge", move || {
         unsafe {
             let app: id = msg_send![class!(NSApplication), sharedApplication];
             let tile: id = msg_send![app, dockTile];
@@ -44,20 +45,24 @@ mod mac {
             let label = if count == 0 { nil } else { ns(&count.to_string()) };
             let _: () = msg_send![tile, setBadgeLabel: label];
         }
+    }).unwrap_or_default()
     }
 
     /// Whether this app is the one in front (document.hasFocus()).
     pub fn app_active() -> bool {
+        crate::objc_guard::run("desktop.rs app_active", move || {
         unsafe {
             let app: id = msg_send![class!(NSApplication), sharedApplication];
             let active: bool = msg_send![app, isActive];
             active
         }
+    }).unwrap_or_default()
     }
 
     /// A notification from Hoffle; clicking it brings the app forward. Only a bundled app
     /// (Hoffle GPUI.app) has a notification centre: a bare binary shows none.
     pub fn notify(title: &str, body: &str) {
+        crate::objc_guard::run("desktop.rs notify", move || {
         unsafe {
             let bundle: id = msg_send![class!(NSBundle), mainBundle];
             let identifier: id = msg_send![bundle, bundleIdentifier];
@@ -76,6 +81,7 @@ mod mac {
             let _: () = msg_send![note, setInformativeText: ns(body)];
             let _: () = msg_send![center, deliverNotification: note];
         }
+    }).unwrap_or_default()
     }
 
     extern "C" fn open(_: &Object, _: Sel, _: id) {
@@ -110,6 +116,7 @@ mod mac {
 
     /// The status item: the app icon at 18pt and its menu.
     pub fn install_tray(sender: smol::channel::Sender<TrayAction>, icon_png: &[u8]) {
+        crate::objc_guard::run("desktop.rs install_tray", move || {
         if SENDER.set(sender).is_err() {
             return;
         }
@@ -152,6 +159,7 @@ mod mac {
             add("Quit Hoffle", sel!(quitHoffle:));
             let _: () = msg_send![item, setMenu: menu];
         }
+    }).unwrap_or_default()
     }
 
     // --- The global mute hotkey (main.js bindMuteHotkey / Electron's globalShortcut) ----------
@@ -278,6 +286,7 @@ mod mac {
     }
 
     fn ensure_key_monitor() {
+        crate::objc_guard::run("desktop.rs ensure_key_monitor", move || {
         use std::sync::atomic::Ordering;
         static MONITOR: OnceLock<()> = OnceLock::new();
         MONITOR.get_or_init(|| unsafe {
@@ -307,6 +316,7 @@ mod mac {
             }
             std::mem::forget(handler);
         });
+    }).unwrap_or_default()
     }
 
     /// "ctrl-shift-m" → (virtual key code, Carbon modifiers), refusing what main.js refuses: no

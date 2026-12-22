@@ -94,6 +94,8 @@ pub struct Server {
     pub raid_mode: bool,
     /// 0 none, 1 low, 2 medium, 3 high.
     pub verification_level: i64,
+    /// Which home the 3D Living Room is (lib/lounge-layouts.ts): classic, purple or upperwest.
+    pub lounge_layout: Option<String>,
     /// When the server was made (profile card: "Est. …").
     pub created_at: String,
     /// Public directory category (DISCOVER_CATEGORIES); empty means community.
@@ -495,4 +497,12 @@ pub struct MutualServer {
     pub icon: String,
     pub icon_url: Option<String>,
     pub color: String,
+}
+
+/// A voice server, by name (lib/voice-regions.ts PublicVoiceRegion).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct VoiceRegion {
+    pub id: String,
+    pub name: String,
 }

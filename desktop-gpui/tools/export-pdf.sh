@@ -79,6 +79,11 @@ console.warn = (...args: unknown[]) => {
   post({ t: "error", message: `console.warn: ${text(args)}`.slice(0, 1000) });
   logged.warn(...args);
 };
+// A promise nobody catches (a page that never loads) is not console.error, so pass it on too.
+window.addEventListener("unhandledrejection", (e) =>
+  post({ t: "error", message: `unhandled: ${text([e.reason])}`.slice(0, 1000) }),
+);
+window.addEventListener("error", (e) => post({ t: "error", message: `window error: ${e.message}`.slice(0, 1000) }));
 (window as any).__open = (url: string, name: string) => open({ url, name });
 // A web view does not save <a download> links: the file goes to the app, which asks where. Both
 // the links you click (Download original) and the ones the viewer clicks itself (the filled copy).
