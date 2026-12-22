@@ -11,6 +11,7 @@ import { useShellActions } from "./hooks/chat-shell/use-shell-actions";
 import { useShellCommands } from "./hooks/chat-shell/use-shell-commands";
 import { useShellMessaging } from "./hooks/chat-shell/use-shell-messaging";
 import { useShellComposer } from "./hooks/chat-shell/use-shell-composer";
+import { useMacShell } from "./hooks/chat-shell/use-mac-shell";
 import { syncModuleSwitches, useModulesOff } from "./lib/modules";
 import { syncLoungeLayout } from "./lib/lounge-layout";
 import { renderChatShell } from "./components/chat/shell/chat-shell-view";
@@ -32,6 +33,7 @@ export function ChatShell() {
   const commands = useShellCommands(actions);
   const messaging = useShellMessaging(commands);
   const shell = useShellComposer(messaging);
+  useMacShell(shell);
   const {
     applyTheme, bootstrap, oauth, openSignup, ready, setBootstrap, setUser, turnstileSiteKey, user,
   } = shell;

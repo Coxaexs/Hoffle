@@ -3,6 +3,7 @@
 import { Tab } from "./types";
 import { useI18n } from "../../lib/i18n-context";
 import { setEcoMode, useEcoMode } from "../../lib/eco-mode";
+import { MacTouchSettings } from "./mac-touch-settings";
 
 export type NameMotion = "hover" | "always" | "still";
 
@@ -245,6 +246,7 @@ export function AccessibilityTab({
                     <span className="toggle-slider" />
                   </label>
                 </div>
+                <MacTouchSettings />
               </div>
             </div>
           )}

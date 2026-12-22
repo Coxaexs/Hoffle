@@ -198,5 +198,9 @@ export const userSettings: Record<keyof typeof en, string> = {
   "accessibilitySettings.interfaceMotionDesc": "Akıcı kaydırma ve arayüz mikro animasyonları.",
   "accessibilitySettings.ecoMode": "Eko Modu (Düşük güç / Performans)",
   "accessibilitySettings.ecoModeDesc": "Pil ve işlemciden tasarruf etmek için bulanıklığı, parlama gölgelerini, hareketli arka planları ve 3D zarları kapatır.",
+  "accessibilitySettings.haptics": "Dokunsal geri bildirim",
+  "accessibilitySettings.hapticsDesc": "Sürükleyip sıralarken, mesaj gönderirken ve sesi kapatıp açarken izleme dörtgeni hafifçe tık der.",
+  "accessibilitySettings.systemAccent": "Mac vurgu rengini kullan",
+  "accessibilitySettings.systemAccentDesc": "Hoffle’ın vurgu rengi Sistem Ayarları → Görünüm’dekini izler.",
 };
 

@@ -24,6 +24,7 @@ import {
 import { useI18n } from "@/app/lib/i18n-context";
 import { translateMessage } from "@/app/lib/message-translate";
 import { useUiMode } from "@/app/lib/ui-mode";
+import { macShell } from "@/app/lib/mac-shell";
 
 interface MessageContextMenuAction {
   label: string;
@@ -241,6 +242,9 @@ export function MessageContextMenu({
           {separator()}
           {menuItem({ label: t("menu.markUnread"), icon: EyeOff, onSelect: onMarkUnread })}
           {menuItem({ label: t("menu.copyMessageLink"), icon: Link, onSelect: onCopyLink })}
+          {macShell() &&
+            messageContent.trim() &&
+            menuItem({ label: t("mac.share"), icon: Forward, onSelect: () => { macShell()?.share({ text: messageContent }); onClose(); } })}
           {menuItem({ label: t("menu.speakMessage"), icon: Speaker, onSelect: onSpeak })}
         </>
       ) : (

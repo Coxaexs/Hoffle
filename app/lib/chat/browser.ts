@@ -39,9 +39,10 @@ export function showNotification(rawTitle: string, rawBody: string, tag?: string
     if (typeof document !== "undefined" && document.visibilityState === "visible" && document.hasFocus()) return;
 
     // Desktop shell (Electron) native notification
-    const win = typeof window !== "undefined" ? (window as unknown as { huddle?: { notify?: (t: string, b: string) => void } }) : null;
+    const win = typeof window !== "undefined" ? (window as unknown as { huddle?: { notify?: (t: string, b: string, channelId?: string) => void } }) : null;
     if (win?.huddle?.notify) {
-      win.huddle.notify(title, body);
+      // A message's channel, so the Mac app can offer a reply.
+      win.huddle.notify(title, body, tag?.startsWith("msg-") ? tag.slice(4) : undefined);
       return;
     }
 

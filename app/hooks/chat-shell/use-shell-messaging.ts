@@ -20,6 +20,7 @@ import { useDmCalls } from "../use-dm-calls";
 import { mergeMessages, fitComposer } from "../../lib/chat/shell-helpers";
 import { decryptMessagesForUser, encryptForDm } from "../../lib/dm-e2ee-store";
 import type { useShellCommands } from "./use-shell-commands";
+import { hapticSent } from "../../lib/mac-shell";
 
 /** ChatShell, part 8 of 9. Reactions, threads, editing, screen-share alerts, search and sending from the composer. */
 export function useShellMessaging(s: ReturnType<typeof useShellCommands>) {
@@ -137,6 +138,7 @@ export function useShellMessaging(s: ReturnType<typeof useShellCommands>) {
   async function sendThreadReply() {
     const text = threadDraft.trim();
     if (!text || !threadRoot || !activeChannelId) return;
+    hapticSent();
     setThreadDraft("");
 
     // Quick reaction shortcut support in threads (e.g. :+tada:, :+smiley:, :+thumbsup:)
@@ -317,6 +319,7 @@ export function useShellMessaging(s: ReturnType<typeof useShellCommands>) {
     const files = pendingFiles;
     if (!text && !files.length) return;
 
+    hapticSent();
     setDraft("");
     setPendingFiles([]);
 

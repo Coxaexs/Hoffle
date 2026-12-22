@@ -10,6 +10,7 @@ import { notifyLevel } from "../../lib/chat/format";
 import { applyReaction } from "../../lib/chat/reactions";
 import { showNotification, playSound } from "../../lib/chat/browser";
 import { notifyMoment } from "../../lib/notify-moment";
+import { macShell } from "../../lib/mac-shell";
 import { clampTtsVoice, stopTtsPlayback, speakMessage, ttsPlaybackEnabled } from "../../lib/tts/client";
 import { useHub } from "../use-hub";
 import { type LiveCaptions } from "../use-live-captions";
@@ -184,6 +185,8 @@ export function useShellRealtime(s: ReturnType<typeof useShellSession>) {
         (isDm || incoming.mentions?.includes(user.id))
       ) {
         notifyMoment(isDm ? "dm" : "mention");
+        // The Mac app's Dock icon bounces once; it ignores this while in front.
+        macShell()?.bounce();
       }
       // A voice room's chat open beside its stage is being read, so it is not unread.
       if (emitVoiceChat(channelId, { type: "message", message: incoming }) && channelId !== activeChannelRef.current) {

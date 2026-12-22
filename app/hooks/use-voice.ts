@@ -78,6 +78,7 @@ import {
   type BackgroundMode,
   type VirtualBackgroundController,
 } from "../lib/virtual-background";
+import { hapticSwitch } from "../lib/mac-shell";
 
 export type { BackgroundMode };
 export * from "../lib/screen-quality";
@@ -3158,6 +3159,7 @@ export function useVoice({
 
   const toggleMute = useCallback(() => {
     if (forcedMute) return;
+    hapticSwitch();
     const next = !muted;
     micTracks().forEach((track) => {
       track.enabled = !next;
@@ -3216,6 +3218,7 @@ export function useVoice({
   /** Set when deafening is what muted the mic, so undeafening can open it again. */
   const mutedByDeafenRef = useRef(false);
   const toggleDeafen = useCallback(() => {
+    hapticSwitch();
     const next = !deafened;
     setDeafened(next);
     selfDeafenedRef.current = next;

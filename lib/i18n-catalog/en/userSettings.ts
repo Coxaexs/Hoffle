@@ -197,5 +197,9 @@ export const userSettings = {
   "accessibilitySettings.interfaceMotionDesc": "Smooth scrolling and interface micro-animations.",
   "accessibilitySettings.ecoMode": "Eco Mode (Low power / Performance)",
   "accessibilitySettings.ecoModeDesc": "Turns off blur, glow shadows, animated backgrounds, and 3D dice to save battery and CPU.",
+  "accessibilitySettings.haptics": "Haptic feedback",
+  "accessibilitySettings.hapticsDesc": "The trackpad ticks as you drag to reorder, send a message, or mute and unmute.",
+  "accessibilitySettings.systemAccent": "Use the Mac accent colour",
+  "accessibilitySettings.systemAccentDesc": "Hoffle’s accent follows the one in System Settings → Appearance.",
 } as const;
 
