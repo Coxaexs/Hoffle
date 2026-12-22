@@ -605,21 +605,29 @@ export function useChannelServerActions({
             ghost: row.querySelector<HTMLElement>(".voice-room") ?? row,
             plan: (_x, y) => {
               const elements = [...nav.querySelectorAll<HTMLElement>("[data-reorder-group]")];
-              const groups = elements.map((element) => {
+              const rowsIn = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>("[data-reorder-channel]")].map((r) => {
+                const box = r.getBoundingClientRect();
+                return { id: r.dataset.reorderChannel!, top: box.top, bottom: box.bottom };
+              });
+              // The simple view has no categories drawn: one flat list, taking the neighbour's category.
+              const flat = elements.length === 0;
+              const groups = flat ? [{ id: null, top: 0, head: null, collapsed: false, rows: rowsIn(nav).sort((a, b) => a.top - b.top) }] : elements.map((element) => {
                 const head = element.querySelector<HTMLElement>(".category-head");
                 return {
                   id: element.dataset.reorderGroup || null,
                   top: element.getBoundingClientRect().top,
                   head: head?.getBoundingClientRect() ?? null,
                   collapsed: element.hasAttribute("data-collapsed"),
-                  rows: [...element.querySelectorAll<HTMLElement>("[data-reorder-channel]")].map((r) => {
-                    const box = r.getBoundingClientRect();
-                    return { id: r.dataset.reorderChannel!, top: box.top, bottom: box.bottom };
-                  }),
+                  rows: rowsIn(element),
                 };
               });
               const spot = channelSpot(groups, y, channel.id);
               if (!spot) return null;
+              if (flat) {
+                const beside = spot.beforeId ?? groups[0].rows.filter((r) => r.id !== channel.id).at(-1)?.id;
+                if (!beside) return null;
+                spot.categoryId = activeServer?.channels.find((c) => c.id === beside)?.categoryId ?? null;
+              }
               const box = nav.getBoundingClientRect();
               return {
                 value: spot,
