@@ -144,6 +144,6 @@ js=$(ssh -o ClearAllForwardings=yes home 'cat ~/.cache/fx-bundle/battlemap.js')
   print -r -- '<!doctype html><html data-theme="cozy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
   # The stage column is the box: the board (`.battlemap`, at most 62% of it) sits at its top.
   print -r -- '<style>html,body{margin:0;padding:0;width:100%;height:100%;background:transparent!important;overflow:hidden}#root{display:flex;flex-direction:column}#root>div{flex:none;display:flex;flex-direction:column;max-height:62%}#root>div>.battlemap{max-height:100%}#root>div>.battlemap.expanded{max-height:88vh}</style>'
-  print -r -- "</head><body><div id=\"root\"></div><script>$js</script></body></html>"
+  print -r -- "$($here/theme-style.sh)</head><body><div id=\"root\"></div><script>$js</script></body></html>"
 } > $out
 echo "wrote $out ($(wc -c < $out) bytes)"

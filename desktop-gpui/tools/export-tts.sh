@@ -8,12 +8,27 @@ here=${0:A:h}
 out=$here/../resources/web/tts.html
 mkdir -p ${out:h}
 ssh -o ClearAllForwardings=yes home 'mkdir -p ~/.cache/fx-bundle && cat > ~/.cache/fx-bundle/tts-entry.ts <<"JS"
-import { clampTtsVoice, speakMessage, stopTtsPlayback } from "/home/coxaexs/huddle/app/lib/tts/client";
+import { clampTtsVoice, speakMessage, speakableText, stopTtsPlayback, synthesize } from "/home/coxaexs/huddle/app/lib/tts/client";
 // What happened, newest last: the app reads it back in tests.
 const log: string[] = ((globalThis as any).__ttsLog = []);
 (globalThis as any).__speak = (text: string, lang: string, voice: unknown) =>
   speakMessage(text, lang === "tr" ? "tr" : "en", { onStart: () => log.push("start"), onEnd: () => log.push("end") }, clampTtsVoice(voice)).catch((error) => log.push("error: " + String(error)));
 (globalThis as any).__stopTts = () => stopTtsPlayback();
+// /say: the app puts the audio into the call itself, so it gets 16-bit mono as base64.
+const said: Record<number, string> = ((globalThis as any).__said = {});
+(globalThis as any).__say = async (id: number, text: string, lang: string, voice: unknown) => {
+  try {
+    const speech = await synthesize(speakableText(text), lang === "tr" ? "tr" : "en", clampTtsVoice(voice));
+    const pcm = new Int16Array(speech.audio.length);
+    for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, speech.audio[i])) * 32767;
+    const bytes = new Uint8Array(pcm.buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    said[id] = JSON.stringify({ rate: speech.sampleRate, pcm: btoa(binary) });
+  } catch (error) {
+    said[id] = JSON.stringify({ error: String(error) });
+  }
+};
 JS
 cd ~/huddle && NODE_PATH=$HOME/huddle/node_modules node_modules/.bin/esbuild ~/.cache/fx-bundle/tts-entry.ts --bundle --format=iife --target=es2020 --minify --define:process.env.NODE_ENV=\"production\" --tsconfig=tsconfig.json --log-level=warning --outfile=$HOME/.cache/fx-bundle/tts.js'
 js=$(ssh -o ClearAllForwardings=yes home 'cat ~/.cache/fx-bundle/tts.js')

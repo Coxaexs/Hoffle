@@ -244,6 +244,8 @@ pub enum ShellEvent {
 }
 
 pub struct Shell {
+    /// System Settings → Text replacements (mac_glue.rs).
+    mac_replacements: Vec<(String, String)>,
     client: Client,
     hub: Hub,
     me: User,
@@ -992,6 +994,7 @@ impl Shell {
                 }
                 (m.mute_key, m.deafen_key)
             },
+            mac_replacements: Vec::new(),
             unread_bar: None,
             unread_pending: None,
             sized: Default::default(),

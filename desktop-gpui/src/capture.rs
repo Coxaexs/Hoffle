@@ -276,7 +276,12 @@ pub fn list_cameras() -> Vec<(String, String)> {
         let mut out = Vec::new();
         // SAFETY: AVCaptureDevice's list of video devices (AVMediaTypeVideo is "vide").
         unsafe {
-            let devices: id = msg_send![class!(AVCaptureDevice), devicesWithMediaType: ns("vide")];
+            // The discovery session also finds an iPhone (Continuity Camera) and its Desk View;
+            // types this macOS does not know are just not matched.
+            let kinds: Vec<id> = ["AVCaptureDeviceTypeBuiltInWideAngleCamera", "AVCaptureDeviceTypeExternal", "AVCaptureDeviceTypeExternalUnknown", "AVCaptureDeviceTypeContinuityCamera", "AVCaptureDeviceTypeDeskViewCamera"].iter().map(|k| ns(k)).collect();
+            let types: id = msg_send![class!(NSArray), arrayWithObjects: kinds.as_ptr() count: kinds.len()];
+            let session: id = msg_send![class!(AVCaptureDeviceDiscoverySession), discoverySessionWithDeviceTypes: types mediaType: ns("vide") position: 0isize];
+            let devices: id = msg_send![session, devices];
             let count: usize = if devices == nil { 0 } else { msg_send![devices, count] };
             for i in 0..count {
                 let device: id = msg_send![devices, objectAtIndex: i];

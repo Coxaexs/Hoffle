@@ -139,6 +139,8 @@ impl Shell {
                     .text_size(px(12.))
                     .line_height(px(16.))
                     .text_color(gpui::rgb(0x5a5275))
+                    // doodle.css `.member-panel input`
+                    .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(gpui::rgb(0xfffdf7)).border_2().border_color(gpui::rgb(crate::theme::INK_LINE)).text_size(px(15.)), crate::theme::WOBBLE_ROW))
                     .child(t("members.search")),
             )
             .child(div().flex_none().h(px(32.)))
@@ -151,7 +153,7 @@ impl Shell {
         // Styled names in the list come out at 8px for a 0.92 font (an 8.7px base), as on the web.
         // roleColorFor: the name takes their highest role's colour.
         let name_color: gpui::Hsla = self.role_color(member).unwrap_or_else(|| if online { Theme::ink().into() } else { Theme::muted().into() });
-        let name = crate::names::styled_name(member.name(), style.as_ref(), if style.is_some() { 8.7 } else { 11. }, if online { FontWeight::BOLD } else { FontWeight::MEDIUM }, name_color, window, cx);
+        let name = crate::names::styled_name(member.name(), style.as_ref(), if style.is_some() { 8.7 } else if crate::theme::doodle() { 15. } else { 11. }, if online { FontWeight::BOLD } else { FontWeight::MEDIUM }, name_color, window, cx);
         let size = if online { 34. } else { 28. };
         let picture = member.picture().map(|p| self.client.absolute(p));
         let status = self.presence_of(&member.id);
@@ -1323,6 +1325,10 @@ impl gpui::Render for Shell {
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 this.note_input(cx);
                 let k = &event.keystroke;
+                if k.key == "space" && !event.is_held && !k.modifiers.modified() && this.mac_space(window, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if k.key == "escape" && this.prompts_escape(window, cx) {
                     cx.stop_propagation();
                     return;

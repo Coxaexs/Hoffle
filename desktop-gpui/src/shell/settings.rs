@@ -118,11 +118,14 @@ pub struct Access {
     pub media_keys: bool,
     pub menu_bar: bool,
     pub low_power: bool,
+    pub system_accent: bool,
+    pub handoff: bool,
+    pub spotlight: bool,
 }
 
 impl Default for Access {
     fn default() -> Self {
-        Self { chat_font_size: 16, underline_links: false, display_name_styles: true, name_motion: "hover".into(), motion: true, haptics: true, dock_bounce: true, media_keys: true, menu_bar: true, low_power: true }
+        Self { chat_font_size: 16, underline_links: false, display_name_styles: true, name_motion: "hover".into(), motion: true, haptics: true, dock_bounce: true, media_keys: true, menu_bar: true, low_power: true, system_accent: false, handoff: true, spotlight: true }
     }
 }
 
@@ -568,6 +571,7 @@ impl Shell {
                     "more" => s.more_voice = true,
                     "connection" => drop(s.open_details.insert("connection")),
                     "keybinds" => drop(s.open_details.insert("keybinds")),
+                    "spatial" => drop(s.open_details.insert("spatial")),
                     _ => {}
                 }
             }
@@ -1368,7 +1372,7 @@ impl Shell {
                     ))
                     .child(div().pt(px(8.)).text_size(px(14.)).line_height(px(22.75)).text_color(rgb(0xd1d5dc)).child(t("help.guideLead")))
                     .child(div().flex().child(
-                        Self::discord_button("help-open".into(), &t("help.openGuide"), false).h(px(42.)).on_click(cx.listener(|this, _, window, cx| {
+                        Self::discord_button("help-open".into(), &t("help.openGuide"), false).h(px(42.)).mt(px(16.)).bg(Theme::paper()).border_1().border_color(Theme::line()).text_color(Theme::ink()).hover(|s| s.bg(Theme::panel())).on_click(cx.listener(|this, _, window, cx| {
                             this.close_settings(window, cx);
                             this.open_help(window, cx);
                         })),
@@ -2892,12 +2896,15 @@ impl Shell {
         let mut readability = readability;
         if cfg!(target_os = "macos") {
             type Flag = fn(&mut Access) -> &mut bool;
-            let rows: [(&str, &str, Flag); 5] = [
+            let rows: [(&str, &str, Flag); 8] = [
                 ("ac-haptics", "haptics", |a| &mut a.haptics),
                 ("ac-bounce", "dockBounce", |a| &mut a.dock_bounce),
                 ("ac-media", "mediaKeys", |a| &mut a.media_keys),
                 ("ac-menubar", "menuBar", |a| &mut a.menu_bar),
                 ("ac-lowpower", "lowPower", |a| &mut a.low_power),
+                ("ac-accent", "systemAccent", |a| &mut a.system_accent),
+                ("ac-handoff", "handoff", |a| &mut a.handoff),
+                ("ac-spotlight", "spotlight", |a| &mut a.spotlight),
             ];
             for (id, key, flag) in rows {
                 let on = *flag(&mut a.clone());
@@ -3176,7 +3183,7 @@ impl Shell {
                                 .justify_between()
                                 .text_size(px(11.))
                                 .line_height(px(15.7))
-                                .child(div().text_color(faint).child(cat))
+                                .child(div().text_color(faint).child(t(match cat { "Core & UI" => "settings.licenses.cat.core", "Audio & Graphics" => "settings.licenses.cat.audio", "Documents & Tools" => "settings.licenses.cat.docs", _ => "settings.licenses.cat.platform" })))
                                 .child(
                                     link(&format!("lic-p-{name}-{n}"), project)
                                         .flex()
@@ -3931,7 +3938,7 @@ impl Shell {
                 .into_any_element(),
         );
         // Input mode.
-        let mut modes = div().mb(px(10.)).flex().gap(px(8.));
+        let mut modes = div().mt(px(2.)).mb(px(10.)).flex().gap(px(8.));
         for (mode, label) in [("voice", t("settings.voice.mode.activity")), ("ptt", t("settings.voice.mode.ptt")), ("always", t("settings.voice.mode.open"))] {
             let on = s.mic.input_mode == mode;
             modes = modes.child(
@@ -4306,7 +4313,7 @@ impl Shell {
                     }))),
             );
         }
-        vec![div().flex_none().pt(px(12.)).flex().flex_col().child(Self::hint(t("settings.voiceSounds.lead"))).child(div().mt(px(2.)).child(list)).into_any_element()]
+        vec![div().flex_none().pt(px(9.)).flex().flex_col().child(Self::hint(t("settings.voiceSounds.lead"))).child(div().mt(px(2.)).child(list)).into_any_element()]
     }
 }
 
@@ -5177,7 +5184,18 @@ pub(super) fn tts_voice() -> serde_json::Value {
     serde_json::json!({ "tempo": t.tempo, "pitch": t.pitch, "effect": t.effect, "speaker": t.speaker, "turkish": t.turkish })
 }
 
-fn load_tts() -> TtsPrefs {
+/// /ttsvoice and /tts on|off: changes this computer's prefs (and the open Settings page's copy).
+pub(super) fn update_tts(change: impl FnOnce(&mut TtsPrefs)) -> TtsPrefs {
+    let mut prefs = load_tts();
+    change(&mut prefs);
+    if let Some(path) = tts_path() {
+        let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
+        let _ = std::fs::write(path, serde_json::to_vec(&prefs).unwrap_or_default());
+    }
+    prefs
+}
+
+pub(super) fn load_tts() -> TtsPrefs {
     tts_path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 

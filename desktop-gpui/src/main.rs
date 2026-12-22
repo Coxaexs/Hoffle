@@ -48,7 +48,7 @@ use model::User;
 use shell::{Shell, ShellEvent};
 use theme::Theme;
 
-actions!(hoffle, [Quit, Minimize, TrayToggleMute, TrayPttDown, TrayPttUp, TrayWhisperDown, TrayWhisperUp]);
+actions!(hoffle, [Quit, Minimize, FullScreen, TrayToggleMute, TrayPttDown, TrayPttUp, TrayWhisperDown, TrayWhisperUp]);
 
 /// `HOFFLE_DEBUG=1` traces what the app is doing on stderr.
 pub fn trace(message: impl std::fmt::Display) {
@@ -230,6 +230,19 @@ fn main() {
     let app = Application::new().with_assets(assets::Assets).with_http_client(std::sync::Arc::new(images::Fetcher::new()));
     // Clicking the dock icon of a hidden Hoffle brings it back (Electron's "activate").
     app.on_reopen(|cx| cx.activate(true));
+    app.on_open_urls(|urls| {
+        let mut files = Vec::new();
+        for text in urls {
+            match url::Url::parse(&text) {
+                Ok(u) if u.scheme() == "file" => files.extend(u.to_file_path()),
+                Ok(u) if u.scheme() == "hoffle" => mac::send(mac::MacEvent::Link(text)),
+                _ => {}
+            }
+        }
+        if !files.is_empty() {
+            mac::send(mac::MacEvent::Files(files));
+        }
+    });
     app.run(|cx: &mut App| {
         assets::load_fonts(cx);
         theme::load_theme();
@@ -238,8 +251,14 @@ fn main() {
         cx.bind_keys([
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-m", Minimize, None),
+            KeyBinding::new("ctrl-cmd-f", FullScreen, None),
         ]);
         cx.on_action(|_: &Quit, cx| cx.quit());
+        cx.on_action(|_: &FullScreen, cx| {
+            if let Some(window) = cx.active_window() {
+                window.update(cx, |_, window, _| window.toggle_fullscreen()).ok();
+            }
+        });
         cx.on_action(|_: &Minimize, cx| {
             if let Some(window) = cx.active_window() {
                 window.update(cx, |_, window, _| window.minimize_window()).ok();
@@ -247,7 +266,9 @@ fn main() {
         });
         cx.set_menus(vec![
             Menu { name: "Hoffle".into(), items: vec![MenuItem::action("Quit Hoffle", Quit)] },
-            Menu { name: "Window".into(), items: vec![MenuItem::action("Minimize", Minimize)] },
+            // macOS adds Start Dictation and Emoji & Symbols to a menu of this name.
+            Menu { name: "Edit".into(), items: vec![] },
+            Menu { name: "Window".into(), items: vec![MenuItem::action("Minimize", Minimize), MenuItem::action("Toggle Full Screen", FullScreen)] },
         ]);
 
         // HOFFLE_SIZE=WxH (tests): the window size; 1180x760 otherwise, as the web reference.

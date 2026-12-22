@@ -67,10 +67,13 @@ pub(super) enum ConfirmAction {
     RecordingDelete,
     /// The rail's right-click on a server of another Hoffle: (instance, server id).
     ForgetRemote(String, String),
+    /// /tts and /say "Which language?": Türkçe is the OK button, English the other (command, text, channel).
+    TtsLanguage(&'static str, String, Option<String>),
 }
 
 #[derive(Clone, Copy)]
 enum Item {
+    Share,
     AddReaction,
     Edit,
     Delete,
@@ -201,6 +204,9 @@ impl Shell {
         rows.push(Row::Separator);
         rows.push(item(Item::MarkUnread, "menu.markUnread", "eye-off", false, false));
         rows.push(item(Item::CopyLink, "menu.copyMessageLink", "link", false, false));
+        if cfg!(target_os = "macos") {
+            rows.push(item(Item::Share, "mac.share", "forward", false, false));
+        }
         rows.push(item(Item::Speak, "menu.speakMessage", "speaker", false, false));
         if !own && !message.bot {
             rows.push(Row::Separator);
@@ -343,6 +349,16 @@ impl Shell {
                 cx.write_to_clipboard(ClipboardItem::new_string(link));
                 self.notice = Some("Message link copied.".into());
             }
+            // The message's first picture, else its words, else its link.
+            Item::Share => match message.images.first() {
+                Some(image) => self.mac_attachment(self.client.absolute(image), super::mac_glue::Then::Share(Some(message.text.clone())), cx),
+                None if !message.text.trim().is_empty() => self.mac_share_text(message.text.clone(), cx),
+                None => {
+                    let server = if self.home { None } else { self.server_id.clone() };
+                    let link = self.client.message_link(&id, self.channel_id.as_deref(), server.as_deref());
+                    self.mac_share_text(link, cx);
+                }
+            },
             Item::CopyId => {
                 cx.write_to_clipboard(ClipboardItem::new_string(id));
                 self.notice = Some("Message ID copied.".into());
@@ -606,12 +622,22 @@ impl Shell {
     /// showCustomConfirm: dimmed backdrop, card, title with ×, text, Cancel and the danger button.
     pub(super) fn render_confirm(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let confirm = self.confirm.as_ref()?;
-        let cancel = cx.listener(|this, _, _, cx| this.dismiss_confirm(cx));
         let action = confirm.action.clone();
+        let other = action.clone();
+        let cancel = cx.listener(move |this, _, _, cx| {
+            // The language question's second button answers; only ×, Esc and the backdrop send nothing.
+            if let ConfirmAction::TtsLanguage(name, text, channel) = &other {
+                this.confirm = None;
+                this.speech_send(name, "en", text.clone(), channel.clone(), cx);
+                cx.notify();
+                return;
+            }
+            this.dismiss_confirm(cx)
+        });
         let alert = matches!(action, ConfirmAction::Alert);
         // A prompt's button is the plain primary one: lavender, not the danger red.
         // Unbanning is not dangerous either (isDanger: action !== "unban").
-        let primary = matches!(action, ConfirmAction::Prompt(..) | ConfirmAction::MenuModerate(_, _, "unban"));
+        let primary = matches!(action, ConfirmAction::TtsLanguage(..) | ConfirmAction::Prompt(..) | ConfirmAction::MenuModerate(_, _, "unban"));
         let prompt_input = match &action {
             ConfirmAction::Prompt(_, input) => Some(input.clone()),
             _ => None,
@@ -745,6 +771,7 @@ impl Shell {
         match action {
             ConfirmAction::Delete(id) => self.delete_message(id, cx),
             ConfirmAction::LeaveServer(id) => self.leave_server(id, cx),
+            ConfirmAction::TtsLanguage(name, text, channel) => self.speech_send(name, "tr", text, channel, cx),
             ConfirmAction::DeleteServer(id) => self.delete_server(id, cx),
             ConfirmAction::DeleteAccount => self.delete_account_confirmed(cx),
             ConfirmAction::Alert => cx.notify(),

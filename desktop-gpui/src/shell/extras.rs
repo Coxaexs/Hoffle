@@ -865,6 +865,7 @@ impl Shell {
                     .border_1()
                     .border_color(gpui::transparent_black())
                     .bg(Theme::ink_faint())
+                    .when(crate::theme::doodle(), |d| crate::theme::doodle_tile(d, None))
                     .flex()
                     .items_center()
                     .justify_center()

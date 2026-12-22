@@ -44,6 +44,57 @@ pub enum VoiceCmd {
     /// Your microphone goes to these people only (LiveKit identities), the server enforcing it, or to
     /// everyone again with None (use-voice.ts whisper routing, sfu-voice.ts whisper()).
     Whisper(Option<Vec<String>>),
+    /// /say: speech (mono, `SAY_RATE`) on its own "tts" track beside the microphone.
+    Say(Vec<i16>),
+    /// /ttsstop: whatever /say still has queued is dropped with its track.
+    SayStop,
+}
+
+/// The sample rate `VoiceCmd::Say` takes.
+pub const SAY_RATE: u32 = 48_000;
+
+/// The published "tts" track and the task feeding it; /says queue back to back.
+struct Say {
+    sid: TrackSid,
+    queue: mpsc::UnboundedSender<Vec<i16>>,
+    forward: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for Say {
+    fn drop(&mut self) {
+        self.forward.abort();
+    }
+}
+
+/// sfu-voice.ts publish(track, "tts"): an unknown-source track named "tts", 48 kbps with redundancy.
+async fn publish_say(participant: &LocalParticipant) -> Option<Say> {
+    use livekit::webrtc::audio_frame::AudioFrame;
+    use livekit::webrtc::audio_source::native::NativeAudioSource;
+    use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
+    let source = NativeAudioSource::new(AudioSourceOptions { echo_cancellation: false, noise_suppression: false, auto_gain_control: false }, SAY_RATE, 1, 1000);
+    let (queue, mut rx) = mpsc::unbounded_channel::<Vec<i16>>();
+    let feed = source.clone();
+    let forward = tokio::spawn(async move {
+        const CHUNK: usize = SAY_RATE as usize / 100;
+        while let Some(samples) = rx.recv().await {
+            for chunk in samples.chunks(CHUNK) {
+                let mut data = chunk.to_vec();
+                data.resize(CHUNK, 0);
+                let frame = AudioFrame { data: data.into(), sample_rate: SAY_RATE, num_channels: 1, samples_per_channel: CHUNK as u32 };
+                let _ = feed.capture_frame(&frame).await;
+            }
+        }
+    });
+    let track = LocalAudioTrack::create_audio_track("tts", RtcAudioSource::Native(source));
+    let options = TrackPublishOptions { source: TrackSource::Unknown, dtx: false, red: true, audio_encoding: Some(AudioEncoding { max_bitrate: 48_000 }), ..Default::default() };
+    match participant.publish_track(LocalTrack::Audio(track), options).await {
+        Ok(publication) => Some(Say { sid: publication.sid(), queue, forward }),
+        Err(err) => {
+            forward.abort();
+            log_err(format!("/say not published: {err}"));
+            None
+        }
+    }
 }
 
 /// The microphone and speakers to use (None: the system's) and the processing switches, kept on
@@ -190,6 +241,7 @@ struct Session {
     /// Your own camera and screen share, while they are on.
     camera: Option<Share>,
     screen: Option<Share>,
+    say: Option<Say>,
     // Kept alive for as long as the call: dropping the last handle turns the devices off.
     audio: PlatformAudio,
     events: mpsc::UnboundedReceiver<RoomEvent>,
@@ -349,6 +401,24 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                             set_hearing(s);
                         }
                     }
+                    VoiceCmd::Say(samples) => {
+                        if let Some(s) = session.as_mut() {
+                            if s.say.is_none() {
+                                s.say = publish_say(&s.room.local_participant()).await;
+                            }
+                            if let Some(say) = &s.say {
+                                crate::trace(format!("say: {} samples into the call", samples.len()));
+                                let _ = say.queue.send(samples);
+                            }
+                        }
+                    }
+                    VoiceCmd::SayStop => {
+                        if let Some(s) = session.as_mut()
+                            && let Some(say) = s.say.take()
+                        {
+                            let _ = s.room.local_participant().unpublish_track(&say.sid).await;
+                        }
+                    }
                     VoiceCmd::Watch(identity, on) => {
                         if let Some(publication) = session.as_ref().and_then(|s| s.screens.get(&identity)) {
                             publication.set_enabled(on);
@@ -501,7 +571,7 @@ async fn join(url: &str, token: &str, bitrate: u64, muted: bool, deafened: bool,
     if let Err(err) = room.local_participant().publish_track(LocalTrack::Audio(mic.clone()), options).await {
         log_err(format!("microphone not published: {err}"));
     }
-    let session = Session { room, mic, deafened, muted_for: Default::default(), volumes: Default::default(), stream_volumes: Default::default(), streams_muted: Default::default(), whisper: None, screens: Default::default(), camera: None, screen: None, audio, events: room_events };
+    let session = Session { room, mic, deafened, muted_for: Default::default(), volumes: Default::default(), stream_volumes: Default::default(), streams_muted: Default::default(), whisper: None, screens: Default::default(), camera: None, screen: None, say: None, audio, events: room_events };
     if deafened {
         set_hearing(&session);
     }

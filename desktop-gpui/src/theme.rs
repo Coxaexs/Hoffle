@@ -384,14 +384,14 @@ impl Theme {
     /// Raised cards: the user footer, the composer, the member search (37,32,64).
     pub fn card() -> Rgba { p().card }
     /// Accent (167,139,250).
-    pub fn lavender() -> Rgba { p().lavender }
+    pub fn lavender() -> Rgba { accent().unwrap_or_else(|| p().lavender) }
     /// Light accent text: bot tags (196,181,253).
     pub fn lavender_light() -> Rgba { p().lavender_light }
     /// Selected rows, active header buttons, the brand mark (46,39,80).
     pub fn lavender_soft() -> Rgba { p().lavender_soft }
     pub fn lavender_muted() -> Rgba { p().lavender_muted }
     /// The voice-message / send button (124,92,191).
-    pub fn send() -> Rgba { p().send }
+    pub fn send() -> Rgba { accent().unwrap_or_else(|| p().send) }
     /// `--on-accent`: readableOn(lavender), white or #15121f, whichever reads better on the accent.
     pub fn on_accent() -> Rgba {
         let c = Self::lavender();
@@ -536,6 +536,18 @@ pub fn eco() -> bool {
 
 /// The Mac's Low Power Mode, which calms things like Eco without saving it.
 static LOW_POWER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The Mac's accent colour in place of the theme's, when chosen (0x01RRGGBB; 0: the theme's).
+static ACCENT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_accent(rgb: Option<u32>) {
+    ACCENT.store(rgb.map_or(0, |c| c | 1 << 24), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn accent() -> Option<gpui::Rgba> {
+    let c = ACCENT.load(std::sync::atomic::Ordering::Relaxed);
+    (c != 0).then(|| gpui::rgb(c & 0xff_ffff))
+}
 
 pub fn set_low_power(on: bool) {
     LOW_POWER.store(on, std::sync::atomic::Ordering::Relaxed);

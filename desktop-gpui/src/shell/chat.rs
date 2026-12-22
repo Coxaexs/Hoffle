@@ -342,6 +342,7 @@ impl Shell {
             .bg(ink.opacity(if focused { 0.10 } else { 0.07 }))
             .border_1()
             .border_color(if focused { lavender.opacity(0.55) } else { Theme::line().into() })
+            .when(crate::theme::doodle(), |d| crate::theme::wobble(d.bg(gpui::rgb(0xfffdf7)).border_2().border_color(gpui::rgb(crate::theme::INK_LINE)), crate::theme::WOBBLE_ROW))
             .flex()
             .items_center()
             .gap(px(4.))
@@ -1863,7 +1864,9 @@ impl Shell {
                             .hover(|s| s.opacity(0.9))
                             .tooltip(ui::tooltip(if empty { t("chat.voiceMsg.record") } else { t("composer.sendMessage") }))
                             // `.send-button`: the paper plane in dark ink; the mic in white.
-                            .child(if empty { icon("mic", 16., gpui::white()) } else { icon("send", 15., gpui::rgb(0x15121f)) })
+                            // doodle.css: a yellow ink blob.
+                            .when(crate::theme::doodle(), |d| d.rounded_full().bg(gpui::rgb(0xf2c14e)).border_2().border_color(gpui::rgb(crate::theme::INK_LINE)).shadow(crate::theme::marker(2., 3., 0.16)))
+                            .child(if empty { icon("mic", 16., if crate::theme::doodle() { gpui::rgb(crate::theme::INK_LINE).into() } else { gpui::white() }) } else { icon("send", 15., gpui::rgb(0x15121f)) })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 // The mic: an empty composer records a voice message instead.
                                 if empty { this.start_recording(cx) } else { this.send_composer(cx) }

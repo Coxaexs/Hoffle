@@ -29,6 +29,18 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCameraUseContinuityCameraDeviceType</key><true/>
+  <key>NSUserActivityTypes</key><array><string>online.hoffle.gpui.view</string></array>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>online.hoffle.gpui</string>
+    <key>CFBundleURLSchemes</key><array><string>hoffle</string></array>
+  </dict></array>
+  <key>CFBundleDocumentTypes</key><array><dict>
+    <key>CFBundleTypeName</key><string>File to send</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>None</string>
+    <key>LSItemContentTypes</key><array><string>public.data</string></array>
+  </dict></array>
   <key>NSCameraUsageDescription</key><string>Hoffle uses the camera when you turn it on in a voice room or a call.</string>
   <key>NSScreenCaptureUsageDescription</key><string>Hoffle shares your screen or a window when you start sharing in a voice room or a call.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Hoffle turns your speech into captions for the room when you choose Caption my voice. Apple does the recognition.</string>

@@ -11,6 +11,9 @@ pub mod media;
 pub mod menubar;
 pub mod notify;
 pub mod power;
+pub mod share;
+pub mod spotlight;
+pub mod system;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum MacEvent {
@@ -33,6 +36,10 @@ pub enum MacEvent {
     DidWake,
     ScreensSlept,
     LowPower(bool),
+    /// Files dropped on the Dock icon or opened with Hoffle.
+    Files(Vec<std::path::PathBuf>),
+    /// A hoffle:// link (Shortcuts' "Open URL" among others).
+    Link(String),
 }
 
 fn channel() -> &'static (Sender<MacEvent>, Receiver<MacEvent>) {

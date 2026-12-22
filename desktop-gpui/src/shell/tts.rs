@@ -13,6 +13,8 @@ use gpui::{Context, Window};
 use serde_json::{Value, json};
 
 use super::Shell;
+use super::context_menu::{Confirm, ConfirmAction};
+use crate::voice::VoiceCmd;
 use crate::model::Message;
 use crate::webview::WebOverlay;
 
@@ -24,7 +26,15 @@ pub(super) struct Speech {
     /// Calls waiting for the page.
     queue: Vec<String>,
     polling: bool,
+    /// When what /say has already put in the call finishes playing.
+    say_until: Option<std::time::Instant>,
+    say_id: u64,
 }
+
+/// use-voice.ts: SAY_MAX_CHARS, SAY_MAX_SECONDS and SAY_MAX_BACKLOG_SECONDS.
+const SAY_MAX_CHARS: usize = 200;
+const SAY_MAX_SECONDS: f32 = 25.;
+const SAY_MAX_BACKLOG: Duration = Duration::from_secs(30);
 
 impl Shell {
     /// `__speak(text, lang, voice)` once the page can take it.
@@ -38,6 +48,226 @@ impl Shell {
         }
         self.speech.queue.push(call);
         cx.notify();
+    }
+
+    /// /tts, /say, /ttsvoice and /ttsstop (lib/chat/speech-commands.ts).
+    pub(super) fn speech_command(&mut self, name: &str, value: String, cx: &mut Context<Self>) {
+        self.pending_command = None;
+        let name: &'static str = match name {
+            "tts" => "tts",
+            "say" => "say",
+            "ttsvoice" => return self.tts_voice_command(&value, cx),
+            "ttsstop" => return self.tts_stop_command(cx),
+            _ => return,
+        };
+        let lower = value.to_lowercase();
+        if name == "tts" && (lower == "on" || lower == "off") {
+            let on = lower == "on";
+            super::settings::update_tts(|p| p.playback = on);
+            self.set_notice(if on { "/tts messages will be read aloud here." } else { "/tts messages will no longer be read aloud here." }, cx);
+            return;
+        }
+        if value.is_empty() {
+            self.set_notice(if name == "tts" { "Type a message after /tts, e.g. /tts hello everyone" } else { "Type what to say after /say, e.g. /say on my way" }, cx);
+            return;
+        }
+        if self.forced_mutes.contains(&self.me.id) {
+            self.set_notice(format!("A moderator muted you, so /{name} is off too."), cx);
+            return;
+        }
+        // A leading "tr" / "en" picks the language.
+        let forced = value.split_once(char::is_whitespace).and_then(|(first, rest)| match first.to_lowercase().as_str() {
+            "tr" => Some(("tr", rest.trim().to_string())),
+            "en" => Some(("en", rest.trim().to_string())),
+            _ => None,
+        });
+        if name == "say" {
+            if self.call.is_none() {
+                self.set_notice("Join a voice channel first, then /say speaks for you there.", cx);
+                return;
+            }
+            let words = forced.as_ref().map_or(value.as_str(), |(_, text)| text.as_str()).chars().count();
+            if words > SAY_MAX_CHARS {
+                self.set_notice(format!("/say is limited to {SAY_MAX_CHARS} characters (that was {words})."), cx);
+                return;
+            }
+            if self.say_backlog() > SAY_MAX_BACKLOG {
+                self.set_notice("Too much /say is already queued; wait for some of it to play.", cx);
+                return;
+            }
+        }
+        let channel = self.channel_id.clone();
+        let choice = forced.or_else(|| if name == "say" { detect_language(&value).map(|lang| (lang, value.clone())) } else { None });
+        match choice {
+            Some((lang, text)) => self.speech_send(name, lang, text, channel, cx),
+            None => {
+                let short: String = value.chars().take(80).collect();
+                let more = if value.chars().count() > 80 { "…" } else { "" };
+                self.confirm = Some(Confirm {
+                    title: "Which language?".into(),
+                    text: format!("Read “{short}{more}” in Turkish or English?"),
+                    ok: "Türkçe".into(),
+                    cancel: "English".into(),
+                    action: ConfirmAction::TtsLanguage(name, value, channel),
+                });
+                cx.notify();
+            }
+        }
+    }
+
+    /// The language is known: /tts posts the message, /say speaks it into the call.
+    pub(super) fn speech_send(&mut self, name: &str, lang: &'static str, text: String, channel: Option<String>, cx: &mut Context<Self>) {
+        if name == "tts" {
+            let Some(channel) = channel else { return };
+            let client = self.client.clone();
+            let body = json!({ "channelId": channel, "content": text, "payload": { "tts": { "lang": lang, "voice": super::settings::tts_voice() } } });
+            cx.spawn(async move |this, cx| {
+                let result = cx.background_executor().spawn(async move { client.post_message(body) }).await;
+                if let Err(e) = result {
+                    this.update(cx, |this, cx| this.set_notice(e.to_string(), cx)).ok();
+                }
+            })
+            .detach();
+            return;
+        }
+        if speakable(&text).is_empty() {
+            return;
+        }
+        self.speech.say_id += 1;
+        let id = self.speech.say_id;
+        self.speech.queue.push(format!("window.__say({id}, {}, {}, {})", json!(text), json!(lang), super::settings::tts_voice()));
+        cx.notify();
+        let got: Rc<std::cell::RefCell<String>> = Default::default();
+        cx.spawn(async move |this, cx| {
+            // The first English /say downloads the model, so this may take a while.
+            for _ in 0..600 {
+                cx.background_executor().timer(Duration::from_millis(200)).await;
+                let answer = got.borrow().clone();
+                if !answer.is_empty() {
+                    this.update(cx, |this, cx| this.say_ready(&answer, cx)).ok();
+                    return;
+                }
+                let got = got.clone();
+                let alive = this
+                    .update(cx, |this, _| {
+                        if let Some(view) = &this.speech.view {
+                            view.eval_with(&format!("(window.__said && window.__said[{id}]) || ''"), move |v| *got.borrow_mut() = v);
+                        }
+                    })
+                    .is_ok();
+                if !alive {
+                    return;
+                }
+            }
+            this.update(cx, |this, cx| this.set_notice("Text-to-speech failed.", cx)).ok();
+        })
+        .detach();
+    }
+
+    fn say_backlog(&self) -> Duration {
+        self.speech.say_until.map(|t| t.saturating_duration_since(std::time::Instant::now())).unwrap_or_default()
+    }
+
+    /// The page's answer to `__say`: `{rate, pcm}` (base64 16-bit mono) or `{error}`.
+    fn say_ready(&mut self, answer: &str, cx: &mut Context<Self>) {
+        use base64::Engine;
+        let answer: Value = serde_json::from_str(answer).unwrap_or(Value::Null);
+        if let Some(error) = answer["error"].as_str() {
+            self.set_notice(format!("Text-to-speech failed: {error}"), cx);
+            return;
+        }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(answer["pcm"].as_str().unwrap_or("")).unwrap_or_default();
+        let rate = answer["rate"].as_u64().unwrap_or(0) as u32;
+        if bytes.len() < 2 || rate == 0 {
+            self.set_notice("Text-to-speech failed.", cx);
+            return;
+        }
+        let samples: Vec<i16> = bytes.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+        let seconds = samples.len() as f32 / rate as f32;
+        if self.call.is_none() {
+            self.set_notice("Join a voice channel first, then /say speaks for you there.", cx);
+        } else if self.forced_mutes.contains(&self.me.id) {
+            self.set_notice("A moderator muted you, so /say is off too.", cx);
+        } else if seconds > SAY_MAX_SECONDS {
+            self.set_notice(format!("/say is limited to {SAY_MAX_CHARS} characters."), cx);
+        } else if self.say_backlog() > SAY_MAX_BACKLOG {
+            self.set_notice("Too much /say is already queued; wait for some of it to play.", cx);
+        } else {
+            let wait = self.say_backlog();
+            self.speech.say_until = Some(std::time::Instant::now() + wait + Duration::from_secs_f32(seconds));
+            crate::trace(format!("say: {seconds:.2} s at {rate} Hz"));
+            let out = resample(&samples, rate, crate::voice::SAY_RATE);
+            // You hear yourself at 0.6, as the web's monitor; never in a muted test run.
+            if std::env::var_os("HOFFLE_DEV_MUTED").is_none() {
+                let monitor = wav(&out, crate::voice::SAY_RATE, 0.6);
+                cx.spawn(async move |_, cx| {
+                    cx.background_executor().timer(wait).await;
+                    crate::sounds::play_clip(monitor, "wav");
+                })
+                .detach();
+            }
+            self.voice.send(VoiceCmd::Say(out));
+        }
+    }
+
+    fn tts_voice_command(&mut self, value: &str, cx: &mut Context<Self>) {
+        let describe = |p: &super::settings::TtsPrefs| {
+            format!("{} English voice, tempo {}, pitch {}{}", if p.speaker == "male" { "male" } else { "female" }, p.tempo, p.pitch, if p.effect == "robot" { ", robot" } else { "" })
+        };
+        let words: Vec<String> = value.to_lowercase().split_whitespace().map(str::to_string).collect();
+        if words == ["reset"] {
+            super::settings::update_tts(|p| {
+                let d = super::settings::TtsPrefs::default();
+                (p.speaker, p.turkish, p.tempo, p.pitch, p.effect) = (d.speaker, d.turkish, d.tempo, d.pitch, d.effect);
+            });
+            self.set_notice("Your /tts and /say voice is back to normal.", cx);
+            return;
+        }
+        let number = |key: &str| words.windows(2).find(|w| w[0] == key).and_then(|w| w[1].parse::<f32>().ok());
+        let (tempo, pitch) = (number("tempo"), number("pitch"));
+        let effect = words.iter().find_map(|w| match w.as_str() {
+            "robot" => Some("robot"),
+            "none" | "normal" => Some("none"),
+            _ => None,
+        });
+        let speaker = words.iter().find_map(|w| match w.as_str() {
+            "male" => Some("male"),
+            "female" => Some("default"),
+            _ => None,
+        });
+        if tempo.is_none() && pitch.is_none() && effect.is_none() && speaker.is_none() {
+            let current = describe(&super::settings::load_tts());
+            self.set_notice(format!("Your voice: {current}. Change it with /ttsvoice tempo 0.6-1.3 pitch 0.75-1.15 (lower = slower / deeper), /ttsvoice robot, /ttsvoice male|female, or /ttsvoice reset."), cx);
+            return;
+        }
+        let next = super::settings::update_tts(|p| {
+            if let Some(v) = tempo {
+                p.tempo = v.clamp(0.6, 1.3);
+            }
+            if let Some(v) = pitch {
+                p.pitch = v.clamp(0.75, 1.15);
+            }
+            if let Some(v) = effect {
+                p.effect = v.into();
+            }
+            if let Some(v) = speaker {
+                p.speaker = v.into();
+            }
+        });
+        self.set_notice(format!("Your /tts and /say voice: {}.", describe(&next)), cx);
+    }
+
+    /// /ttsstop: an admin cuts off /tts here and /say in their voice room.
+    fn tts_stop_command(&mut self, cx: &mut Context<Self>) {
+        let ids: Vec<String> = [self.channel_id.clone(), self.call.as_ref().map(|c| c.channel_id.clone())].into_iter().flatten().collect();
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_executor().spawn(async move { client.settings_post("/api/tts/stop", json!({ "channelIds": ids })) }).await;
+            if let Err(e) = result {
+                this.update(cx, |this, cx| this.set_notice(e.to_string(), cx)).ok();
+            }
+        })
+        .detach();
     }
 
     /// An incoming message: read it aloud when it is a /tts here.
@@ -70,6 +300,10 @@ impl Shell {
             return;
         }
         self.speech.queue.clear();
+        if in_call {
+            self.speech.say_until = None;
+            self.voice.send(VoiceCmd::SayStop);
+        }
         if let Some(view) = &self.speech.view {
             view.eval("window.__stopTts && window.__stopTts()");
         }
@@ -167,6 +401,42 @@ impl Shell {
         let text = message.text.clone();
         self.speak(&text, &lang, &voice, cx);
     }
+}
+
+/// Linear interpolation: speech from the page's 22-24 kHz to the track's rate.
+fn resample(samples: &[i16], from: u32, to: u32) -> Vec<i16> {
+    let n = (samples.len() as u64 * to as u64 / from as u64) as usize;
+    (0..n)
+        .map(|i| {
+            let at = i as f64 * from as f64 / to as f64;
+            let (j, part) = (at as usize, at.fract());
+            let a = samples[j.min(samples.len() - 1)] as f64;
+            let b = samples[(j + 1).min(samples.len() - 1)] as f64;
+            (a + (b - a) * part) as i16
+        })
+        .collect()
+}
+
+/// A mono 16-bit WAV at `volume`.
+fn wav(samples: &[i16], rate: u32, volume: f32) -> Vec<u8> {
+    let data = samples.len() as u32 * 2;
+    let mut out = Vec::with_capacity(44 + data as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data.to_le_bytes());
+    for s in samples {
+        out.extend_from_slice(&((*s as f32 * volume) as i16).to_le_bytes());
+    }
+    out
 }
 
 /// speakableText(): no links, emoji codes, code blocks, style tags or markup (here only to tell

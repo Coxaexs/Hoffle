@@ -212,6 +212,11 @@ impl Shell {
 
     pub(super) fn dev_activities_shot(&self, path: &str) {
         if let Some(view) = &self.activities.view {
+            // TEMP DEV PROBE (remove after the activities diagnosis)
+            view.eval_with(
+                r#"(() => { const b=document.querySelector('.activity-picker button'); const cs=b?getComputedStyle(b):null; return JSON.stringify({vis: document.visibilityState, focus: document.hasFocus(), bg: cs?cs.backgroundColor:null, appearance: cs?(cs.appearance||cs.webkitAppearance):null, opacity: cs?cs.opacity:null, disabled: b?b.disabled:null, anims: b?b.getAnimations().length:null}); })()"#,
+                |s| crate::trace(format!("activities probe: {s}")),
+            );
             view.snapshot(path);
         }
     }

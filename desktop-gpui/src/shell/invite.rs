@@ -462,7 +462,25 @@ impl Shell {
                             el.cursor_pointer().when(!copied, |el| el.hover(|s| s.bg(rgb(0x4752c4)))).on_click(cx.listener(|this, _, _, cx| this.copy_invite(cx)))
                         })
                         .child(if copied { t("inviteModal.copied") } else { t("inviteModal.copy") }),
-                );
+                )
+                .when(cfg!(target_os = "macos") && !link.is_empty(), |row| {
+                    let link = link.clone();
+                    row.child(
+                        div()
+                            .id("inv-share")
+                            .flex_none()
+                            .size(px(32.))
+                            .rounded(px(6.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgba(0xffffff14)))
+                            .tooltip(crate::ui::tooltip(t("mac.share")))
+                            .child(crate::ui::icon("forward", 16., gpui::white()))
+                            .on_click(cx.listener(move |this, _, _, cx| this.mac_share_text(link.to_string(), cx))),
+                    )
+                });
             let mut section = div()
                 .pt(px(14.))
                 .border_t_1()

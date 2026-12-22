@@ -12,6 +12,10 @@ mod mac {
     use objc::runtime::{BOOL, Class, NO, Object, Sel};
     use objc::{class, msg_send, sel, sel_impl};
     use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// Whether macOS lets this build use the new centre; until then the old one is used.
+    static GRANTED: AtomicBool = AtomicBool::new(false);
 
     #[link(name = "UserNotifications", kind = "framework")]
     unsafe extern "C" {}
@@ -78,7 +82,12 @@ mod mac {
                 let categories: id = msg_send![class!(NSSet), setWithObject: category];
                 let _: () = msg_send![center, setNotificationCategories: categories];
 
-                let answered = block::ConcreteBlock::new(|granted: BOOL, _: id| crate::trace(format!("notifications allowed: {}", granted != NO))).copy();
+                let answered = block::ConcreteBlock::new(|granted: BOOL, error: id| {
+                    GRANTED.store(granted != NO, Ordering::Relaxed);
+                    let why: id = if error == nil { nil } else { msg_send![error, localizedDescription] };
+                    crate::trace(format!("notifications allowed: {} {}", granted != NO, string(why)));
+                })
+                .copy();
                 // badge 1, sound 2, alert 4
                 let _: () = msg_send![center, requestAuthorizationWithOptions: 7usize completionHandler: &*answered];
                 let _: id = msg_send![center, retain];
@@ -94,9 +103,28 @@ mod mac {
         let _ = center();
     }
 
+    /// The deprecated NSUserNotification, for builds the new centre refuses: no reply field.
+    fn post_old(title: &str, body: &str) {
+        crate::objc_guard::run("mac/notify.rs post_old", move || unsafe {
+            if !bundled() {
+                return;
+            }
+            let (Some(center_class), Some(note_class)) = (Class::get("NSUserNotificationCenter"), Class::get("NSUserNotification")) else { return };
+            let center: id = msg_send![center_class, defaultUserNotificationCenter];
+            if center == nil {
+                return;
+            }
+            let note: id = msg_send![note_class, new];
+            let note: id = msg_send![note, autorelease];
+            let _: () = msg_send![note, setTitle: ns(title)];
+            let _: () = msg_send![note, setInformativeText: ns(body)];
+            let _: () = msg_send![center, deliverNotification: note];
+        });
+    }
+
     /// `channel`: the conversation a message notification can answer.
     pub fn post(title: &str, body: &str, channel: Option<&str>) {
-        let Some(center) = center() else { return };
+        let Some(center) = center().filter(|_| GRANTED.load(Ordering::Relaxed)) else { return post_old(title, body) };
         crate::objc_guard::run("mac/notify.rs post", move || unsafe {
             let content: id = msg_send![class!(UNMutableNotificationContent), new];
             let content: id = msg_send![content, autorelease];

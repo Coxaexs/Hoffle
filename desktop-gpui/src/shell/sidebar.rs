@@ -720,18 +720,36 @@ impl Shell {
                     .child(crate::voice_aura::voice_aura(ui::avatar(picture, &person.avatar, &person.color, person.name(), 24.).into_any_element(), look, &person.color, speaking, None, 24.))
             })
             .child({
-                // StyledName for everyone but you ("You" is plain), then " (speaking)".
+                // StyledName for everyone but you ("You" is plain), then " (speaking)"; a long one ends in
+                // an ellipsis so the timer stays readable. The padding leaves room for a name's glow.
                 let style = if me { None } else { self.name_style(&person.id) };
-                let shown = if me { crate::i18n::t("chat.overlay.you") } else { person.name().to_string() };
+                let mut shown = if me { crate::i18n::t("chat.overlay.you") } else { person.name().to_string() };
+                let mut suffix = speaking.then(|| t("chat.renderer.speakingSuffix").to_string());
+                if style.is_none() {
+                    shown.push_str(&suffix.take().unwrap_or_default());
+                }
                 div()
                     .min_w_0()
                     .flex()
                     .items_center()
-                    .child(crate::names::styled_name(&shown, style.as_ref(), 12., FontWeight::SEMIBOLD, if speaking { Theme::ink().into() } else { Theme::quiet().into() }, window, cx))
-                    .when(speaking, |d| d.child(t("chat.renderer.speakingSuffix")))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .px(px(4.))
+                            .mx(px(-4.))
+                            .py(px(6.))
+                            .my(px(-6.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(crate::names::styled_name(&shown, style.as_ref(), 12., FontWeight::SEMIBOLD, if speaking { Theme::ink().into() } else { Theme::quiet().into() }, window, cx)),
+                    )
+                    .children(suffix.map(|s| div().flex_none().child(s)))
             })
             .child(
                 div()
+                    .flex_none()
+                    .whitespace_nowrap()
                     .text_size(px(11.))
                     .line_height(px(16.5))
                     .text_color(Theme::quiet())

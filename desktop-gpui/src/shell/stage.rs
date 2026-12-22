@@ -156,6 +156,8 @@ impl Shell {
 
     /// Under the header: the tiles and the control bar, and the room's chat on the right.
     pub(super) fn render_stage_body(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // HOFFLE_DEV_CLICKS also works with only the stage on screen.
+        super::profile_card::dev_clicks(window, cx);
         let stage = self.stage.as_ref()?;
         let people: Vec<VoiceParticipant> = self.rooms.get(&stage.channel_id).cloned().unwrap_or_default();
         let card_width = f32::from(self.chat_panel_width(window)) - 2.;
@@ -1667,7 +1669,14 @@ impl Shell {
             CallState::Joining => "connecting…".into(),
             CallState::Reconnecting => "reconnecting…".into(),
         };
-        let green = rgb(0x4ade80);
+        // msn.css "the you-are-in-a-call strip of a conversation window": a square sky-blue bar
+        // edge to edge, glass push buttons, a red hang-up.
+        let msn = crate::theme::retro_skin() == Some("msn");
+        let night = crate::theme::msn_dark();
+        let green = if !msn { rgb(0x4ade80) } else if night { rgb(0x6bd36b) } else { rgb(0x2a8a2a) };
+        let fall = |top: u32, bottom: u32| gpui::linear_gradient(180., gpui::linear_color_stop(rgb(top), 0.), gpui::linear_color_stop(rgb(bottom), 1.));
+        let edge = rgb(if night { 0x34507f } else { 0x7f9db9 });
+        let glass = if night { fall(0x243e6e, 0x1b3460) } else { fall(0xffffff, 0xdde8f7) };
         let small = |id: &'static str, icon: &'static str| {
             div()
                 .id(id)
@@ -1681,7 +1690,8 @@ impl Shell {
                 .justify_center()
                 .cursor_pointer()
                 .hover(|s| s.bg(Theme::hover()))
-                .child(ui::icon(icon, 14., Theme::ink()))
+                .when(msn, |d| d.rounded(px(3.)).bg(glass).border_color(edge))
+                .child(ui::icon(icon, 14., if !msn { Theme::ink().into() } else if night { rgb(0xe6eefc) } else { rgb(0x000000) }))
         };
         let room = call.channel_id.clone();
         // Simple: no signal button or small actions; the big buttons below unless the stage is open.
@@ -1704,6 +1714,13 @@ impl Shell {
                 .flex_col()
                 .gap(px(if simple { 2. } else { 6. }))
                 .relative()
+                .when(msn, |d| {
+                    // The web's four-stop `--msn-sky`, as two halves.
+                    let (a, b, c, e, frame) = if night { (0x1c3462, 0x14284d, 0x0f2142, 0x16305c, 0x2b4a80) } else { (0xe9f2fc, 0xcfe0f6, 0xbcd4f1, 0xd9e7f8, 0x6b8fbf) };
+                    d.ml(px(0.)).mr(px(0.)).mb(px(0.)).pt(px(8.)).pb(px(9.)).rounded(px(0.)).border_l_0().border_r_0().border_color(rgb(frame)).font_family("Tahoma")
+                        .child(div().absolute().left_0().right_0().top_0().h(gpui::relative(0.48)).bg(fall(a, b)))
+                        .child(div().absolute().left_0().right_0().bottom_0().h(gpui::relative(0.52)).bg(fall(c, e)))
+                })
                 .children(self.render_conn_modal(false, cx))
                 .child(
                     div()
@@ -1728,7 +1745,8 @@ impl Shell {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(ui::icon("radio", 16., rgb(0x23a55a))),
+                                .when(msn, |d| d.rounded(px(3.)).bg(glass).border_color(edge))
+                                .child(ui::icon("radio", 16., if msn { rgb(0x2a8a2a) } else { rgb(0x23a55a) })),
                         ))
                         .child(
                             div()
@@ -1736,7 +1754,7 @@ impl Shell {
                                 .flex_1()
                                 .min_w_0()
                                 .cursor_pointer()
-                                .child(div().truncate().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::BOLD).child(name))
+                                .child(div().truncate().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::BOLD).when(msn, |d| d.text_size(px(13.)).text_color(rgb(if night { 0x7fb8ff } else { 0x0f3a82 }))).child(name))
                                 .child(
                                     div()
                                         .w_full()
@@ -1781,7 +1799,8 @@ impl Shell {
                                 .items_center()
                                 .justify_center()
                                 .cursor_pointer()
-                                .child(ui::icon("phone-off", 14., Theme::coral()))
+                                .when(msn, |d| d.rounded(px(3.)).bg(fall(0xe97a5a, 0xc4391b)).border_color(rgb(0x8b2410)))
+                                .child(ui::icon("phone-off", 14., if msn { rgb(0xffffff) } else { Theme::coral().into() }))
                                 .on_click(cx.listener(|this, _, _, cx| this.leave_voice(cx))),
                         ),
                 ))

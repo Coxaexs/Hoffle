@@ -177,6 +177,15 @@ impl Client {
         self.post(path, body)
     }
 
+    /// A POST the server may take minutes over (yt-dlp downloading a film first).
+    pub fn post_slow(&self, path: &str, body: Value) -> Result<Value> {
+        let mut request = self.agent.post(format!("{}{path}", self.base)).config().timeout_global(Some(Duration::from_secs(10 * 60))).build().header("Origin", self.absolute(""));
+        if let Some(cookie) = self.cookie_header() {
+            request = request.header("Cookie", &cookie);
+        }
+        read(request.send_json(body).with_context(|| format!("POST {path}"))?, path)
+    }
+
     /// GET a path, as JSON.
     pub fn get_value(&self, path: &str) -> Result<Value> {
         self.get(path)

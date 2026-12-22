@@ -328,6 +328,10 @@ impl Shell {
             )
             .when(!gone, |d| d.child(div().flex_none().text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::BOLD).text_color(muted).child(if pdf { crate::i18n::t("chat.file.open") } else { crate::i18n::t("common.download") })))
             .when(gone, |d| d.opacity(0.6))
+            .on_hover({
+                let url = self.client.absolute(&file.url);
+                move |inside, _, _| super::mac_glue::hover(&url, *inside && !gone)
+            })
             .when(!gone && !pdf, |d| d.on_click(move |_, _, cx| cx.open_url(&link)))
             // A PDF opens in the app's viewer (setPdfViewer).
             .when(!gone && pdf, |d| {
@@ -407,6 +411,10 @@ impl Shell {
             .when(framed, |d| d.rounded(px(10.)).border_1().border_color(rgb(0xe0d9d2)))
             .cursor_pointer()
             .group(SharedString::from(format!("tile-{message}-{n}")))
+            .on_hover({
+                let url = link.to_string();
+                move |inside, _, _| super::mac_glue::hover(&url, *inside && !shielded)
+            })
             .map(|d| match picture {
                 Some(pw) => d.child(
                     div().w(px(pw)).h(px(h)).child(gpui::img(ui::cover(resource, pw / h.max(1.))).w(px(pw)).h(px(h)).rounded(px(10.)).object_fit(ObjectFit::Cover).with_loading(|| div().into_any_element())),
@@ -623,6 +631,34 @@ impl Shell {
                 .child(text)
         };
         let open = link.clone();
+        let pill = |id: &'static str, label: String, then: super::mac_glue::Then, cx: &mut Context<Self>| {
+            let url = link.clone();
+            div()
+                .id(id)
+                .px(px(14.))
+                .py(px(8.))
+                .rounded_full()
+                .bg(gpui::white().opacity(0.16))
+                .hover(|s| s.bg(gpui::white().opacity(0.28)))
+                .text_size(px(13.))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(gpui::white())
+                .cursor_pointer()
+                .child(label)
+                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, _, _, cx| this.mac_attachment(url.clone(), then.clone(), cx)))
+        };
+        let mac_pills = cfg!(target_os = "macos").then(|| {
+            div()
+                .absolute()
+                .top(px(22.))
+                .left(px(32.))
+                .flex()
+                .gap(px(8.))
+                .child(pill("lb-ql", t("mac.quickLook"), super::mac_glue::Then::QuickLook, cx))
+                .child(pill("lb-share", t("mac.share"), super::mac_glue::Then::Share(None), cx))
+                .child(pill("lb-ocr", t("mac.copyText"), super::mac_glue::Then::CopyText, cx))
+        });
         let mut layer = div()
             .id("lightbox")
             .absolute()
@@ -662,6 +698,7 @@ impl Shell {
                 .child(div().absolute().right(px(24.)).top_0().bottom_0().flex().items_center().child(round("lb-next", 52., "›", 28.).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(move |this, _, _, cx| step(this, 1, cx)))))
                 .child(div().absolute().bottom(px(24.)).left(px(32.)).px(px(12.)).py(px(4.)).rounded_full().bg(gpui::black().opacity(0.4)).border_1().border_color(gpui::white().opacity(0.15)).text_size(px(13.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(gpui::white().opacity(0.85)).child(format!("{} / {}", index + 1, count)));
         }
+        layer = layer.children(mac_pills);
         layer = layer.child(
             div()
                 .id("lb-open")

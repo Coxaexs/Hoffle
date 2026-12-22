@@ -141,6 +141,6 @@ css=$(ssh -o ClearAllForwardings=yes home 'cat ~/.cache/fx-bundle/pdf.css 2>/dev
 {
   print -r -- '<!doctype html><html data-theme="cozy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
   print -r -- "<style>html,body{margin:0;padding:0;width:100%;height:100%;background:transparent!important;overflow:hidden}$css</style>"
-  print -r -- "</head><body><div id=\"root\"></div><script>$js</script></body></html>"
+  print -r -- "$($here/theme-style.sh)</head><body><div id=\"root\"></div><script>$js</script></body></html>"
 } > $out
 echo "wrote $out ($(wc -c < $out) bytes, css $(print -rn -- $css | wc -c))"

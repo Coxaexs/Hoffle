@@ -99,7 +99,13 @@ pub fn preview(id: &str) {
 /// MSN Messenger's own sounds (msn-sounds.ts: message, send, signin, nudge, error, win...), only
 /// while the MSN skin is on. Rendered from the web's synthesis like the skin's voice cues.
 pub fn msn(event: &str) {
-    if crate::theme::retro_skin() != Some("msn") || std::env::var_os("HOFFLE_DEV_MUTED").is_some() {
+    if crate::theme::retro_skin() != Some("msn") {
+        return;
+    }
+    // Test runs say what they would have played instead.
+    if std::env::var_os("HOFFLE_DEV_MUTED").is_some() {
+        let found = crate::assets::ASSETS.iter().any(|(p, _)| *p == format!("sounds/skin-msn-{event}.wav"));
+        eprintln!("dev: msn sound {event} (asset {})", if found { "found" } else { "MISSING" });
         return;
     }
     let name = format!("skin-msn-{event}");

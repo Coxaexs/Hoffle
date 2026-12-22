@@ -30,15 +30,13 @@ const post = (message: Record<string, unknown>) => {
   }
 };
 const api: Record<string, (value: any) => void> = {};
-// The picker tiles fade their background in with a CSS transition. A view WebKit treats as hidden
-// does not run transitions, so a tile kept the default grey button background. No transition here:
-// the tile is painted in its final colour at once.
+// WebKit paints a picker tile with its native button look (a grey face) unless the tile opts out of
+// the native appearance; the author background then never shows. Opt out so the tile takes its own.
 {
   const style = document.createElement("style");
-  style.textContent = ".activity-picker button { transition: none; }";
+  style.textContent = ".activity-picker button { -webkit-appearance: none; appearance: none; }";
   document.head.append(style);
 }
-
 function Bridge() {
   const [init, setInit] = useState<Init | null>(null);
   const [activity, setActivity] = useState<any>(null);
@@ -106,6 +104,6 @@ js=$(ssh -o ClearAllForwardings=yes home 'cat ~/.cache/fx-bundle/activities.js')
   print -r -- '<!doctype html><html data-theme="cozy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
   # The page is only the panel: it fills the view, which the app places where the web puts it.
   print -r -- '<style>html,body{margin:0;padding:0;width:100%;height:100%;background:transparent!important;overflow:hidden}#root{width:100%;height:100%;display:flex;flex-direction:column}#root>.room-activity{flex:1 1 auto;margin:0;min-height:0;max-height:none}#root.voice-stage{background:transparent;padding:0;border:0;box-shadow:none}</style>'
-  print -r -- "</head><body><div id=\"root\"></div><script>$js</script></body></html>"
+  print -r -- "$($here/theme-style.sh)</head><body><div id=\"root\"></div><script>$js</script></body></html>"
 } > $out
 echo "wrote $out ($(wc -c < $out) bytes)"

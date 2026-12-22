@@ -262,7 +262,12 @@ impl Shell {
 
     /// After every change to the box: the menu's keys, and its highlight back at the top.
     pub(super) fn on_composer_changed(&mut self, cx: &mut Context<Self>) {
-        let text = self.composer.read(cx).value();
+        let mut text = self.composer.read(cx).value();
+        // macOS text replacements, as other apps expand them on the space after the word.
+        if let Some(expanded) = crate::mac::system::expand(&text, &self.mac_replacements) {
+            self.composer.update(cx, |c, cx| c.set_value(expanded.clone(), cx));
+            text = expanded;
+        }
         self.song_changed(cx);
         let active = self.slash_active(&text) || self.song_active(&text);
         self.slash_index = 0;
@@ -768,7 +773,7 @@ impl Shell {
             return;
         }
         if DATA.speech.contains(&name) {
-            return notice(self, "Text-to-speech is not in this app yet.".into(), cx);
+            return self.speech_command(&name, value, cx);
         }
         if name == "help" {
             self.post_bot_message(
@@ -816,24 +821,49 @@ impl Shell {
     }
 
     /// openMusicDashboard: the bot's web page for this voice room, opened in the browser.
-    /// runWatchCommand (lib/chat/commands/watch.ts). A link for the room's own screen (no Watch
-    /// Together open) still needs the browser.
+    /// runWatchCommand (lib/chat/commands/watch.ts).
     fn run_watch_command(&mut self, reels: bool, what: String, room: String, cx: &mut Context<Self>) {
         let client = self.client.clone();
         let kind = if reels { "reels" } else { "watch" };
         cx.spawn(async move |this, cx| {
+            let what = what.trim().to_string();
+            let open = {
+                let (client, room) = (client.clone(), room.clone());
+                cx.background_executor()
+                    .spawn(async move {
+                        let path = format!("/api/activities?channelId={}", url::form_urlencoded::byte_serialize(room.as_bytes()).collect::<String>());
+                        client.settings_get(&path).ok().and_then(|v| v["activity"]["kind"].as_str().map(str::to_string))
+                    })
+                    .await
+            };
+            // A link (or a search) with no Watch Together open: onto the room's own screen.
+            if !reels && !what.is_empty() && open.as_deref() != Some("watch") {
+                let (raw, quality) = split_quality(&what);
+                if needs_youtube_download(&raw) {
+                    this.update(cx, |this, cx| this.post_bot_message("Getting that from YouTube… (the server downloads it first, which can take a minute)", json!({}), cx)).ok();
+                }
+                let video = cx.background_executor().spawn(async move { resolve_video(&client, &raw) }).await;
+                this.update(cx, |this, cx| match video {
+                    Ok((url, title)) => {
+                        let mut film = json!({ "url": url, "title": title, "position": 0, "paused": false });
+                        if let Some(quality) = quality {
+                            film["quality"] = json!(quality);
+                        }
+                        this.hub.send(json!({ "t": "lounge-set", "key": "watch", "value": film }));
+                        this.watch_open_when_ready(room, cx);
+                        this.post_bot_message(format!("Now playing **{title}** for everyone in the voice room. It's on the stage, and on the living room's screen."), json!({}), cx);
+                    }
+                    Err(e) => this.post_bot_message(error_text(&e, "That video could not be played."), json!({}), cx),
+                })
+                .ok();
+                return;
+            }
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    let what = what.trim().to_string();
-                    let path = format!("/api/activities?channelId={}", url::form_urlencoded::byte_serialize(room.as_bytes()).collect::<String>());
-                    let open = client.settings_get(&path).ok().and_then(|v| v["activity"]["kind"].as_str().map(str::to_string));
                     if !reels && !what.is_empty() {
-                        if open.as_deref() != Some("watch") {
-                            return Ok(None);
-                        }
                         client.settings_post("/api/integrations/musicwatch", json!({ "channelId": room, "action": "add", "q": what }))?;
-                        return Ok(Some("Added to Watch Together. It plays for the whole room when its turn comes.".to_string()));
+                        return Ok("Added to Watch Together. It plays for the whole room when its turn comes.".to_string());
                     }
                     if reels && !what.is_empty() {
                         client.settings_post("/api/integrations/musicwatch", json!({ "channelId": room, "action": "seed", "q": what }))?;
@@ -842,16 +872,15 @@ impl Shell {
                         let title = if reels { "Reels Together" } else { "Watch Together" };
                         client.settings_post("/api/activities", json!({ "channelId": room, "action": "open", "kind": kind, "state": { "title": title } }))?;
                     }
-                    Ok::<_, anyhow::Error>(Some(match (reels, what.is_empty()) {
+                    Ok::<_, anyhow::Error>(match (reels, what.is_empty()) {
                         (true, false) => format!("Reels Together is open in your voice room, and it knows you're into {what}."),
                         (true, true) => "Reels Together is open in your voice room. Swipe for the next one; it learns from everyone's likes.".into(),
                         _ => "Watch Together is open in your voice room. Search or paste a link there, or use `/watch <link>`.".into(),
-                    }))
+                    })
                 })
                 .await;
             this.update(cx, |this, cx| match result {
-                Ok(Some(text)) => this.post_bot_message(text, json!({}), cx),
-                Ok(None) => this.set_notice("Playing a link on the room's screen is not in this app yet. Open /watch first, or use your browser.", cx),
+                Ok(text) => this.post_bot_message(text, json!({}), cx),
                 Err(e) => this.post_bot_message(error_text(&e, "Watch Together couldn't open."), json!({}), cx),
             })
             .ok();
@@ -1044,4 +1073,129 @@ impl Shell {
         out.push(list.into_any_element());
         out
     }
+}
+
+/// "/watch <link> 4" (or 8, or original): the quality Jellyfin converts it at, once for everyone.
+fn split_quality(what: &str) -> (String, Option<&'static str>) {
+    let words: Vec<&str> = what.split_whitespace().collect();
+    let last = words.last().map(|w| w.to_lowercase()).unwrap_or_default();
+    let quality = match last.trim_end_matches("mbps") {
+        "4" => Some("4"),
+        "8" => Some("8"),
+        "original" => Some("original"),
+        _ => None,
+    };
+    match quality {
+        Some(q) if words.len() > 1 => (words[..words.len() - 1].join(" "), Some(q)),
+        _ => (what.trim().to_string(), None),
+    }
+}
+
+/// lib/watch-video.ts needsYouTubeDownload(): a YouTube link, or words to search for.
+fn needs_youtube_download(raw: &str) -> bool {
+    let lower = raw.to_lowercase();
+    let youtube = lower.contains("youtu.be/") || (lower.contains("youtube") && ["/embed/", "/v/", "/shorts/", "v="].iter().any(|p| lower.contains(p)));
+    let url = lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("//") || raw.starts_with("/hangout/api/");
+    youtube || !url
+}
+
+/// jellyfinLink(): (server with any sub-path, item, key) of a Jellyfin stream, download or web link.
+fn jellyfin_link(raw: &str) -> Option<(String, String, String)> {
+    let url = url::Url::parse(raw.trim()).ok()?;
+    let param = |pairs: &[(String, String)]| pairs.iter().find(|(k, _)| matches!(k.as_str(), "api_key" | "ApiKey" | "apiKey")).map(|(_, v)| v.clone()).unwrap_or_default();
+    let query: Vec<(String, String)> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+    let key = param(&query);
+    let origin = url.origin().ascii_serialization();
+    let parts: Vec<&str> = url.path().split('/').collect();
+    for (i, part) in parts.iter().enumerate() {
+        if ["items", "videos", "audio"].contains(&part.to_lowercase().as_str())
+            && let Some(id) = parts.get(i + 1)
+            && (3..=64).contains(&id.len())
+            && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
+            // A bare /Items/<id> on any site is not enough; a Jellyfin link carries a key or lives under /jellyfin.
+            if key.is_empty() && !url.path().to_lowercase().contains("/jellyfin/") {
+                return None;
+            }
+            return Some((format!("{origin}{}", parts[..i].join("/")), id.to_string(), key));
+        }
+    }
+    // The web player: <server>/web/index.html#!/details?id=<id>.
+    let path = url.path().trim_end_matches('/').trim_end_matches("/index.html");
+    let base = path.strip_suffix("/web")?;
+    let (_, hash) = url.fragment()?.split_once('?')?;
+    let pairs: Vec<(String, String)> = url::form_urlencoded::parse(hash.as_bytes()).map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+    let id = pairs.iter().find(|(k, _)| k == "id").map(|(_, v)| v.clone())?;
+    if !(32..=36).contains(&id.len()) || !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+        return None;
+    }
+    let key = if key.is_empty() { param(&pairs) } else { key };
+    Some((format!("{origin}{base}"), id.replace('-', ""), key))
+}
+
+/// resolveVideo(): what someone typed, as a link the room's screen can play and its title.
+fn resolve_video(client: &crate::api::Client, raw: &str) -> anyhow::Result<(String, String)> {
+    if needs_youtube_download(raw) {
+        let v = client.post_slow("/api/youtube/download", json!({ "url": raw }))?;
+        let url = v["streamUrl"].as_str().filter(|_| v["ok"].as_bool() == Some(true)).ok_or_else(|| anyhow::anyhow!("Failed to download video from YouTube."))?;
+        return Ok((url.to_string(), v["title"].as_str().unwrap_or("Video").to_string()));
+    }
+    if let Some((base, id, key)) = jellyfin_link(raw) {
+        if key.is_empty() {
+            anyhow::bail!("That Jellyfin link has no access key, so nobody else could play it. In Jellyfin, open the film's ⋯ menu, choose Copy Stream URL, and paste that.");
+        }
+        let encoded = url::form_urlencoded::byte_serialize(key.as_bytes()).collect::<String>();
+        let link = format!("{base}/Items/{id}/Download?api_key={encoded}");
+        if !link.starts_with("https://") {
+            anyhow::bail!("Only https:// video links can be shared with the room.");
+        }
+        // jellyfinTitle(): the film's own name, when its server answers.
+        let title = ureq::get(format!("{base}/Items?ids={id}&api_key={encoded}"))
+            .call()
+            .ok()
+            .and_then(|mut r| r.body_mut().read_json::<Value>().ok())
+            .and_then(|v| {
+                let item = &v["Items"][0];
+                let name = item["Name"].as_str()?;
+                let title = match (item["Type"].as_str(), item["SeriesName"].as_str()) {
+                    (Some("Episode"), Some(series)) => match (item["ParentIndexNumber"].as_i64(), item["IndexNumber"].as_i64()) {
+                        (Some(s), Some(e)) => format!("{series} S{s}E{e} · {name}"),
+                        _ => format!("{series} · {name}"),
+                    },
+                    _ => match item["ProductionYear"].as_i64() {
+                        Some(year) => format!("{name} ({year})"),
+                        None => name.to_string(),
+                    },
+                };
+                Some(title.chars().take(100).collect::<String>())
+            })
+            .unwrap_or_else(|| format!("Jellyfin ({})", id.chars().take(8).collect::<String>()));
+        return Ok((link, title));
+    }
+    if !raw.starts_with("https://") && !raw.starts_with("/hangout/api/") {
+        anyhow::bail!("Only https:// video links can be shared with the room.");
+    }
+    let path = raw.split(['?', '#']).next().unwrap_or("");
+    let file = path.rsplit('/').next().unwrap_or("");
+    let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
+    let title = percent_decode(stem).replace(['_', '.', '-'], " ").trim().to_string();
+    Ok((raw.to_string(), if title.is_empty() { "Video".into() } else { title }))
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let (mut out, mut i) = (Vec::with_capacity(bytes.len()), 0);
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(hex) = text.get(i + 1..i + 3)
+            && let Ok(b) = u8::from_str_radix(hex, 16)
+        {
+            out.push(b);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }

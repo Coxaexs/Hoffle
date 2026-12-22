@@ -1,11 +1,13 @@
 //! Settings → Voice & Video: record a sample (voice-input.tsx MicRecordTest, mic-recording.ts), the
 //! character voice (character-voice.tsx) and the relay check (use-voice.ts checkRelay).
 
-use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
 use std::process::Child;
 use std::time::{Duration, Instant};
 
 use gpui::{div, prelude::*, px, rgb, rgba, AnyElement, Context, FontWeight, Hsla};
+use livekit::webrtc::data_channel::DataChannelInit;
+use livekit::webrtc::peer_connection::{IceGatheringState, OfferOptions};
+use livekit::webrtc::peer_connection_factory::{ContinualGatheringPolicy, IceServer, IceTransportsType, PeerConnectionFactory, RtcConfiguration};
 use serde_json::Value;
 
 use super::settings::{load_mic, save_mic, MicPrefs};
@@ -494,7 +496,7 @@ impl Shell {
                 .background_executor()
                 .spawn(async move {
                     match client.get_value("/api/voice/ice") {
-                        Ok(v) => relay_line(&v),
+                        Ok(v) => relay_line(v).await,
                         Err(e) => format!("The relay did not answer ({e}). Until it does, people behind strict networks cannot reach each other."),
                     }
                 })
@@ -551,45 +553,114 @@ fn stop_player(lab: &mut VoiceLab) {
     lab.playing_since = None;
 }
 
-/// The TURN servers of an /api/voice/ice answer (lib/ice.ts turnOnly), and whether one of them answers.
-/// A STUN binding (UDP) or a TCP connect shows the relay is there; unlike the web this does not ask it
-/// for an allocation.
-fn relay_line(v: &Value) -> String {
-    let mut urls = Vec::new();
+/// The TURN servers of an /api/voice/ice answer (lib/ice.ts turnOnly).
+fn turn_servers(v: &Value) -> Vec<IceServer> {
+    let mut list = Vec::new();
     for server in v["iceServers"].as_array().into_iter().flatten() {
-        match &server["urls"] {
-            Value::String(u) => urls.push(u.clone()),
-            Value::Array(list) => urls.extend(list.iter().filter_map(|u| u.as_str().map(str::to_string))),
-            _ => {}
+        let mut urls: Vec<String> = match &server["urls"] {
+            Value::String(u) => vec![u.clone()],
+            Value::Array(all) => all.iter().filter_map(|u| u.as_str().map(str::to_string)).collect(),
+            _ => Vec::new(),
+        };
+        urls.retain(|u| u.starts_with("turn:") || u.starts_with("turns:"));
+        if !urls.is_empty() {
+            let text = |key: &str| server[key].as_str().unwrap_or_default().to_string();
+            list.push(IceServer { urls, username: text("username"), password: text("credential") });
         }
     }
-    urls.retain(|u| u.starts_with("turn:") || u.starts_with("turns:"));
-    if urls.is_empty() {
-        return "No TURN server is configured. Voice still works for most people, but anyone behind a strict network will not be able to hear everyone.".into();
-    }
-    for url in &urls {
-        let tcp = url.starts_with("turns:") || url.contains("transport=tcp");
-        let address = url.splitn(2, ':').nth(1).unwrap_or_default().split('?').next().unwrap_or_default();
-        let address = if address.contains(':') { address.to_string() } else { format!("{address}:{}", if url.starts_with("turns:") { 5349 } else { 3478 }) };
-        if reachable(&address, tcp) {
-            return format!("Relay reachable at {address}.");
-        }
-    }
-    "The relay did not answer. Until it does, people behind strict networks cannot reach each other.".into()
+    list
 }
 
-fn reachable(address: &str, tcp: bool) -> bool {
-    let Some(addr) = address.to_socket_addrs().ok().and_then(|mut a| a.find(|a| a.is_ipv4())) else { return false };
-    if tcp {
-        return TcpStream::connect_timeout(&addr, Duration::from_secs(3)).is_ok();
+enum Gathered {
+    Relay(String, u16),
+    Refused(String),
+    Done,
+}
+
+/// use-voice.ts gatherRelay: asks the TURN servers for a relay candidate, as a call between two people
+/// who cannot reach each other would. The error is what the relay last said, if anything.
+async fn gather_relay(servers: Vec<IceServer>) -> Result<(String, u16), String> {
+    let mut config = RtcConfiguration::default();
+    config.ice_servers = servers;
+    config.ice_transport_type = IceTransportsType::Relay;
+    config.continual_gathering_policy = ContinualGatheringPolicy::GatherOnce;
+    let factory = PeerConnectionFactory::default();
+    let peer = factory.create_peer_connection(config).map_err(|e| e.message)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let send = tx.clone();
+    peer.on_ice_candidate(Some(Box::new(move |c| {
+        // "candidate:<foundation> <component> <protocol> <priority> <address> <port> typ relay …"
+        let line = c.candidate();
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() > 7 && parts[7] == "relay" {
+            let _ = send.send(Gathered::Relay(parts[4].to_string(), parts[5].parse().unwrap_or(0)));
+        }
+    })));
+    let send = tx.clone();
+    peer.on_ice_candidate_error(Some(Box::new(move |e| {
+        let _ = send.send(Gathered::Refused(format!("{} {} from {}", e.error_code, e.error_text, e.url)));
+    })));
+    peer.on_ice_gathering_state_change(Some(Box::new(move |state| {
+        if state == IceGatheringState::Complete {
+            let _ = tx.send(Gathered::Done);
+        }
+    })));
+    let _channel = peer.create_data_channel("relay-check", DataChannelInit::default()).map_err(|e| e.message)?;
+    let offer = peer.create_offer(OfferOptions::default()).await.map_err(|e| e.message)?;
+    peer.set_local_description(offer).await.map_err(|e| e.message)?;
+    let until = Instant::now() + Duration::from_secs(6);
+    let mut failure = String::new();
+    let found = loop {
+        match rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok(Gathered::Relay(address, port)) => break Ok((address, port)),
+            Ok(Gathered::Refused(why)) => failure = why,
+            Ok(Gathered::Done) | Err(_) => break Err(failure),
+        }
+    };
+    peer.close();
+    found
+}
+
+/// lib/ice.ts privateAddress: why an address could never carry media from another network.
+fn private_address(address: &str) -> &'static str {
+    match address.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => {
+            let [a, b, ..] = ip.octets();
+            match (a, b) {
+                (0, _) => "unspecified",
+                (10, _) | (192, 168) => "private",
+                (172, 16..=31) => "private",
+                (127, _) => "loopback",
+                (169, 254) => "link-local",
+                (100, 64..=127) => "carrier-grade NAT",
+                (224.., _) => "reserved",
+                _ => "",
+            }
+        }
+        Ok(std::net::IpAddr::V6(ip)) if ip.is_loopback() || ip.is_unspecified() => "loopback",
+        Ok(std::net::IpAddr::V6(ip)) if ip.segments()[0] & 0xffc0 == 0xfe80 => "link-local",
+        Ok(std::net::IpAddr::V6(ip)) if ip.segments()[0] & 0xfe00 == 0xfc00 => "unique-local",
+        _ => "",
     }
-    let Ok(socket) = UdpSocket::bind("0.0.0.0:0") else { return false };
-    let _ = socket.set_read_timeout(Some(Duration::from_secs(1)));
-    // STUN binding request: type 1, no attributes, the magic cookie and a transaction id.
-    let mut request = [0u8; 20];
-    request[1] = 1;
-    request[4..8].copy_from_slice(&0x2112_A442u32.to_be_bytes());
-    request[8..16].copy_from_slice(&std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1).to_be_bytes());
-    let mut reply = [0u8; 512];
-    (0..3).any(|_| socket.send_to(&request, addr).is_ok() && socket.recv_from(&mut reply).is_ok_and(|(n, from)| n >= 20 && from.ip() == addr.ip() && reply[4..8] == request[4..8]))
+}
+
+/// use-voice.ts checkRelay: what to say under Connection.
+async fn relay_line(v: Value) -> String {
+    let servers = turn_servers(&v);
+    if servers.is_empty() {
+        return "No TURN server is configured. Voice still works for most people, but anyone behind a strict network will not be able to hear everyone.".into();
+    }
+    match gather_relay(servers).await {
+        Ok((ip, port)) => {
+            let address = format!("{ip}:{port}");
+            match private_address(&ip) {
+                "" => format!("Relay reachable at {address}."),
+                bad => format!("The relay handed out {address}, which is {bad}. Its external-ip does not match its public address, so no peer can reach it."),
+            }
+        }
+        Err(why) => {
+            let why = if why.is_empty() { why } else { format!(" ({why})") };
+            format!("The relay did not answer{why}. Until it does, people behind strict networks cannot reach each other.")
+        }
+    }
 }
