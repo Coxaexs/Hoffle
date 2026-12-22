@@ -10889,13 +10889,38 @@ html[data-motion="reduced"][data-cute="on"] .synced-timer.finished::after {
   font-style: italic;
 }
 
-.channel[draggable="true"],
-.voice-room[draggable="true"] {
-  cursor: grab;
+/* Arranging channels and servers by dragging (lib/reorder-drag.ts). */
+[data-reorder-channel][data-reorder-dragging],
+[data-reorder-server][data-reorder-dragging] {
+  opacity: .35;
 }
 
-.category-body>*[draggable="true"]:active {
-  opacity: .5;
+body.reordering,
+body.reordering * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.reorder-ghost {
+  position: fixed !important;
+  z-index: 10000;
+  margin: 0 !important;
+  opacity: .8;
+  pointer-events: none;
+}
+
+.reorder-line {
+  position: fixed;
+  z-index: 10001;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--lavender);
+  pointer-events: none;
+}
+
+.category-head[data-reorder-into] {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px var(--lavender);
 }
 
 /* ---------------------------------------------------------------------------
@@ -20172,39 +20197,10 @@ html[data-motion="reduced"] .bat-wing {
   width: 100%;
 }
 
-/* Server rail drag-and-drop reorder. */
-.rail-item[draggable="true"] {
-  cursor: grab;
-}
-
-.rail-item[draggable="true"]:active {
-  cursor: grabbing;
-}
-
-.rail-item.dragging {
-  opacity: 0.45;
-}
-
-.rail-item.dragging .space-mark {
-  border-radius: 12px;
-  box-shadow: 0 0 0 2px var(--lavender, var(--lavender));
-}
-
-/* Drop targets while dragging a server: a line above, or a ring to merge. */
-.rail-item.drop-before::before {
-  content: "";
-  position: absolute;
-  top: -5px;
-  left: 18%;
-  right: 18%;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--lavender, var(--lavender));
-}
-
-.rail-item.drop-merge :is(.space-mark, .rail-folder-mark) {
-  border-radius: 12px;
-  box-shadow: 0 0 0 3px var(--lavender, var(--lavender));
+/* Over every theme and skin, whose own tile shadows are more specific. */
+.rail-item[data-reorder-into] :is(.space-mark, .rail-folder-mark) {
+  border-radius: 12px !important;
+  box-shadow: 0 0 0 3px var(--lavender) !important;
 }
 
 /* Server folders. Open, the folder's servers sit on a tinted strip. */

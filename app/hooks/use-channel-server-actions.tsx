@@ -1,6 +1,6 @@
 "use client";
 
-import type { Dispatch, DragEvent, SetStateAction } from "react";
+import type { Dispatch, DragEvent, PointerEvent as ReactPointerEvent, SetStateAction } from "react";
 import type { PublicChannel, PublicServer } from "@/lib/servers";
 import {
   channelKindInfo,
@@ -18,8 +18,11 @@ import {
   createFolder,
   moveToFolder,
   removeFromFolders,
+  railEntries,
   type ServerFolder,
 } from "@/lib/server-folders";
+import { channelSpot, placeBefore, railSpot, type ChannelSpot, type RailBox, type RailSpot } from "@/lib/reorder";
+import { startReorder } from "../lib/reorder-drag";
 import type { ResolvedInvite } from "../components/server-invite-card";
 import {
   channelKindCopy,
@@ -45,12 +48,6 @@ export function useChannelServerActions({
   setNotice,
   setKindMenu,
   canManageChannels,
-  dragChannelId,
-  setDragChannelId,
-  dragServerId,
-  setDragServerId,
-  serverDropHint,
-  setServerDropHint,
   serverFolders,
   setServerFolders,
   loadServerFolders,
@@ -74,12 +71,6 @@ export function useChannelServerActions({
   setNotice: Dispatch<SetStateAction<string>>;
   setKindMenu: Dispatch<SetStateAction<{ categoryId: string | null } | null>>;
   canManageChannels: boolean;
-  dragChannelId: string | null;
-  setDragChannelId: Dispatch<SetStateAction<string | null>>;
-  dragServerId: string | null;
-  setDragServerId: Dispatch<SetStateAction<string | null>>;
-  serverDropHint: { id: string; mode: "before" | "merge" } | null;
-  setServerDropHint: Dispatch<SetStateAction<{ id: string; mode: "before" | "merge" } | null>>;
   serverFolders: ServerFolder[];
   setServerFolders: Dispatch<SetStateAction<ServerFolder[]>>;
   loadServerFolders: () => Promise<void>;
@@ -570,6 +561,19 @@ export function useChannelServerActions({
       });
     }
 
+    const placed = new Map(payload.map((entry) => [entry.id, entry]));
+    const before = activeServer!.channels;
+    if (before.every((c) => {
+      const next = placed.get(c.id);
+      return !next || (next.categoryId === c.categoryId && next.position === c.position);
+    })) return;
+    setServers((current) => current.map((server) => server.id !== activeServerId ? server : {
+      ...server,
+      channels: server.channels
+        .map((c) => ({ ...c, ...placed.get(c.id) }))
+        .sort((a, b) => a.position - b.position),
+    }));
+
     try {
       const data = await apiFetch<{ servers: PublicServer[] }>("/api/channels/reorder", {
         method: "POST",
@@ -578,79 +582,81 @@ export function useChannelServerActions({
       setServers(data.servers);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not reorder.");
-    } finally {
-      setDragChannelId(null);
+      void apiFetch<{ servers: PublicServer[] }>("/api/servers").then((data) => setServers(data.servers)).catch(() => undefined);
     }
   }
 
+  /** Press and drag a channel row to arrange it (lib/reorder-drag.ts). */
   function channelDragProps(channel: PublicChannel) {
     if (!canManageChannels) return {};
     return {
-      draggable: true,
+      "data-reorder-channel": channel.id,
+      // The browser's own drag of a picture or a selection would end the gesture.
       onDragStart: (event: DragEvent<HTMLElement>) => {
-        setDragChannelId(channel.id);
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("application/x-huddle-channel", channel.id);
+        if (!(event.target as Element).closest?.('[draggable="true"]')) event.preventDefault();
       },
-      onDragEnd: () => setDragChannelId(null),
-      onDragOver: (event: DragEvent<HTMLElement>) => {
-        if (dragChannelId && dragChannelId !== channel.id) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "move";
-        }
-      },
-      onDrop: (event: DragEvent<HTMLElement>) => {
-        if (!dragChannelId) return;
-        event.preventDefault();
-        event.stopPropagation();
-        void dropChannel(dragChannelId, channel.categoryId, channel.id);
+      onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+        const row = event.currentTarget;
+        startReorder<ChannelSpot>(event, () => {
+          const nav = row.closest<HTMLElement>(".channel-nav");
+          if (!nav) return null;
+          return {
+            scroller: nav,
+            ghost: row.querySelector<HTMLElement>(".voice-room") ?? row,
+            plan: (_x, y) => {
+              const elements = [...nav.querySelectorAll<HTMLElement>("[data-reorder-group]")];
+              const groups = elements.map((element) => {
+                const head = element.querySelector<HTMLElement>(".category-head");
+                return {
+                  id: element.dataset.reorderGroup || null,
+                  top: element.getBoundingClientRect().top,
+                  head: head?.getBoundingClientRect() ?? null,
+                  collapsed: element.hasAttribute("data-collapsed"),
+                  rows: [...element.querySelectorAll<HTMLElement>("[data-reorder-channel]")].map((r) => {
+                    const box = r.getBoundingClientRect();
+                    return { id: r.dataset.reorderChannel!, top: box.top, bottom: box.bottom };
+                  }),
+                };
+              });
+              const spot = channelSpot(groups, y, channel.id);
+              if (!spot) return null;
+              const box = nav.getBoundingClientRect();
+              return {
+                value: spot,
+                line: spot.lineY === null ? null : { left: box.left + 8, top: spot.lineY, width: box.width - 16 },
+                into: spot.lineY === null
+                  ? elements.find((element) => element.dataset.reorderGroup === spot.categoryId)?.querySelector(".category-head")
+                  : null,
+              };
+            },
+            drop: (spot) => void dropChannel(channel.id, spot.categoryId, spot.beforeId),
+          };
+        });
       },
     };
   }
 
-  function categoryDropProps(categoryId: string | null) {
-    if (!canManageChannels) return {};
-    return {
-      onDragOver: (event: DragEvent<HTMLElement>) => {
-        if (dragChannelId) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "move";
-        }
-      },
-      onDrop: (event: DragEvent<HTMLElement>) => {
-        if (!dragChannelId) return;
-        event.preventDefault();
-        void dropChannel(dragChannelId, categoryId, null);
-      },
-    };
+  /** The rail's servers in the order they are drawn, folders unpacked. */
+  function railOrder(): string[] {
+    return railEntries(servers, serverFolders).flatMap((entry) =>
+      entry.kind === "folder" ? entry.servers.map((server) => server.id) : [entry.server.id]);
   }
 
   async function dropServer(draggedId: string, beforeServerId: string | null) {
-    if (!draggedId || draggedId === beforeServerId) return;
-    const all = servers.map((s) => ({ ...s }));
-    const dragged = all.find((s) => s.id === draggedId);
-    if (!dragged) return;
-
-    const rest = all.filter((s) => s.id !== draggedId);
-    const index = beforeServerId ? rest.findIndex((s) => s.id === beforeServerId) : -1;
-    if (index < 0) rest.push(dragged);
-    else rest.splice(index, 0, dragged);
-
-    const payload = rest.map((server, position) => ({
-      id: server.id,
-      position,
-    }));
+    if (draggedId === beforeServerId) return;
+    const order = placeBefore(railOrder(), draggedId, beforeServerId);
+    const byId = new Map(servers.map((s) => [s.id, s]));
+    if (order.every((id, index) => servers[index]?.id === id)) return;
+    setServers(order.map((id) => byId.get(id)!));
 
     try {
       const data = await apiFetch<{ servers: PublicServer[] }>("/api/servers/reorder", {
         method: "POST",
-        body: JSON.stringify({ servers: payload }),
+        body: JSON.stringify({ servers: order.map((id, position) => ({ id, position })) }),
       });
       setServers(data.servers);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not reorder.");
-    } finally {
-      setDragServerId(null);
     }
   }
 
@@ -683,90 +689,79 @@ export function useChannelServerActions({
     return serverFolders.find((folder) => folder.serverIds.includes(serverId))?.id || null;
   }
 
+  function dropOnRail(draggedId: string, spot: RailSpot) {
+    if (spot.merge !== null) {
+      const targetFolder = spot.merge === "folder" ? spot.id : folderIdOf(spot.id);
+      saveServerFolders(
+        targetFolder
+          ? moveToFolder(serverFolders, draggedId, targetFolder)
+          : createFolder(serverFolders, spot.id, draggedId, crypto.randomUUID()),
+      );
+      if (spot.merge === "server" && targetFolder && !openFolders.has(targetFolder)) toggleFolderOpen(targetFolder);
+      return;
+    }
+    if (spot.folderId !== folderIdOf(draggedId)) {
+      saveServerFolders(
+        spot.folderId
+          ? moveToFolder(serverFolders, draggedId, spot.folderId)
+          : removeFromFolders(serverFolders, draggedId),
+      );
+    }
+    void dropServer(draggedId, spot.beforeId);
+  }
+
   function serverDragProps(server: PublicServer) {
     return {
-      draggable: true,
-      onDragStart: (event: DragEvent<HTMLElement>) => {
-        setDragServerId(server.id);
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("application/x-huddle-server", server.id);
-      },
-      onDragEnd: () => {
-        setDragServerId(null);
-        setServerDropHint(null);
-      },
-      onDragOver: (event: DragEvent<HTMLElement>) => {
-        if (dragServerId && dragServerId !== server.id) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "move";
-          const box = event.currentTarget.getBoundingClientRect();
-          const y = (event.clientY - box.top) / box.height;
-          const mode = y > 0.25 && y < 0.75 ? "merge" : "before";
-          if (serverDropHint?.id !== server.id || serverDropHint.mode !== mode) {
-            setServerDropHint({ id: server.id, mode });
-          }
-        }
-      },
-      onDragLeave: (event: DragEvent<HTMLElement>) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setServerDropHint((hint) => (hint?.id === server.id ? null : hint));
-        }
-      },
-      onDrop: (event: DragEvent<HTMLElement>) => {
-        if (!dragServerId) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const merge = serverDropHint?.id === server.id && serverDropHint.mode === "merge";
-        setServerDropHint(null);
-        const targetFolder = folderIdOf(server.id);
-        if (merge) {
-          saveServerFolders(
-            targetFolder
-              ? moveToFolder(serverFolders, dragServerId, targetFolder)
-              : createFolder(serverFolders, server.id, dragServerId, crypto.randomUUID()),
-          );
-          if (targetFolder && !openFolders.has(targetFolder)) toggleFolderOpen(targetFolder);
-          setDragServerId(null);
-          return;
-        }
-        if (targetFolder !== folderIdOf(dragServerId)) {
-          saveServerFolders(
-            targetFolder
-              ? moveToFolder(serverFolders, dragServerId, targetFolder)
-              : removeFromFolders(serverFolders, dragServerId),
-          );
-        }
-        void dropServer(dragServerId, server.id);
+      "data-reorder-server": server.id,
+      onDragStart: (event: DragEvent<HTMLElement>) => event.preventDefault(),
+      onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+        const item = event.currentTarget;
+        startReorder<RailSpot>(event, () => {
+          const rail = item.closest<HTMLElement>(".rail");
+          if (!rail) return null;
+          const draggedFolder = folderIdOf(server.id);
+          return {
+            scroller: rail,
+            ghost: item.querySelector<HTMLElement>(".space-mark") ?? item,
+            plan: (_x, y) => {
+              const elements = [...rail.querySelectorAll<HTMLElement>("[data-reorder-server], [data-reorder-folder]")];
+              const items = elements.map((element): RailBox => {
+                const box = element.getBoundingClientRect();
+                const folderId = element.dataset.reorderFolder;
+                const id = folderId ?? element.dataset.reorderServer!;
+                const members = folderId ? serverFolders.find((f) => f.id === folderId)?.serverIds ?? [] : [];
+                return {
+                  kind: folderId ? "folder" : "server",
+                  id,
+                  anchorId: folderId ? servers.find((s) => s.id !== server.id && members.includes(s.id))?.id ?? id : id,
+                  folderId: folderId ? null : element.closest<HTMLElement>(".rail-folder.is-open")?.querySelector<HTMLElement>("[data-reorder-folder]")?.dataset.reorderFolder ?? null,
+                  top: box.top,
+                  bottom: box.bottom,
+                };
+              });
+              const strips = [...rail.querySelectorAll<HTMLElement>(".rail-folder.is-open")].map((strip) => {
+                const box = strip.getBoundingClientRect();
+                const mark = strip.querySelector<HTMLElement>("[data-reorder-folder]")!;
+                return { id: mark.dataset.reorderFolder!, top: box.top, bottom: box.bottom, markBottom: mark.getBoundingClientRect().bottom };
+              });
+              const spot = railSpot(items, strips, y, server.id, draggedFolder);
+              if (!spot) return null;
+              const box = rail.getBoundingClientRect();
+              return {
+                value: spot,
+                line: spot.merge ? null : { left: box.left + 11, top: spot.lineY, width: box.width - 22 },
+                into: spot.merge
+                  ? elements.find((e) => (spot.merge === "folder" ? e.dataset.reorderFolder : e.dataset.reorderServer) === spot.id)
+                  : null,
+              };
+            },
+            drop: (spot) => dropOnRail(server.id, spot),
+          };
+        });
       },
     };
   }
 
-  function folderDropProps(folder: ServerFolder) {
-    return {
-      onDragOver: (event: DragEvent<HTMLElement>) => {
-        if (dragServerId && !folder.serverIds.includes(dragServerId)) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "move";
-          if (serverDropHint?.id !== folder.id) {
-            setServerDropHint({ id: folder.id, mode: "merge" });
-          }
-        }
-      },
-      onDragLeave: (event: DragEvent<HTMLElement>) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setServerDropHint((hint) => (hint?.id === folder.id ? null : hint));
-        }
-      },
-      onDrop: (event: DragEvent<HTMLElement>) => {
-        if (!dragServerId) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setServerDropHint(null);
-        saveServerFolders(moveToFolder(serverFolders, dragServerId, folder.id));
-        setDragServerId(null);
-      },
-    };
-  }
 
   return {
     leaveServer,
@@ -790,12 +785,10 @@ export function useChannelServerActions({
     deleteCategory,
     dropChannel,
     channelDragProps,
-    categoryDropProps,
     dropServer,
     saveServerFolders,
     toggleFolderOpen,
     folderIdOf,
     serverDragProps,
-    folderDropProps,
   };
 }

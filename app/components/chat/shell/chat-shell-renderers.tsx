@@ -31,10 +31,10 @@ export type ShellRenderState = ReturnType<typeof withShellRenderers>;
 export function withShellRenderers(s: ChatShellViewState) {
   const {
     activeChannelId, activeServer, activeServerId, canCreateServerInvites, canManageChannels, canModerate,
-    channelDragProps, deleteChannel, dmMembers, dms, dndUrl, dragServerId, folderDropProps, hub,
+    channelDragProps, deleteChannel, dmMembers, dms, dndUrl, hub,
     inDmHome, memberFilterQuery, members, membersById, moveMember, musicDashboardUrl,
     myPermissions, myTimeoutUntil, openBotMenu, openFolders, openMusicDashboard, openUserMenu,
-    player, prepareCommand, runBotSlashCommand, runCommand, serverDragProps, serverDropHint, servers,
+    player, prepareCommand, runBotSlashCommand, runCommand, serverDragProps, servers,
     setActiveChannelId, setActiveServerId, setChannelMenu, setFolderMenu, setMobileNav, setNotice,
     setInviteDialog, setRailMenu, setStageChannelId, stageChannelId, toggleFolderOpen, touchInput, unread, user,
     voice, voiceChannels, voiceRooms, queueStreamHover, setStageFocusRequest,
@@ -141,8 +141,6 @@ export function withShellRenderers(s: ChatShellViewState) {
         isActive={server.id === activeServerId}
         unread={unread}
         voiceRooms={voiceRooms}
-        dragging={dragServerId === server.id}
-        dropMode={serverDropHint?.id === server.id ? serverDropHint.mode : null}
         dragProps={serverDragProps(server)}
         onOpen={() => {
           setActiveServerId(server.id);
@@ -164,8 +162,6 @@ export function withShellRenderers(s: ChatShellViewState) {
         open={openFolders.has(folder.id)}
         activeServerId={activeServerId}
         unread={unread}
-        dropMerge={serverDropHint?.id === folder.id}
-        dropProps={folderDropProps(folder)}
         onToggle={() => toggleFolderOpen(folder.id)}
         onMenu={(x, y) => setFolderMenu({ folder, x, y })}
         renderServer={renderRailServer}
@@ -192,7 +188,6 @@ export function withShellRenderers(s: ChatShellViewState) {
             event.dataTransfer.dropEffect = "move";
             return;
           }
-          chanProps.onDragOver?.(event);
         },
         onDrop: (event: DragEvent<HTMLElement>) => {
           const personId = event.dataTransfer.getData(
@@ -206,7 +201,6 @@ export function withShellRenderers(s: ChatShellViewState) {
             }
             return;
           }
-          chanProps.onDrop?.(event);
         },
       };
       const isConnectedVoice = voice.channelId === channel.id;

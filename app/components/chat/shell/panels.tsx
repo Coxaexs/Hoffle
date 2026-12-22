@@ -2,7 +2,7 @@
 
 import type { VoiceApi } from "../../../hooks/use-voice";
 import { GameServerWidget } from "../../game-server-widget";
-import { type DragEvent, type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
 import type { PlayerState } from "@/lib/protocol";
 import { MessageAttachmentFiles } from "../../message-file-card";
 import { MsnAdBanner, MsnWhatsNew } from "../../msn-chrome";
@@ -292,7 +292,6 @@ export function ChannelSidebar({
   nextEvent,
   setEventsOpen,
   serverEvents,
-  categoryDropProps,
   channelLayout,
   renderChannel,
   renderTalkRoom,
@@ -361,7 +360,6 @@ export function ChannelSidebar({
   nextEvent: PublicEvent | null;
   setEventsOpen: Dispatch<SetStateAction<boolean>>;
   serverEvents: PublicEvent[];
-  categoryDropProps: (categoryId: string | null) => { onDragOver?: undefined; onDrop?: undefined; } | { onDragOver: (event: DragEvent<HTMLElement>) => void; onDrop: (event: DragEvent<HTMLElement>) => void; };
   channelLayout: { uncategorised: PublicChannel[]; grouped: { category: PublicCategory; channels: PublicChannel[]; }[]; };
   renderChannel: (channel: PublicChannel) => React.JSX.Element;
   renderTalkRoom: (channel: PublicChannel) => React.JSX.Element;
@@ -846,18 +844,20 @@ export function ChannelSidebar({
           </button>
 
           {/* Uncategorised channels sit above every category, Discord-style. */}
-          <div className="category-body" {...categoryDropProps(null)}>
+          <div className="category-body" data-reorder-group="">
             {channelLayout.uncategorised.map((channel) => renderChannel(channel))}
           </div>
 
           {channelLayout.grouped.map(({ category, channels }) => {
             const collapsed = collapsedCats.has(category.id);
             return (
-              <div className="category" key={category.id}>
-                <div
-                  className="category-head"
-                  {...categoryDropProps(category.id)}
-                >
+              <div
+                className="category"
+                key={category.id}
+                data-reorder-group={category.id}
+                data-collapsed={collapsed ? "" : undefined}
+              >
+                <div className="category-head">
                   <button
                     className="category-toggle"
                     onClick={() => toggleCategory(category.id)}
@@ -905,7 +905,7 @@ export function ChannelSidebar({
                   )}
                 </div>
                 {!collapsed && (
-                  <div className="category-body" {...categoryDropProps(category.id)}>
+                  <div className="category-body">
                     {channels.map((channel) => renderChannel(channel))}
                     {!channels.length && (
                       <p className="category-empty">{t("sidebar.dragHere")}</p>
