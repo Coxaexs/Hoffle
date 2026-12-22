@@ -78,7 +78,7 @@ impl Shell {
         // teamspeak.css `.member-panel`: a "Players" column header and a plain boxed search field.
         if teamspeak {
             return div()
-                .w(px(250.))
+                .w(px(super::resize::members()))
                 .h_full()
                 .flex_none()
                 .flex()
@@ -106,7 +106,7 @@ impl Shell {
                 .into_any_element();
         }
         div()
-            .w(px(250.))
+            .w(px(super::resize::members()))
             .h_full()
             .flex_none()
             .flex()
@@ -612,8 +612,7 @@ impl gpui::Render for Shell {
             self.dev_botmenu_done = true;
             let n: Vec<f32> = spec.split(',').filter_map(|v| v.trim().parse().ok()).collect();
             if let [x, y] = n[..] {
-                let kind = if std::env::var_os("WP2_DND").is_some() { super::bot_menu::BotKind::Dnd } else { super::bot_menu::BotKind::Music };
-                self.open_bot_menu(kind, gpui::point(px(x), px(y)), cx);
+                self.open_bot_menu(super::bot_menu::BotKind::Music, gpui::point(px(x), px(y)), cx);
             }
         }
         // Development: HOFFLE_DEV_DRAFT=<text> types that into the composer once (never sends).
@@ -1183,7 +1182,7 @@ impl gpui::Render for Shell {
                 .flex()
                 .when(chan_right, |d| d.flex_row_reverse())
                 .child(self.render_rail(cx))
-                .child(if self.home { self.render_home_sidebar(window, cx).into_any_element() } else { self.render_sidebar(window, cx).into_any_element() })
+                .child(super::resize::resizable(super::resize::Panel::Side, chan_right, if self.home { self.render_home_sidebar(window, cx).into_any_element() } else { self.render_sidebar(window, cx).into_any_element() }))
                 .child(self.render_footer(window, cx))
                 .child(self.render_footer_menu(cx))
                 .children(self.render_status_menu(cx))
@@ -1216,9 +1215,14 @@ impl gpui::Render for Shell {
         };
         let thread = self.render_thread(window, cx);
         let members = (members_open && (!self.home || self.channel_id.is_some()) && self.stage.is_none()).then(|| self.render_members(window, cx));
+        // The retro skins lay out their own member windows, without a handle.
+        let members = members.map(|m| match crate::theme::retro_skin() {
+            None => super::resize::resizable(super::resize::Panel::Members, !mem_left, m).into_any_element(),
+            Some(_) => m,
+        });
         let mut panels: Vec<AnyElement> = Vec::new();
         let mut centre: Vec<AnyElement> = vec![main];
-        centre.extend(thread.into_iter().map(|t| t.into_any_element()));
+        centre.extend(thread.map(|t| super::resize::resizable(super::resize::Panel::Thread, true, t).into_any_element()));
         if let Some(skin) = crate::theme::retro_skin() {
             // A retro skin lays the window out itself (retro.rs).
             let mut parts = centre.into_iter().collect::<Vec<_>>();
@@ -1254,6 +1258,7 @@ impl gpui::Render for Shell {
             .min_h_0()
             .w_full()
             .flex()
+            .on_drag_move::<super::resize::DraggedEdge>(cx.listener(|this, e, window, cx| this.drag_edge(e, window, cx)))
             // Customize's tray takes the bottom 280px (`--customize-h`).
             .when(self.widgets_customizing(), |d| d.pb(px(280.)))
             .children(self.render_backdrop_fx(window, cx))
@@ -1380,6 +1385,9 @@ impl gpui::Render for Shell {
                     }
                     cx.stop_propagation();
                     return;
+                }
+                if std::env::var_os("HOFFLE_DEV_KEYS").is_some() {
+                    crate::trace(format!("key {:?}: call {}, settings {}, typing {}, set to {:?}", k.key, this.call.is_some(), this.settings.is_some(), this.typing_in_box(window, cx), super::settings::load_mic().whisper_key));
                 }
                 // The whisper key in a call, in front: held to whisper to the seat picked last.
                 if this.call.is_some() && !event.is_held && this.settings.is_none() && !super::settings::load_mic().whisper_key.is_empty() && k.key == super::settings::load_mic().whisper_key && !k.modifiers.control && !k.modifiers.platform && !k.modifiers.alt && !this.typing_in_box(window, cx) {

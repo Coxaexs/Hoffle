@@ -177,7 +177,7 @@ impl Shell {
         });
         let hex = field("#5865F2", me.color.clone(), cx);
         let bio = cx.new(|cx| {
-            let mut a = TextArea::new("Tell everyone a bit about yourself…", cx).text(14.5, 21.).min_height(126.).max_lines(10).enter_newline().placeholder_color(Theme::muted());
+            let mut a = TextArea::new("Tell everyone a bit about yourself…", cx).text(14.5, 21.).min_height(126.).resizable().max_lines(10).enter_newline().placeholder_color(Theme::muted());
             a.set_value(me.bio.clone(), cx);
             a
         });

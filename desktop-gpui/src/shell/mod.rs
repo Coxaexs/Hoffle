@@ -52,6 +52,7 @@ mod battlemap;
 mod dice;
 mod folders;
 mod arrange;
+mod touch_unlock;
 mod pdf_view;
 mod living_room;
 mod ic_mode;
@@ -99,6 +100,7 @@ mod simple_settings;
 mod switcher;
 mod help;
 mod topbar;
+mod resize;
 mod role_picker;
 mod conn_modal;
 mod dmove;
@@ -1383,7 +1385,7 @@ impl Shell {
     /// beginEdit: the message's text in an editor in its place; Enter saves, Escape cancels.
     pub(super) fn start_edit(&mut self, message_id: String, text: String, window: &mut Window, cx: &mut Context<Self>) {
         let editor = cx.new(|cx| {
-            let mut area = TextArea::new("", cx).text(16., 24.).min_height(54.);
+            let mut area = TextArea::new("", cx).text(16., 24.).min_height(54.).resizable();
             area.set_value(text, cx);
             area
         });
@@ -2062,9 +2064,6 @@ impl Shell {
         let wanted = self.channel_by_id(&channel_id).and_then(|c| c.bitrate).unwrap_or(64_000);
         // Hoffle's 320k tier is for rooms of up to 10; bigger rooms stay at or under 192k.
         let bitrate = wanted.clamp(16_000, if people <= 10 { 320_000 } else { 192_000 });
-        // Push to talk starts with the mic closed until its key is held.
-        let muted = self.muted || settings::load_mic().input_mode == "ptt";
-        let deafened = self.deafened;
         let client = self.client.clone();
         cx.spawn(async move |this, cx| {
             let room = channel_id.clone();
@@ -2086,6 +2085,10 @@ impl Shell {
                             call.host = voice_regions::host(&token.url);
                         }
                         settings::apply_mic_chain(&settings::load_mic());
+                        // Read now, not before the token was asked for: a mute pressed meanwhile counts.
+                        // Push to talk starts with the mic closed until its key is held.
+                        let muted = this.muted || settings::load_mic().input_mode == "ptt";
+                        let deafened = this.deafened;
                         crate::mac::airpods::sync((settings::load_mic().input_mode != "ptt").then_some(muted));
                         this.voice.send(VoiceCmd::Join { url: token.url, token: token.token, bitrate, muted, deafened })
                     }
@@ -2236,6 +2239,8 @@ impl Shell {
                 }
                 // People muted for this app stay unheard in the new call.
                 self.apply_voice_prefs();
+                // Mute pressed while connecting went to no session: say it again.
+                self.apply_mic();
                 // Development: send the (fake, with HOFFLE_DEV_FAKE_CAM=1) camera and screen once connected.
                 if std::env::var_os("HOFFLE_DEV_CAMERA").is_some() && !self.share.camera {
                     self.toggle_camera(cx);

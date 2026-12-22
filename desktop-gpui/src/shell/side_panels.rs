@@ -511,7 +511,7 @@ impl Shell {
                 }
             }
         }
-        let right = f32::from(window.viewport_size().width) - (300. + f32::from(self.chat_panel_width(window))) + 36.;
+        let right = f32::from(window.viewport_size().width) - (60. + super::resize::side() + f32::from(self.chat_panel_width(window))) + 36.;
         Some(
             div()
                 .id("pins-panel")

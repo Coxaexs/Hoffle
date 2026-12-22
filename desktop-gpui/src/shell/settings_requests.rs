@@ -114,13 +114,14 @@ impl Shell {
             TextArea::new(t("settings.requests.detailsPlaceholder"), cx)
                 .text(14., 20.)
                 .min_height(100.)
+                .resizable()
                 .max_lines(12)
                 .enter_newline()
                 .color(gpui::white())
                 .placeholder_color(rgb(GRAY5))
         });
         let note = cx.new(|cx| {
-            TextArea::new(t("settings.requests.responseNotePlaceholder"), cx).text(12., 16.).min_height(32.).max_lines(6).enter_newline().color(gpui::white()).placeholder_color(rgb(GRAY5))
+            TextArea::new(t("settings.requests.responseNotePlaceholder"), cx).text(12., 16.).min_height(32.).resizable().max_lines(6).enter_newline().color(gpui::white()).placeholder_color(rgb(GRAY5))
         });
         let subs = vec![
             cx.subscribe_in(&title, window, |this, input, event, window, cx| match event {

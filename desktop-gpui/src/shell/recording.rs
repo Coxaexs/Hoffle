@@ -805,7 +805,7 @@ impl Shell {
             let reveal_title = cx.new(|cx| TextInput::new("", cx).look(input_look()));
             let area = |placeholder: &str, rows: f32, text: String, cx: &mut Context<Self>| {
                 cx.new(|cx| {
-                    let mut a = TextArea::new(placeholder.to_string(), cx).text(16., 24.).color(rgb(INK)).placeholder_color(white(0.4)).enter_newline().min_height(rows * 24.);
+                    let mut a = TextArea::new(placeholder.to_string(), cx).text(16., 24.).color(rgb(INK)).placeholder_color(white(0.4)).enter_newline().min_height(rows * 24.).resizable();
                     a.set_max_height(rows * 24.);
                     a.set_value(text, cx);
                     a

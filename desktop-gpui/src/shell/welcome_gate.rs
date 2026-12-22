@@ -134,7 +134,7 @@ impl Shell {
             let kind = f["type"].as_str().unwrap_or("text").to_string();
             let look = Look { size: 14., line_height: 21., height: 21., color: crate::theme::skin_white(), placeholder: Hsla::from(gpui::white()).opacity(0.4) };
             let input = if kind == "long" {
-                let area = cx.new(|cx| TextArea::new("", cx).text(14., 21.).color(gpui::white()).min_height(63.).enter_newline());
+                let area = cx.new(|cx| TextArea::new("", cx).text(14., 21.).color(gpui::white()).min_height(63.).resizable().enter_newline());
                 subs.push(cx.subscribe(&area, |_, _, _, cx| cx.notify()));
                 FieldInput::Long(area)
             } else {

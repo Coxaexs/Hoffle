@@ -1545,9 +1545,11 @@ impl Shell {
     pub(super) fn chat_panel_width(&self, window: &gpui::Window) -> gpui::Pixels {
         let members = self.members_open && (!self.home || self.channel_id.is_some()) && self.stage.is_none();
         // An open thread sits right against the chat, 420px wide.
-        let thread = if self.thread.is_some() { px(super::thread::THREAD_WIDTH) } else { px(0.) };
+        let thread = if self.thread.is_some() { px(super::resize::thread()) } else { px(0.) };
         // The panel is flush to the window's right edge when nothing sits beside it.
-        window.bounds().size.width - px(300.) - thread - if members { px(250.) } else { px(0.) }
+        // The rail (60) and the channel list; a top or bottom strip leaves only the rail.
+        let side = px(60. + if self.strip_side().is_empty() { super::resize::side() } else { 0. });
+        window.bounds().size.width - side - thread - if members { px(super::resize::members()) } else { px(0.) }
     }
 
     /// Width of a message's text column: 434px when the conversation card is 630px wide.

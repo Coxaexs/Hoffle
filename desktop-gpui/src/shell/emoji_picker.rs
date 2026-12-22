@@ -611,7 +611,7 @@ impl super::Shell {
                 .into_any_element()
             }
             super::PickerTarget::Composer => {
-                let right = f32::from(size.width) - 300. - f32::from(self.chat_panel_width(window)) + 20.;
+                let right = f32::from(size.width) - 60. - super::resize::side() - f32::from(self.chat_panel_width(window)) + 20.;
                 div().absolute().bottom(px(60.)).right(px(right)).child(open.entity.clone()).into_any_element()
             }
         })

@@ -15,7 +15,6 @@ use crate::textarea::{AreaEvent, TextArea};
 use crate::theme::Theme;
 use crate::ui;
 
-pub(super) const THREAD_WIDTH: f32 = 420.;
 
 pub(super) struct Thread {
     pub root: Message,
@@ -251,7 +250,7 @@ impl Shell {
             t("thread.label")
         };
         let channel = self.channel().filter(|_| !self.channel_id.as_ref().is_some_and(|c| self.dm(c).is_some())).map(|c| c.name.clone()).unwrap_or_else(|| t("thread.channel"));
-        let inner = THREAD_WIDTH - 1. - 28. - 16.;
+        let inner = super::resize::thread() - 1. - 28. - 16.;
 
         let head = div()
             .flex_none()
@@ -312,7 +311,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(self.render_thread_message(root, true, THREAD_WIDTH - 1. - 28. - 16., window, cx))
+            .child(self.render_thread_message(root, true, super::resize::thread() - 1. - 28. - 16., window, cx))
             .child(
                 div()
                     .my(px(6.))
@@ -388,7 +387,7 @@ impl Shell {
                 .id("thread-panel")
                 .relative()
                 .flex_none()
-                .w(px(THREAD_WIDTH))
+                .w(px(super::resize::thread()))
                 .h_full()
                 .flex()
                 .flex_col()

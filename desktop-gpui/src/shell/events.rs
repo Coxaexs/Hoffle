@@ -299,7 +299,7 @@ impl Shell {
         let title = cx.new(|cx| TextInput::new(t("events.namePlaceholder"), cx).look(look(16.)));
         let starts = cx.new(|cx| TextInput::new("mm/dd/yyyy, --:-- --", cx).look(look(16.)));
         let ends = cx.new(|cx| TextInput::new("mm/dd/yyyy, --:-- --", cx).look(look(16.)));
-        let details = cx.new(|cx| TextArea::new(t("events.detailsPlaceholder"), cx).text(16., 24.).min_height(72.).enter_newline().placeholder_color(Hsla::from(Theme::ink()).opacity(0.5)));
+        let details = cx.new(|cx| TextArea::new(t("events.detailsPlaceholder"), cx).text(16., 24.).min_height(72.).resizable().enter_newline().placeholder_color(Hsla::from(Theme::ink()).opacity(0.5)));
         let channel = match &event {
             Some(e) => e["channelId"].as_str().unwrap_or_default().to_string(),
             None => self.voice_channels().first().map(|c| c.0.clone()).unwrap_or_default(),

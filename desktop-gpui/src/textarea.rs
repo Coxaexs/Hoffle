@@ -82,6 +82,12 @@ pub struct TextArea {
     /// A cap in px (the composer's 40vh, the editor's 60% of the window), on top of `max_lines`.
     max_height: Option<f32>,
     min_height: f32,
+    /// A corner grip that drags the box taller, as a browser's textarea has.
+    resizable: bool,
+    /// The height it was dragged to; it then stays that tall.
+    user_height: Option<f32>,
+    /// The pointer's y and the box's height when the grip was pressed.
+    grip: (f32, f32),
     placeholder_color: Option<gpui::Hsla>,
     /// See `set_intercept`.
     intercept: bool,
@@ -156,6 +162,9 @@ impl TextArea {
             max_lines: 1000,
             max_height: None,
             min_height: 0.,
+            resizable: false,
+            user_height: None,
+            grip: (0., 0.),
             placeholder_color: None,
             intercept: false,
             goal_x: None,
@@ -196,6 +205,11 @@ impl TextArea {
     /// The composer's placeholder is `--faint`, dimmer than muted text.
     pub fn placeholder_color(mut self, color: impl Into<gpui::Hsla>) -> Self {
         self.placeholder_color = Some(color.into());
+        self
+    }
+
+    pub fn resizable(mut self) -> Self {
+        self.resizable = true;
         self
     }
 
@@ -647,7 +661,7 @@ impl Element for AreaElement {
             // An empty field is one row tall: a long placeholder is cut off, as in a textarea.
             let height = if placeholder { lh } else { lines.last().map_or(lh, |l| l.top + l.line.size(lh).height) };
             let max = (lh * a.max_lines as f32).min(px(a.max_height.unwrap_or(f32::MAX)));
-            size(width, height.min(max).max(px(a.min_height)))
+            size(width, a.user_height.map_or_else(|| height.min(max).max(px(a.min_height)), px))
         });
         let _ = cx;
         (id, ())
@@ -756,6 +770,55 @@ impl Render for TextArea {
             .line_height(px(self.line_height))
             .text_color(self.color.unwrap_or_else(|| Theme::ink().into()))
             .child(AreaElement { area: cx.entity() })
+            .when(self.resizable, |d| d.relative().child(self.render_grip(cx)))
+    }
+}
+
+/// The grip being dragged, naming its text box.
+struct DraggedGrip(gpui::EntityId);
+
+impl TextArea {
+    /// Two short diagonal lines in the bottom-right corner, as Chrome draws them.
+    fn render_grip(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let id = cx.entity_id();
+        let lines = gpui::canvas(
+            |_, _, _| {},
+            |b, _, window, _| {
+                for inset in [2., 6.] {
+                    let mut line = gpui::PathBuilder::stroke(px(1.));
+                    line.move_to(point(b.left() + px(inset), b.bottom() - px(1.)));
+                    line.line_to(point(b.right() - px(1.), b.top() + px(inset)));
+                    if let Ok(path) = line.build() {
+                        window.paint_path(path, Theme::muted());
+                    }
+                }
+            },
+        )
+        .size_full();
+        div()
+            .id(("textarea-grip", id))
+            .absolute()
+            .right_0()
+            .bottom_0()
+            .size(px(11.))
+            .occlude()
+            .cursor(CursorStyle::ResizeUpDown)
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                let height = this.last.as_ref().map_or(this.min_height, |s| f32::from(s.bounds.size.height));
+                this.grip = (e.position.y.into(), height);
+                cx.stop_propagation();
+            }))
+            .on_drag(DraggedGrip(id), |_, _, _, cx| cx.new(|_| gpui::Empty))
+            .on_drag_move::<DraggedGrip>(cx.listener(move |this, e: &gpui::DragMoveEvent<DraggedGrip>, window, cx| {
+                if e.drag(cx).0 != id {
+                    return;
+                }
+                cx.set_active_drag_cursor_style(CursorStyle::ResizeUpDown, window);
+                let height = this.grip.1 + f32::from(e.event.position.y) - this.grip.0;
+                this.user_height = Some(height.clamp(this.min_height.max(this.line_height), 600.));
+                cx.notify();
+            }))
+            .child(lines)
     }
 }
 

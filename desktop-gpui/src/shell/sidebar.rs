@@ -803,7 +803,7 @@ impl Shell {
         // Built before the closures below borrow `cx`.
         let footer_name = match crate::names::NameStyle::from_profile(self.me.profile_style.as_ref()) {
             Some(style) => crate::names::styled_name(self.me.name(), Some(&style), 13., FontWeight::EXTRA_BOLD, Theme::ink().into(), window, cx),
-            None => ui::fit(window, self.me.name(), FontWeight::EXTRA_BOLD, 13., px(if self.simple() { 170. } else { 96. })).into_any_element(),
+            None => ui::fit(window, self.me.name(), FontWeight::EXTRA_BOLD, 13., px(if self.simple() { 170. } else { 96. } + super::resize::side() - 240.)).into_any_element(),
         };
         // `.user-footer-chevron`: its own button beside the mic / headphones one.
         let chevron = |id: &'static str, which: &'static str, label: &'static str| {
@@ -829,13 +829,13 @@ impl Shell {
                 d.absolute().bottom(px(8.)).when(self.layout_text("channels", "left") == "right", |d| d.right(px(8.))).when(self.layout_text("channels", "left") != "right", |d| d.left(px(8.)))
             })
             .when(!self.strip_side().is_empty(), |d| d.relative().flex_none())
-            .w(px(if self.strip_side().is_empty() { 284. } else { 230. }))
+            .w(px(if self.strip_side().is_empty() { 44. + super::resize::side() } else { 230. }))
             .h(px(54.))
             // TeamSpeak 2: a raised grey strip across the foot of the channel tree (retro.rs).
-            .when(crate::theme::retro_skin() == Some("teamspeak"), |d| d.left(px(3.)).bottom(px(2.)).w(px(264.)))
-            .when(crate::theme::retro_skin() == Some("winamp"), |d| d.left(px(44.)).bottom(px(6.)).w(px(268.)))
+            .when(crate::theme::retro_skin() == Some("teamspeak"), |d| d.left(px(3.)).bottom(px(2.)).w(px(super::resize::side() + 2.)))
+            .when(crate::theme::retro_skin() == Some("winamp"), |d| d.left(px(44.)).bottom(px(6.)).w(px(super::resize::side() - 6.)))
             // MSN: your own card sits at the top of the contact list, as in Messenger (retro.rs).
-            .when(crate::theme::retro_skin() == Some("msn"), |d| d.top(px(8.)).left(px(68.)).w(px(224.)))
+            .when(crate::theme::retro_skin() == Some("msn"), |d| d.top(px(8.)).left(px(68.)).w(px(super::resize::side() - 16.)))
             .px(px(10.))
             .py(px(6.))
             .rounded(px(if matches!(crate::theme::retro_skin(), Some("teamspeak" | "msn")) { 0. } else { 16. }))
@@ -857,9 +857,9 @@ impl Shell {
             })
             // linen.css `.discord-user-footer`: the foot of the channel card, behind a hairline.
             .when(crate::theme::doodle(), |d| d.bg(rgb(0xf7f0df)).rounded(px(0.)).border_0().border_t_2().border_dashed().border_color(crate::theme::skin_rgba(0x2a223859)).shadow(Vec::new()))
-            .when(crate::theme::doodle() && self.strip_side().is_empty(), |d| d.bottom(px(16.)).left(px(63.)).w(px(235.)).rounded_bl(px(9.)).rounded_br(px(14.)))
+            .when(crate::theme::doodle() && self.strip_side().is_empty(), |d| d.bottom(px(16.)).left(px(63.)).w(px(super::resize::side() - 5.)).rounded_bl(px(9.)).rounded_br(px(14.)))
             .when(crate::theme::linen() && self.strip_side().is_empty(), |d| {
-                d.bottom(px(11.)).left(px(61.)).w(px(238.)).bg(Theme::panel()).border_0().border_t_1().rounded(px(0.)).rounded_bl(px(11.)).rounded_br(px(11.))
+                d.bottom(px(11.)).left(px(61.)).w(px(super::resize::side() - 2.)).bg(Theme::panel()).border_0().border_t_1().rounded(px(0.)).rounded_bl(px(11.)).rounded_br(px(11.))
             })
             .flex()
             .items_center()
@@ -1249,7 +1249,7 @@ impl Shell {
 pub(super) fn sidebar_frame() -> gpui::Div {
     div()
         // The retro skins give the channel list a wider window of its own (retro.rs).
-        .w(px(match crate::theme::retro_skin() { Some("winamp") => 274., Some("teamspeak") => 262., _ => 240. }))
+        .w(px(super::resize::side()))
         .h_full()
         .flex_none()
         .flex()

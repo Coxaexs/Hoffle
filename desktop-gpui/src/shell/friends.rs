@@ -282,7 +282,7 @@ impl Shell {
         }
 
         div()
-            .w(px(240.))
+            .w(px(super::resize::side()))
             .h_full()
             .flex_none()
             .flex()

@@ -578,7 +578,7 @@ impl Shell {
             msn_today::open();
         }
         // The contact list gets Messenger's "What's New" box and the banner strip under it.
-        let members = members.map(|m| div().w(px(250.)).h_full().flex_none().flex().flex_col().child(div().flex_1().min_h_0().flex().child(m)).child(self.msn_whats_new()).child(self.msn_ad(cx)).into_any_element());
+        let members = members.map(|m| div().w(px(crate::shell::resize::members())).h_full().flex_none().flex().flex_col().child(div().flex_1().min_h_0().flex().child(m)).child(self.msn_whats_new()).child(self.msn_ad(cx)).into_any_element());
         let body = div().flex_1().min_h_0().w_full().flex().child(side).children(centre).children(members);
         let (dx, dy) = Self::shake_offset();
         if (dx, dy) != (0., 0.) && std::env::var_os("HOFFLE_DEV_SHAKE_LOG").is_some() {

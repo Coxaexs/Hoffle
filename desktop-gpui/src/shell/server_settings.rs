@@ -405,7 +405,7 @@ impl Shell {
         let tpl_guild = cx.new(|cx| TextInput::new("e.g. 123456789012345678", cx).look(small_look()));
         let tpl_token = cx.new(|cx| TextInput::new("Bot token with View Channels permission", cx).look(small_look()).masked());
         let tpl_json = cx.new(|cx| {
-            crate::textarea::TextArea::new("{\n  \"categories\": [{ \"name\": \"Text Channels\", \"channels\": [{ \"name\": \"welcome\", \"kind\": \"text\" }] }],\n  \"roles\": [{ \"name\": \"Moderator\", \"color\": \"#5865f2\" }]\n}", cx).text(12., 16.).min_height(96.).enter_newline().placeholder_color(Hsla::from(Theme::muted()).opacity(0.75))
+            crate::textarea::TextArea::new("{\n  \"categories\": [{ \"name\": \"Text Channels\", \"channels\": [{ \"name\": \"welcome\", \"kind\": \"text\" }] }],\n  \"roles\": [{ \"name\": \"Moderator\", \"color\": \"#5865f2\" }]\n}", cx).text(12., 16.).min_height(96.).resizable().enter_newline().placeholder_color(Hsla::from(Theme::muted()).opacity(0.75))
         });
         for input in [&tpl_link, &tpl_guild, &tpl_token] {
             subs.push(cx.subscribe_in(input, window, |this, _, event, _, cx| {
@@ -3149,7 +3149,7 @@ impl Shell {
     fn set_welcome(&mut self, w: &Value, cx: &mut Context<Self>) {
         let rules_text = w["rules"].as_str().unwrap_or_default().to_string();
         let rules = cx.new(|cx| {
-            let mut a = crate::textarea::TextArea::new(t("welcome.rulesPlaceholder"), cx).text(14., 21.).min_height(147.).enter_newline().placeholder_color(Hsla::from(Theme::muted()).opacity(0.75));
+            let mut a = crate::textarea::TextArea::new(t("welcome.rulesPlaceholder"), cx).text(14., 21.).min_height(147.).resizable().enter_newline().placeholder_color(Hsla::from(Theme::muted()).opacity(0.75));
             a.set_value(rules_text, cx);
             a
         });
@@ -3590,7 +3590,7 @@ impl Shell {
         let join = |k: &str| c[k].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join("\n")).unwrap_or_default();
         let area = |placeholder: &str, value: String, rows: f32, cx: &mut Context<Self>| {
             cx.new(|cx| {
-                let mut a = crate::textarea::TextArea::new(placeholder.to_string(), cx).text(14., 21.).min_height(21. * rows).enter_newline().placeholder_color(Hsla::from(Theme::muted()).opacity(0.75));
+                let mut a = crate::textarea::TextArea::new(placeholder.to_string(), cx).text(14., 21.).min_height(21. * rows).resizable().enter_newline().placeholder_color(Hsla::from(Theme::muted()).opacity(0.75));
                 a.set_value(value, cx);
                 a
             })
