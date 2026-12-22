@@ -803,3 +803,37 @@
   background-color: var(--panel) !important;
   border: 1px solid var(--line) !important;
 }
+
+/* A squeezed header (wide side panels, or a thread open): the topic and then the name are cut
+   short, the search box narrows, and the buttons keep their size. Without this the buttons shrank
+   and slid over the topic. */
+@media (min-width: 761px) {
+  :root:not([data-custom-theme-id="winamp"], [data-custom-theme-id="teamspeak"], [data-custom-theme-id^="msn"]) .chat-header .channel-heading {
+    flex: 1 4 120px;
+    min-width: min(80px, 18%);
+    overflow: hidden;
+  }
+
+  :root:not([data-custom-theme-id="winamp"], [data-custom-theme-id="teamspeak"], [data-custom-theme-id^="msn"]) .chat-header .channel-heading strong {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  :root:not([data-custom-theme-id="winamp"], [data-custom-theme-id="teamspeak"], [data-custom-theme-id^="msn"]) .chat-header .channel-heading .channel-topic {
+    flex: 1 1000 0;
+  }
+
+  :root:not([data-custom-theme-id="winamp"], [data-custom-theme-id="teamspeak"], [data-custom-theme-id^="msn"]) .chat-header .header-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  :root:not([data-custom-theme-id="winamp"], [data-custom-theme-id="teamspeak"], [data-custom-theme-id^="msn"]) .chat-header .header-actions > :not(.header-search-box) {
+    flex-shrink: 0;
+  }
+
+  :root:not([data-custom-theme-id="winamp"], [data-custom-theme-id="teamspeak"], [data-custom-theme-id^="msn"]) .chat-header .header-search-box {
+    flex-shrink: 1;
+    min-width: 28px;
+  }
+}
