@@ -4806,6 +4806,40 @@ body:not([data-theme=light]):not([data-theme=legacy]):not([data-theme=dark]) *:h
   opacity: 0.75;
 }
 
+.system-message-delete {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.system-message:hover .system-message-delete,
+.voice-chat-system:hover .system-message-delete,
+.system-message-delete:focus-visible {
+  opacity: 1;
+}
+
+.system-message-delete:hover {
+  color: #ed4245;
+}
+
+/* Touch screens have no hover, so the button is always there. */
+@media (hover: none) {
+  .system-message-delete {
+    width: 32px;
+    height: 28px;
+    opacity: 0.7;
+  }
+}
+
 .blocked-message-notice {
   display: flex;
   align-items: center;

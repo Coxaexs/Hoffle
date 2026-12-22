@@ -267,6 +267,11 @@ function MessageRowImpl({
       );
   };
                   const dayLabel = dayDividerLabel(message, prev) ?? undefined;
+                  const canDelete =
+                    message.userId === user.id ||
+                    (message.bot && message.senderId === user.id) ||
+                    user.isAdmin ||
+                    canModerate;
                   if (message.kind?.startsWith("system-")) {
                     const pinnedId =
                       message.kind === "system-pin" &&
@@ -353,18 +358,39 @@ function MessageRowImpl({
                             {formatClientTime(message.createdAt, message.time)}
                           </time>
                         </p>
+                        {/* Only the notice goes; the message stays pinned. */}
+                        {message.kind === "system-pin" && canDelete && (
+                          <button
+                            type="button"
+                            className="system-message-delete"
+                            title={t("message.delete")}
+                            aria-label={t("common.delete")}
+                            onClick={(event) => {
+                              if (event.shiftKey) {
+                                void deleteMessage(message.id);
+                                return;
+                              }
+                              showCustomConfirm({
+                                title: t("message.deleteConfirmTitle"),
+                                message: t("message.deleteConfirmText"),
+                                isDanger: true,
+                                confirmText: t("common.delete"),
+                                cancelText: t("common.cancel"),
+                                onConfirm: () => {
+                                  void deleteMessage(message.id);
+                                },
+                              });
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     );
                   }
                   const author = message.userId
                     ? membersById.get(message.userId)
                     : undefined;
-                  const canDelete =
-                    message.userId === user.id ||
-                    (message.bot && message.senderId === user.id) ||
-                    user.isAdmin ||
-                    canModerate;
-
                   const isBlockedUser = Boolean(
                     message.userId && blockedUserIds.has(message.userId),
                   );
