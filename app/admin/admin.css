@@ -763,3 +763,27 @@ body.portal-page-active {
 .admin-meter.low span {
   background: var(--coral, #f59e6e);
 }
+
+.admin-regions {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-regions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-regions .admin-region-url {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.admin-region-check {
+  flex-basis: 100%;
+}

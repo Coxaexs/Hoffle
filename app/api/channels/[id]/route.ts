@@ -1,3 +1,5 @@
+import { loadVoiceRegions } from "@/lib/voice-region-store";
+import type { RtcRegionSetting } from "@/lib/voice-regions";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { MAX_SLOWMODE_SECONDS } from "@/lib/slowmode";
 import { normalizeForumTags } from "@/lib/forum-tags";
@@ -53,8 +55,8 @@ export async function PATCH(
     kind?: string;
     /** Voice rooms: turn the soundboard on or off. */
     soundboard?: boolean;
-    /** Voice rooms: preferred RTC region ("auto", "nl", "de"). */
-    rtcRegion?: "auto" | "nl" | "de";
+    /** Voice rooms: preferred voice region: its id, or "auto". */
+    rtcRegion?: RtcRegionSetting;
     /** Age-restricted: members confirm they are 18+ before it opens. */
     nsfw?: boolean;
     /** Forum channels: the tags posts there can wear. */
@@ -92,9 +94,11 @@ export async function PATCH(
       ? normalizeChannelName(kind, channel.name)
       : "";
 
-  const rtcRegion = ["auto", "nl", "de"].includes(body.rtcRegion || "")
-    ? body.rtcRegion
-    : (channel as { rtc_region?: string }).rtc_region || "auto";
+  const regionKnown =
+    body.rtcRegion === "auto" ||
+    (body.rtcRegion !== undefined &&
+      (await loadVoiceRegions(db, bindings())).regions.some((region) => region.id === body.rtcRegion));
+  const rtcRegion = regionKnown ? body.rtcRegion! : (channel as { rtc_region?: string }).rtc_region || "auto";
 
   await db
     .prepare(

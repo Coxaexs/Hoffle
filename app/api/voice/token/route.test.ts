@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
 import { setBindings } from "@/lib/storage";
 
@@ -48,6 +48,14 @@ it("returns enabled: false when LiveKit is not configured", async () => {
   expect(res.status).toBe(200);
   const data = (await res.json()) as { enabled?: boolean };
   expect(data.enabled).toBe(false);
+});
+
+it("stays peer-to-peer with only the key pair a Docker install generates", async () => {
+  setBindings({ LIVEKIT_API_KEY: "hoffle", LIVEKIT_API_SECRET: "testsecret1234567890123456789012" });
+  const res = await GET(new Request("http://localhost/api/voice/token?channelId=v1"));
+  const data = (await res.json()) as { enabled?: boolean; url?: string };
+  expect(data.enabled).toBe(false);
+  expect(data.url).toBeUndefined();
 });
 
 it("rejects unauthenticated requests", async () => {
@@ -235,4 +243,51 @@ it("gives the Discord bridge a token only for a Discord seat it holds, microphon
   } as never);
   const muted = (await (await ask("channelId=v1&connectionId=c-discord")).json()) as { token: string };
   expect(claims(muted.token).video.canPublish).toBe(false);
+});
+
+describe("three regions (tr, nl, de)", () => {
+  const user = {
+    id: "u1",
+    username: "alice",
+    display_name: "Alice",
+    avatar: "",
+    color: "#ffffff",
+    is_admin: 0,
+    created_at: "",
+    last_seen_at: "",
+  };
+  const three = {
+    LIVEKIT_URL: "wss://test.livekit.local",
+    LIVEKIT_URL_TR: "wss://test-tr.livekit.local",
+    LIVEKIT_URL_DE: "wss://test-de.livekit.local",
+    LIVEKIT_API_KEY: "testkey",
+    LIVEKIT_API_SECRET: "testsecret1234567890123456789012",
+  };
+
+  it("auto goes to Turkey when a TR server is configured", async () => {
+    setBindings(three);
+    vi.mocked(currentUser).mockResolvedValue(user);
+    const res = await GET(new Request("http://localhost/api/voice/token?channelId=v1"));
+    const data = (await res.json()) as { url?: string; region?: string };
+    expect(data.region).toBe("tr");
+    expect(data.url).toBe("wss://test-tr.livekit.local");
+  });
+
+  it("the Netherlands can still be asked for explicitly", async () => {
+    setBindings(three);
+    vi.mocked(currentUser).mockResolvedValue(user);
+    const res = await GET(new Request("http://localhost/api/voice/token?channelId=v1&region=nl"));
+    const data = (await res.json()) as { url?: string; region?: string };
+    expect(data.region).toBe("nl");
+    expect(data.url).toBe("wss://test.livekit.local");
+  });
+
+  it("asking for Turkey without a TR server falls back to the Netherlands", async () => {
+    const { LIVEKIT_URL_TR: _skip, ...noTr } = three;
+    setBindings(noTr);
+    vi.mocked(currentUser).mockResolvedValue(user);
+    const res = await GET(new Request("http://localhost/api/voice/token?channelId=v1&region=tr"));
+    const data = (await res.json()) as { url?: string; region?: string };
+    expect(data.region).toBe("nl");
+  });
 });

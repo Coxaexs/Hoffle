@@ -7,7 +7,19 @@ import {
   Plus,
   Send,
   ShieldAlert,
-  Sparkles,
+  Cake,
+  ChartColumn,
+  Coins,
+  Gift,
+  LayoutGrid,
+  LayoutTemplate,
+  Mic,
+  ScrollText,
+  Star,
+  Tags,
+  Terminal,
+  Ticket,
+  Timer,
   Trash2,
   Trophy,
   UserPlus,
@@ -385,16 +397,16 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "overview" ? "is-active" : ""}`}
             onClick={() => setSection("overview")}
           >
-            <Sparkles size={16} /> Plugins Overview
+            <LayoutGrid size={16} /> Overview
           </button>
 
-          <span className="cb-nav-label">Active Plugins</span>
+          <span className="cb-nav-label">Plugins</span>
           <button
             type="button"
             className={`cb-nav-btn ${section === "levels" ? "is-active" : ""}`}
             onClick={() => setSection("levels")}
           >
-            <Trophy size={16} /> Levels &amp; XP
+            <Trophy size={16} /> Levels and XP
             <span className={`cb-nav-dot ${draft.plugins.levels.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -402,7 +414,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "welcome" ? "is-active" : ""}`}
             onClick={() => setSection("welcome")}
           >
-            <UserPlus size={16} /> Welcome &amp; Goodbye
+            <UserPlus size={16} /> Welcome and goodbye
             <span className={`cb-nav-dot ${draft.plugins.welcome.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -410,7 +422,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "reaction-roles" ? "is-active" : ""}`}
             onClick={() => setSection("reaction-roles")}
           >
-            🎭 Reaction Roles
+            <Tags size={16} /> Reaction roles
             <span className={`cb-nav-dot ${draft.plugins.reactionRoles.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -418,7 +430,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "moderation" ? "is-active" : ""}`}
             onClick={() => setSection("moderation")}
           >
-            <ShieldAlert size={16} /> Moderator &amp; Warns
+            <ShieldAlert size={16} /> Moderation and warnings
             <span className={`cb-nav-dot ${draft.plugins.moderation.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -426,7 +438,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "custom-commands" ? "is-active" : ""}`}
             onClick={() => setSection("custom-commands")}
           >
-            ⚡ Custom Commands
+            <Terminal size={16} /> Custom commands
             <span className={`cb-nav-dot ${draft.plugins.customCommands.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -434,7 +446,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "embeds" ? "is-active" : ""}`}
             onClick={() => setSection("embeds")}
           >
-            🧱 Embed Builder
+            <LayoutTemplate size={16} /> Embed builder
             <span className={`cb-nav-dot ${draft.plugins.embeds.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -442,7 +454,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "timers" ? "is-active" : ""}`}
             onClick={() => setSection("timers")}
           >
-            ⏱️ Timers
+            <Timer size={16} /> Timers
             <span className={`cb-nav-dot ${draft.plugins.timers.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -450,7 +462,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "giveaways" ? "is-active" : ""}`}
             onClick={() => setSection("giveaways")}
           >
-            🎁 Giveaways
+            <Gift size={16} /> Giveaways
             <span className={`cb-nav-dot ${draft.plugins.giveaways.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -458,7 +470,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "starboard" ? "is-active" : ""}`}
             onClick={() => setSection("starboard")}
           >
-            ⭐ Starboard
+            <Star size={16} /> Starboard
             <span className={`cb-nav-dot ${draft.plugins.starboard.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -466,7 +478,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "ticketing" ? "is-active" : ""}`}
             onClick={() => setSection("ticketing")}
           >
-            🎫 Ticketing
+            <Ticket size={16} /> Ticketing
             <span className={`cb-nav-dot ${draft.plugins.ticketing.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -474,7 +486,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "logs" ? "is-active" : ""}`}
             onClick={() => setSection("logs")}
           >
-            📜 Server Logs
+            <ScrollText size={16} /> Server logs
             <span className={`cb-nav-dot ${draft.plugins.logs.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -482,7 +494,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "economy" ? "is-active" : ""}`}
             onClick={() => setSection("economy")}
           >
-            🪙 Economy &amp; Shop
+            <Coins size={16} /> Economy and shop
             <span className={`cb-nav-dot ${draft.plugins.economy.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -490,7 +502,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "birthdays" ? "is-active" : ""}`}
             onClick={() => setSection("birthdays")}
           >
-            🎂 Birthdays
+            <Cake size={16} /> Birthdays
             <span className={`cb-nav-dot ${draft.plugins.birthdays.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -498,7 +510,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "temp-voice" ? "is-active" : ""}`}
             onClick={() => setSection("temp-voice")}
           >
-            🎙️ Temp Voice
+            <Mic size={16} /> Temp voice
             <span className={`cb-nav-dot ${draft.plugins.tempVoice.enabled ? "" : "is-off"}`} />
           </button>
           <button
@@ -506,13 +518,13 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
             className={`cb-nav-btn ${section === "server-stats" ? "is-active" : ""}`}
             onClick={() => setSection("server-stats")}
           >
-            📊 Server Stats
+            <ChartColumn size={16} /> Server stats
             <span className={`cb-nav-dot ${draft.plugins.serverStats.enabled ? "" : "is-off"}`} />
           </button>
 
-          <span className="cb-nav-label">Quick Links</span>
+          <span className="cb-nav-label">Links</span>
           <a className="cb-nav-btn" href={lbUrl} target="_blank" rel="noreferrer">
-            <ExternalLink size={15} /> Public Leaderboard
+            <ExternalLink size={15} /> Public leaderboard
           </a>
           <a className="cb-nav-btn" href={basePath || "/"}>
             <ArrowLeft size={15} /> Back to Hoffle
@@ -527,39 +539,23 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
           <>
             <header className="cb-header">
               <div>
-                <h1>{draft.botName} Dashboard</h1>
-                <p>MEE6-style community management, leveling, welcome cards, reaction roles, and moderation for {data.server.name}.</p>
+                <h1>{draft.botName}</h1>
+                <p>
+                  {data.server.name}: {data.stats.memberCount.toLocaleString()} members, {data.stats.rankedMembers.toLocaleString()} ranked,{" "}
+                  {data.stats.totalXp.toLocaleString()} XP earned, {data.stats.totalWarnings.toLocaleString()} warnings.
+                </p>
               </div>
               <a className="cb-btn cb-btn-secondary" href={lbUrl} target="_blank" rel="noreferrer">
-                <Trophy size={15} /> View Leaderboard
+                <Trophy size={15} /> Leaderboard
               </a>
             </header>
 
-            <div className="cb-stats-row">
-              <div className="cb-stat-card">
-                <span>Members</span>
-                <strong>{data.stats.memberCount.toLocaleString()}</strong>
-              </div>
-              <div className="cb-stat-card">
-                <span>Ranked Members</span>
-                <strong>{data.stats.rankedMembers.toLocaleString()}</strong>
-              </div>
-              <div className="cb-stat-card">
-                <span>Total Server XP</span>
-                <strong>{data.stats.totalXp.toLocaleString()}</strong>
-              </div>
-              <div className="cb-stat-card">
-                <span>Warnings Issued</span>
-                <strong>{data.stats.totalWarnings.toLocaleString()}</strong>
-              </div>
-            </div>
-
             <div className="cb-card">
-              <h2>Bot Identity</h2>
-              <p className="cb-card-sub">Customize how your Community Bot appears in chat embeds and announcements.</p>
+              <h2>How the bot looks</h2>
+              <p className="cb-card-sub">Its name, avatar and colour in chat and announcements.</p>
               <div className="cb-grid-3">
                 <div className="cb-field">
-                  <label>Bot Name</label>
+                  <label>Name</label>
                   <input
                     className="cb-input"
                     value={draft.botName}
@@ -568,7 +564,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
                   />
                 </div>
                 <div className="cb-field">
-                  <label>Emoji Avatar</label>
+                  <label>Avatar (an emoji)</label>
                   <input
                     className="cb-input"
                     value={draft.botAvatar}
@@ -577,7 +573,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
                   />
                 </div>
                 <div className="cb-field">
-                  <label>Accent Color</label>
+                  <label>Colour</label>
                   <input
                     type="color"
                     className="cb-input"
@@ -595,7 +591,6 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
               <article className="cb-plugin-card">
                 <div className="cb-plugin-head">
                   <div className="cb-plugin-title">
-                    <span className="cb-plugin-icon">🏆</span>
                     <h3>Levels &amp; XP</h3>
                   </div>
                   <label className="cb-switch">
@@ -627,7 +622,6 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
               <article className="cb-plugin-card">
                 <div className="cb-plugin-head">
                   <div className="cb-plugin-title">
-                    <span className="cb-plugin-icon">👋</span>
                     <h3>Welcome &amp; Goodbye</h3>
                   </div>
                   <label className="cb-switch">
@@ -659,7 +653,6 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
               <article className="cb-plugin-card">
                 <div className="cb-plugin-head">
                   <div className="cb-plugin-title">
-                    <span className="cb-plugin-icon">🎭</span>
                     <h3>Reaction Roles</h3>
                   </div>
                   <label className="cb-switch">
@@ -694,7 +687,6 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
               <article className="cb-plugin-card">
                 <div className="cb-plugin-head">
                   <div className="cb-plugin-title">
-                    <span className="cb-plugin-icon">🛡️</span>
                     <h3>Moderator &amp; Warnings</h3>
                   </div>
                   <label className="cb-switch">
@@ -818,7 +810,6 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
                 <article key={pl.key} className="cb-plugin-card">
                   <div className="cb-plugin-head">
                     <div className="cb-plugin-title">
-                      <span className="cb-plugin-icon">{pl.icon}</span>
                       <h3>{pl.name}</h3>
                     </div>
                     <label className="cb-switch">
@@ -856,7 +847,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
           <>
             <header className="cb-header">
               <div>
-                <h1>🏆 Levels &amp; XP</h1>
+                <h1>Levels &amp; XP</h1>
                 <p>Configure XP gain, level-up announcements, role rewards, and leaderboard appearance.</p>
               </div>
               <div style={{ display: "flex", gap: 10 }}>
@@ -1193,7 +1184,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
           <>
             <header className="cb-header">
               <div>
-                <h1>👋 Welcome, Goodbye &amp; Auto-Roles</h1>
+                <h1>Welcome, Goodbye &amp; Auto-Roles</h1>
                 <p>Greet new members with custom messages, auto-assign roles on join, and announce departures.</p>
               </div>
             </header>
@@ -1400,7 +1391,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
           <>
             <header className="cb-header">
               <div>
-                <h1>🎭 Reaction Roles</h1>
+                <h1>Reaction Roles</h1>
                 <p>Create button or emoji self-role panels and publish them straight into any channel.</p>
               </div>
               {editingPanelId && (
@@ -1631,7 +1622,7 @@ export function CommunityBotDashboard({ serverId }: { serverId: string }) {
           <>
             <header className="cb-header">
               <div>
-                <h1>🛡️ Moderator &amp; Warnings</h1>
+                <h1>Moderator &amp; Warnings</h1>
                 <p>Configure mod-log output, automatic warning escalation, and review member infractions.</p>
               </div>
             </header>

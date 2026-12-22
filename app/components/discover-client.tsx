@@ -42,10 +42,10 @@ const COPY: Record<
     joinServer: "Join server",
     readWeb: "Read on web",
     emptyTitle: "No matching public servers yet",
-    emptyBody: "Try another keyword or category — or open Hoffle and list your own community in seconds.",
+    emptyBody: "Try another word or category. Or list your own server: Server Settings → Public Listing.",
     listCtaTitle: "Running a community or D&D campaign?",
     listCtaBody: "Pick a starter template in Hoffle and turn on Public Listing in Server Settings to appear here.",
-    listCtaButton: "Launch Hoffle",
+    listCtaButton: "Open Hoffle",
   },
   tr: {
     searchLabel: "Açık sunucularda ara",
@@ -65,10 +65,10 @@ const COPY: Record<
     joinServer: "Katıl",
     readWeb: "Web'de oku",
     emptyTitle: "Eşleşen herkese açık sunucu henüz yok",
-    emptyBody: "Başka bir kelime veya kategori dene — ya da kendi topluluğunu saniyeler içinde burada listele.",
+    emptyBody: "Başka bir kelime ya da kategori dene. Kendi sunucunu da listeleyebilirsin: Sunucu Ayarları → Herkese Açık Listeleme.",
     listCtaTitle: "Bir topluluk ya da D&D kampanyası mı yönetiyorsun?",
     listCtaBody: "Hoffle'da bir başlangıç şablonu seç ve Sunucu Ayarları'ndan Herkese Açık Listeleme'yi açarak burada görün.",
-    listCtaButton: "Hoffle'ı Aç",
+    listCtaButton: "Hoffle'ı aç",
   },
 };
 

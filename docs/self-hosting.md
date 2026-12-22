@@ -62,7 +62,7 @@ If `docker compose` says "not a docker command", you have an old Docker. Update 
 ## 2. Download Hoffle
 
 ```bash
-git clone https://github.com/Coxaexs/huddle.git hoffle
+git clone https://github.com/Coxaexs/Hoffle.git hoffle
 ```
 
 ```bash
@@ -461,19 +461,25 @@ LiveKit starts with `docker compose up -d`, and Hoffle generates its key pair on
 
 1. LiveKit needs its own HTTPS address. Point a subdomain such as `livekit.example.com` at your server, and proxy it to port 7880 (in Caddy: `livekit.example.com { reverse_proxy localhost:7880 }`).
 2. Forward ports `7881` (TCP) and `7882` (UDP) to the Hoffle machine.
-3. Add to `.env`, then run `docker compose up -d`:
+3. In Hoffle, open the admin panel (`/hangout/kivi` on your address, for the owner's account), go to **Voice rooms**, add the address (`wss://livekit.example.com`), press **Check**, then **Save**. No restart needed. (`LIVEKIT_URL=wss://livekit.example.com` in `.env` works too; the admin panel wins once you save there.)
 
-   ```
-   LIVEKIT_URL=wss://livekit.example.com
-   ```
-
-   To use your own key pair instead of the generated one, also set `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
+   To use your own key pair instead of the generated one, set `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `.env`.
 
 4. Check it: `docker compose logs livekit` should show it starting without errors, and `https://livekit.example.com` should answer `OK` in the browser.
 
-Until `LIVEKIT_URL` is set, voice stays peer-to-peer. If LiveKit is unreachable, Hoffle falls back to peer-to-peer on its own, so a mistake here never takes voice down.
+Until a voice server is set, voice stays peer-to-peer. If LiveKit is unreachable, Hoffle falls back to peer-to-peer on its own, so a mistake here never takes voice down.
 
 LiveKit looks up your public IP once, when it starts. If your ISP gives you a new address, voice through LiveKit stops working until you restart it: `docker compose restart livekit`.
+
+#### Voice servers in more than one place
+
+If your friends live far apart, you can run LiveKit on several machines and let each room use the nearest one.
+
+1. On each extra machine, run LiveKit with the **same key pair** as your Hoffle: copy `state/livekit.yaml` there. It holds a secret, so copy it privately. Open the same ports, and give the machine its own `wss://` address as above.
+2. Add every address in the admin panel's **Voice rooms** tab with a name people will recognise, such as "Frankfurt". The first one is what **Automatic** uses.
+3. Pick a server per room in the same tab. People who manage a server can also right-click a voice room, and anyone in a call can switch from the connection details.
+
+This spreads voice only. Messages, accounts and files still live on your one Hoffle.
 
 ## Optional extras
 
@@ -648,7 +654,7 @@ Run `docker compose up -d` again. Docker only applies new settings when it recre
 Free up Docker space with `docker system prune`, then try again.
 
 **Still stuck?**
-Collect the output of `docker compose ps` and `docker compose logs --tail 100 hoffle` and [open an issue](https://github.com/Coxaexs/huddle/issues).
+Collect the output of `docker compose ps` and `docker compose logs --tail 100 hoffle` and [open an issue](https://github.com/Coxaexs/Hoffle/issues).
 
 ## Uninstalling
 

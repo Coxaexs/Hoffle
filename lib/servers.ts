@@ -5,6 +5,8 @@
  * decides whether the channel takes messages, holds a voice call, or restricts
  * posting. See `lib/channel-kinds.ts` for those rules.
  */
+import type { RtcRegionSetting } from "@/lib/voice-regions";
+import { normalizeLoungeLayout, type LoungeLayout } from "./lounge-layouts";
 import type { RolePickInfo } from "./role-picker";
 import { DM_SERVER_ID } from "./schema";
 import { serversWithMusicBot, serversWithPlayerBot } from "./music-bot";
@@ -32,7 +34,7 @@ export interface ChannelRow {
   /** Voice rooms: 0 switches the soundboard off. */
   soundboard?: number;
   /** Voice rooms: preferred voice server region ("auto", "nl", "de"). */
-  rtc_region?: "auto" | "nl" | "de";
+  rtc_region?: RtcRegionSetting;
   /** 1 when the channel is age-restricted. */
   nsfw?: number;
   /** Forum channels: their tags, as JSON (lib/forum-tags.ts). */
@@ -75,6 +77,7 @@ export interface ServerRow {
   is_public?: number;
   description?: string | null;
   disabled_modules?: string | null;
+  lounge_layout?: string | null;
   raid_mode?: number;
   verification_level?: number;
   vanity_code?: string | null;
@@ -95,7 +98,7 @@ export interface PublicChannel {
   /** Voice channels: false when moderators switched the soundboard off. */
   soundboard?: boolean;
   /** Voice channels: preferred voice server region ("auto", "nl", "de"). */
-  rtcRegion?: "auto" | "nl" | "de";
+  rtcRegion?: RtcRegionSetting;
   /** Age-restricted: members confirm they are 18+ before it opens. */
   nsfw?: boolean;
   /** Forum channels: the tags posts there can wear. */
@@ -145,6 +148,8 @@ export interface PublicServer {
   isPublic?: boolean;
   description?: string;
   disabledModules?: string[];
+  /** Which home the Living Room is (lib/lounge-layouts.ts). */
+  loungeLayout?: LoungeLayout;
   raidMode?: boolean;
   discoverCategory?: string;
   /** 0 none, 1 verified email, 2 + account 5 min old, 3 + member 10 min (lib/verification-level.ts). */
@@ -188,7 +193,7 @@ export function publicChannel(channel: ChannelRow): PublicChannel {
       ? {
           bitrate: clampVoiceBitrate((channel as { bitrate?: number }).bitrate),
           soundboard: (channel as { soundboard?: number }).soundboard !== 0,
-          rtcRegion: ((channel as { rtc_region?: string }).rtc_region as "auto" | "nl" | "de") || "auto",
+          rtcRegion: ((channel as { rtc_region?: string }).rtc_region as RtcRegionSetting) || "auto",
         }
       : {}),
     position: channel.position,
@@ -403,6 +408,7 @@ export async function listServers(
       ...(server.is_public !== undefined ? { isPublic: Boolean(server.is_public) } : {}),
       ...(server.description !== undefined ? { description: server.description || "" } : {}),
       ...(server.disabled_modules !== undefined ? { disabledModules } : {}),
+      ...(server.lounge_layout !== undefined ? { loungeLayout: normalizeLoungeLayout(server.lounge_layout) } : {}),
       ...(server.raid_mode !== undefined ? { raidMode: Boolean(server.raid_mode) } : {}),
       ...(server.verification_level !== undefined ? { verificationLevel: server.verification_level || 0 } : {}),
       ...(server.vanity_code !== undefined ? { vanityCode: server.vanity_code || null } : {}),

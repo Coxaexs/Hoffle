@@ -95,6 +95,14 @@ land() {
   fi
 }
 
+# For an install that moves between machines: when ~/.config/hoffle-primary says
+# Hoffle runs somewhere other than "home", deploying here would start a second,
+# stale copy. Without that file (almost everyone) nothing is checked.
+if [[ "${1:-}" != "--build-only" ]] && [[ -f "$HOME/.config/hoffle-primary" && "$(cat "$HOME/.config/hoffle-primary")" != home ]]; then
+  echo "Hoffle runs on another machine now (~/.config/hoffle-primary): deploy there, or use --build-only here." >&2
+  exit 1
+fi
+
 if [[ "${1:-}" == "--rollback" ]]; then
   [[ -d "$ROOT/dist-prev" ]] || { echo "No dist-prev/ to roll back to." >&2; exit 1; }
   land "$ROOT/dist-prev"

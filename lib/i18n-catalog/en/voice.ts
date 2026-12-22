@@ -59,8 +59,8 @@ export const voice = {
   "voiceStage.cycleQuality": "Click to cycle screen resolution & FPS",
   "voiceStage.voiceConnection": "Voice Connection",
   "voiceStage.openVoiceChannel": "Open voice channel",
-  "voiceStage.connected": "voice connected",
-  "voiceStage.connectedRegion": "voice connected · {region}",
+  "voiceStage.connected": "Connected",
+  "voiceStage.connectedRegion": "Connected · {region}",
   "voiceStage.closeSoundboard": "Close soundboard",
   "voiceStage.cameraTitle": "Camera",
 } as const;

@@ -34,7 +34,8 @@ import { GrowthTab } from "./growth-tab";
 import { FederationTab } from "./federation-tab";
 import { SetupAssistant } from "../components/setup-assistant";
 import "../setup-assistant.css";
-import { ConfirmDialog, FilesTab, InvitesTab, MessagesTab, MusixmatchUsageCard, ReportsTab, ServerPeek, SongsTab, VoiceTab, type ConfirmRequest } from "./admin-tools";
+import { ConfirmDialog, FilesTab, InvitesTab, MessagesTab, MusixmatchUsageCard, ReportsTab, ServerPeek, SongsTab, type ConfirmRequest } from "./admin-tools";
+import { VoiceTab } from "./voice-tab";
 import "./admin.css";
 
 type Tab = "overview" | "growth" | "hosts" | "users" | "bigfiles" | "servers" | "messages" | "reports" | "takedowns" | "files" | "invites" | "voice" | "songs" | "audit" | "features" | "federation" | "setup";

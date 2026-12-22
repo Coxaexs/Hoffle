@@ -131,6 +131,26 @@ async function handleRequest(
       }
     }
 
+    // Serve the Android APK at /android (and /hangout/android) from static assets.
+    if (
+      env?.ASSETS &&
+      (request.method === "GET" || request.method === "HEAD") &&
+      (url.pathname === "/android" || url.pathname === `${effectiveBasePath}/android`)
+    ) {
+      const target = new URL(request.url);
+      target.pathname = "/hoffle.apk";
+      const res = await env.ASSETS.fetch(new Request(target, request));
+      if (res.ok) {
+        const headers = new Headers(res.headers);
+        headers.set("content-type", "application/vnd.android.package-archive");
+        headers.set("content-disposition", 'attachment; filename="Hoffle.apk"');
+        return new Response(request.method === "HEAD" ? null : res.body, {
+          status: res.status,
+          headers,
+        });
+      }
+    }
+
     // Built assets are emitted without the basePath, so a request for
     // /hangout/assets/x.js or /assets/x.js matches here.
     if (
@@ -397,6 +417,10 @@ async function handleRequest(
       } else if (url.pathname === "/.well-known/hoffle") {
         // Federation: this instance's public key (docs/federation.md).
         target.pathname = `${effectiveBasePath}/api/federation/instance`;
+      } else if (/^\/(docs|help|en\/help)(\/[\w-]+)?\.md$/.test(url.pathname)) {
+        // The markdown behind a docs or manual page, for AI assistants (app/lib/llms.ts).
+        target.pathname = `${effectiveBasePath}/markdown`;
+        target.search = `?page=${url.pathname.slice(0, -3)}`;
       } else {
         const sub = url.pathname.startsWith("/") ? url.pathname : `/${url.pathname}`;
         target.pathname = `${effectiveBasePath}${sub}`;

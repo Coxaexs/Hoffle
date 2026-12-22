@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, CheckCircle2, Copy, File, Flag, Loader2, Plus, Search, Trash2, XCircle } from "lucide-react";
-import type { AdminInvite, AdminMessageHit, AdminVoiceRoom, PeekChannel } from "@/lib/admin-tools";
+import type { AdminInvite, AdminMessageHit, PeekChannel } from "@/lib/admin-tools";
 import type { AdminServer } from "@/lib/admin";
 import type { ModerationReport } from "@/app/api/reports/route";
 import { apiFetch } from "../lib/client";
@@ -829,80 +829,6 @@ export function InvitesTab({ servers, confirm }: { servers: AdminServer[]; confi
         </div>
       </section>
     </>
-  );
-}
-
-// ---- Voice rooms ----
-
-export function VoiceTab() {
-  const [rooms, setRooms] = useState<AdminVoiceRoom[] | null>(null);
-  const [regions, setRegions] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    apiFetch<{ rooms: AdminVoiceRoom[]; regions: Record<string, string> }>("/api/admin/voice")
-      .then((data) => {
-        setRooms(data.rooms);
-        setRegions(data.regions);
-      })
-      .catch((cause) => setError(errorText(cause, "Could not load voice rooms.")));
-  }, []);
-
-  async function change(room: AdminVoiceRoom, region: string) {
-    setBusy(room.id);
-    setError("");
-    try {
-      const data = await apiFetch<{ rooms: AdminVoiceRoom[] }>("/api/admin/voice", {
-        method: "PATCH",
-        body: JSON.stringify({ channelId: room.id, region }),
-      });
-      setRooms(data.rooms);
-    } catch (cause) {
-      setError(errorText(cause, "Could not move that room."));
-    } finally {
-      setBusy("");
-    }
-  }
-
-  return (
-    <section className="portal-card admin-section">
-      <p className="admin-muted">
-        Which voice server each room uses. People already in a room move over the next time they join it.
-      </p>
-      {error && <p className="admin-error">{error}</p>}
-      <div className="admin-table-wrap">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Room</th>
-              <th>Server</th>
-              <th>Voice server</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(rooms ?? []).map((room) => (
-              <tr key={room.id}>
-                <td>
-                  <strong>🔊 {room.name}</strong>
-                </td>
-                <td>{room.server}</td>
-                <td>
-                  <select value={room.region} disabled={busy === room.id} onChange={(event) => void change(room, event.target.value)} aria-label={`Voice server for ${room.name}`}>
-                    {Object.entries(regions).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  {busy === room.id && <Loader2 size={13} className="animate-spin" />}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }
 

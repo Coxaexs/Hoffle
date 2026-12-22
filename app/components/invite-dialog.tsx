@@ -21,6 +21,8 @@ interface InviteDialogProps {
   channel: { id: string; name: string } | null;
   /** Already in the server: listed, but with nothing to send. */
   memberIds: Set<string>;
+  /** A voice room: members can be sent the link too, to pull them into the call. */
+  inviteMembers?: boolean;
   onClose: () => void;
   /** Sending an invite opens (or reopens) your DM with that friend. */
   onDmsChanged?: (conversations: DmSummary[]) => void;
@@ -40,7 +42,7 @@ type SendState = "sending" | "sent" | "failed";
  * reusable one for this server and channel, so opening this again hands back
  * the same link instead of making another.
  */
-export function InviteDialog({ open, server, channel, memberIds, onClose, onDmsChanged }: InviteDialogProps) {
+export function InviteDialog({ open, server, channel, memberIds, inviteMembers, onClose, onDmsChanged }: InviteDialogProps) {
   const { t } = useI18n();
   const [friends, setFriends] = useState<FriendUser[] | null>(null);
   const [query, setQuery] = useState("");
@@ -99,8 +101,8 @@ export function InviteDialog({ open, server, channel, memberIds, onClose, onDmsC
     // Friends you can still invite first, then those already in the server.
     return (friends || [])
       .filter((friend) => !q || friend.displayName.toLowerCase().includes(q) || friend.username.toLowerCase().includes(q))
-      .sort((a, b) => Number(memberIds.has(a.id)) - Number(memberIds.has(b.id)));
-  }, [friends, query, memberIds]);
+      .sort((a, b) => (inviteMembers ? 0 : Number(memberIds.has(a.id)) - Number(memberIds.has(b.id))));
+  }, [friends, query, memberIds, inviteMembers]);
 
   if (!open || !server) return null;
 
@@ -237,7 +239,7 @@ export function InviteDialog({ open, server, channel, memberIds, onClose, onDmsC
                 </div>
               ) : (
                 shown.map((friend) => {
-                  const member = memberIds.has(friend.id);
+                  const member = memberIds.has(friend.id) && !inviteMembers;
                   const state = sent[friend.id];
                   return (
                     <div key={friend.id} className="invite-dialog-row">

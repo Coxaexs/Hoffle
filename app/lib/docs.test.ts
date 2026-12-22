@@ -39,8 +39,8 @@ describe("published docs", () => {
 
   it("sends links to unpublished repo files to GitHub", () => {
     const hrefsOnIndex = hrefs(rendered.get("/docs")!);
-    expect(hrefsOnIndex).toContain("https://github.com/Coxaexs/huddle/blob/main/LICENSE");
-    expect(hrefsOnIndex).toContain("https://github.com/Coxaexs/huddle/blob/main/docs/spatial-audio.md");
+    expect(hrefsOnIndex).toContain("https://github.com/Coxaexs/Hoffle/blob/main/LICENSE");
+    expect(hrefsOnIndex).toContain("https://github.com/Coxaexs/Hoffle/blob/main/docs/spatial-audio.md");
     expect(hrefsOnIndex.some((href) => href.endsWith(".md") && !href.startsWith("https://"))).toBe(false);
   });
 

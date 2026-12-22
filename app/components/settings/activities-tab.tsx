@@ -92,8 +92,8 @@ export function ActivitiesTab({
                 />
               </label>
 
-              <div className="bg-indigo-950/20 border border-indigo-400/30 p-3 rounded-lg space-y-2">
-                <h4 className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-2">
+              <div className="border-t border-white/10 pt-3 space-y-2">
+                <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
                   <Gamepad2 size={14} /> {t("settings.activities.whatDoing")}
                 </h4>
                 {current ? (
@@ -147,8 +147,8 @@ export function ActivitiesTab({
               <OverlaySettings />
 
               {spotifyShare && (
-                <div className="bg-green-950/20 border border-green-500/30 p-3 rounded-lg space-y-3 mt-2">
-                  <h4 className="text-xs font-bold text-green-400 uppercase tracking-wider flex items-center gap-2">
+                <div className="border-t border-white/10 pt-3 space-y-3 mt-2">
+                  <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
                     <Activity size={14} /> {t("settings.activities.spotifySyncTitle")}
                   </h4>
 

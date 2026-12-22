@@ -19,7 +19,6 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Sparkles,
 } from "lucide-react";
 import { apiFetch } from "../lib/client";
 import { Avatar } from "./avatar";
@@ -300,21 +299,16 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
   return (
     <div className="flex flex-col gap-5 text-gray-100 max-w-3xl pb-10">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-xl border border-white/10 bg-gradient-to-r from-emerald-950/40 via-purple-950/30 to-blue-950/40 p-5 shadow-lg backdrop-blur-sm">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                <Sparkles size={18} />
-              </span>
-              <h3 className="text-xl font-bold tracking-tight text-white">
-                {t("settings.requests.heroTitle")}
-              </h3>
-            </div>
+            <h3 className="text-lg font-bold text-white">
+              {t("settings.requests.heroTitle")}
+            </h3>
             <p className="mt-1.5 text-xs text-gray-300 max-w-xl leading-relaxed">
               {t("settings.requests.heroBodyPrefix")}{" "}
-              <strong className="text-emerald-400">kiwi</strong> {t("settings.requests.heroBodyAnd")}{" "}
-              <strong className="text-purple-400">flo</strong> {t("settings.requests.heroBodySuffix")}
+              <strong className="text-white">kiwi</strong> {t("settings.requests.heroBodyAnd")}{" "}
+              <strong className="text-white">flo</strong> {t("settings.requests.heroBodySuffix")}
             </p>
           </div>
 
@@ -325,7 +319,7 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
               className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 transition-colors flex items-center gap-1.5"
               title={t("settings.requests.dmKiwiTitle")}
             >
-              <span>🥝</span>
+              <MessageCircle size={13} />
               <span>{t("settings.requests.dmKiwi")}</span>
             </button>
             <button
@@ -334,8 +328,8 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
               className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 transition-colors flex items-center gap-1.5"
               title={t("settings.requests.dmFloTitle")}
             >
-              <span>Flo (@..)</span>
-              <MessageCircle size={13} className="text-purple-400" />
+              <MessageCircle size={13} />
+              <span>{t("settings.requests.dmFlo")}</span>
             </button>
           </div>
         </div>
@@ -348,7 +342,7 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
           onClick={() => setSubtab("submit")}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
             subtab === "submit"
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/30"
+              ? "bg-[var(--lavender)] text-[var(--on-accent)]"
               : "text-gray-400 hover:text-white hover:bg-white/5"
           }`}
         >
@@ -361,7 +355,7 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
           onClick={() => setSubtab("mine")}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
             subtab === "mine"
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/30"
+              ? "bg-[var(--lavender)] text-[var(--on-accent)]"
               : "text-gray-400 hover:text-white hover:bg-white/5"
           }`}
         >
@@ -375,8 +369,8 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
             onClick={() => setSubtab("inbox")}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ml-auto ${
               subtab === "inbox"
-                ? "bg-purple-600 text-white shadow-md shadow-purple-900/30"
-                : "text-purple-300 hover:text-white hover:bg-purple-900/20 border border-purple-500/20"
+                ? "bg-[var(--lavender)] text-[var(--on-accent)]"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
           >
             <Inbox size={14} />
@@ -434,20 +428,12 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
                     onClick={() => setCategory(cat.id)}
                     className={`flex flex-col items-start p-3 rounded-xl border text-left transition-all ${
                       isSelected
-                        ? "bg-white/10 border-emerald-500/60 shadow-sm shadow-emerald-500/10 ring-1 ring-emerald-500/40"
+                        ? "bg-white/10 border-[var(--lavender)]"
                         : "bg-white/[0.03] border-white/10 hover:bg-white/[0.06] hover:border-white/20"
                     }`}
                   >
-                    <span
-                      className="p-1.5 rounded-lg mb-2"
-                      style={{
-                        backgroundColor: `${cat.color}20`,
-                        color: cat.color,
-                      }}
-                    >
-                      <Icon size={16} />
-                    </span>
-                    <span className="text-xs font-semibold text-white">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                      <Icon size={14} className="text-gray-400" />
                       {t(cat.labelKey)}
                     </span>
                     <span className="text-[10px] text-gray-400 mt-0.5 line-clamp-1">
@@ -474,7 +460,7 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
               maxLength={150}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("settings.requests.titlePlaceholder")}
-              className="w-full px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/15 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/80 transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/15 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[var(--lavender)] transition-colors"
             />
           </div>
 
@@ -493,7 +479,7 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
               maxLength={4000}
               onChange={(e) => setDetails(e.target.value)}
               placeholder={t("settings.requests.detailsPlaceholder")}
-              className="w-full px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/15 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/80 transition-colors resize-y min-h-[120px]"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/15 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[var(--lavender)] transition-colors resize-y min-h-[120px]"
             />
           </div>
 
@@ -505,7 +491,7 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
             <button
               type="submit"
               disabled={submitting || !title.trim() || !details.trim()}
-              className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-xs text-white shadow-md transition-all flex items-center gap-2"
+              className="px-5 py-2.5 rounded-lg bg-[var(--lavender)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-xs text-[var(--on-accent)] transition-all flex items-center gap-2"
             >
               <Send size={14} className={submitting ? "animate-pulse" : ""} />
               <span>{submitting ? t("settings.requests.sending") : t("settings.requests.submitBtn")}</span>
@@ -533,7 +519,7 @@ export function RequestsTab({ user, onOpenDm, onCloseSettings }: RequestsTabProp
               <button
                 type="button"
                 onClick={() => setSubtab("submit")}
-                className="mt-4 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                className="mt-4 px-4 py-2 rounded-lg bg-[var(--lavender)] hover:brightness-110 text-xs font-semibold text-[var(--on-accent)]"
               >
                 {t("settings.requests.createBtn")}
               </button>

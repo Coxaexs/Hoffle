@@ -1,7 +1,8 @@
 "use client";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Activity, Sparkles, Palette, Share2, Edit3, Globe, Eye, X, Layers, User, ShieldCheck, LogOut, Search, ChevronLeft, Coffee, Heart, Dices, MessageSquarePlus, AudioLines, GraduationCap, Bell, FileText, Languages, Lock } from "lucide-react";
+import { Mic, Volume2, Activity, Sparkles, Palette, Share2, Edit3, Globe, Eye, X, Layers, User, ShieldCheck, LogOut, Search, ChevronLeft, Coffee, Heart, Dices, MessageSquarePlus, AudioLines, GraduationCap, Bell, FileText, Languages, Lock } from "lucide-react";
 import { LicensesTab } from "./licenses-tab";
+import { VoiceSounds } from "./settings/voice-sounds";
 import { LanguageTab } from "./settings/language-tab";
 import { PrivacyTab } from "./settings/privacy-tab";
 import { useI18n } from "../lib/i18n-context";
@@ -1055,12 +1056,17 @@ export function SettingsDialog({
         { id: "password" as Tab, label: t("userSettings.tab.password"), icon: ShieldCheck, desc: "Username, email, password and account security" },
         { id: "privacy" as Tab, label: t("privacy.tab"), icon: Lock, desc: t("privacy.navDesc") },
         { id: "activities" as Tab, label: t("userSettings.tab.activities"), icon: Activity, desc: "Status sharing, games and Spotify", advanced: true },
+        // Invites used to sit alone under its own heading.
+        ...(canCreateInvites
+          ? [{ id: "invites" as Tab, label: t("userSettings.tab.invites"), icon: Share2, desc: "Manage server invites and links" }]
+          : []),
       ],
     },
     {
       title: t("userSettings.group.app"),
       items: [
-        { id: "voice" as Tab, label: t("userSettings.tab.voice"), icon: Mic, desc: "Mic, speakers, mic test, camera and sounds" },
+        { id: "voice" as Tab, label: t("userSettings.tab.voice"), icon: Mic, desc: "Mic, speakers, mic test and camera" },
+        { id: "sounds" as Tab, label: t("userSettings.tab.sounds"), icon: Volume2, desc: "Join, leave, mute and other call sounds" },
         { id: "appearance" as Tab, label: t("userSettings.tab.appearance"), icon: Palette, desc: "Themes, colours and extras" },
         { id: "language" as Tab, label: t("settings.nav.language"), icon: Languages, desc: t("settings.nav.language.desc") },
         { id: "notifications" as Tab, label: t("userSettings.tab.notifications"), icon: Bell, desc: "Desktop, phone and email digest" },
@@ -1070,16 +1076,6 @@ export function SettingsDialog({
         { id: "custom_ui_css" as Tab, label: t("userSettings.tab.customUiCss"), icon: Sparkles, desc: "Personal client-side UI styling", advanced: true },
       ],
     },
-    ...(canCreateInvites
-      ? [
-          {
-            title: t("userSettings.group.server"),
-            items: [
-              { id: "invites" as Tab, label: t("userSettings.tab.invites"), icon: Share2, desc: "Manage server invites and links" },
-            ],
-          },
-        ]
-      : []),
 
     {
       title: t("userSettings.group.community"),
@@ -1239,7 +1235,7 @@ export function SettingsDialog({
               href={KOFI_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="settings-nav-btn text-[#a5b4fc] hover:text-white"
+              className="settings-nav-btn"
               title="Support Hoffle on Ko-fi"
             >
               <Coffee size={16} className="shrink-0" />
@@ -1251,7 +1247,7 @@ export function SettingsDialog({
               href={GITHUB_SPONSORS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="settings-nav-btn text-[#f472b6] hover:text-white"
+              className="settings-nav-btn"
               title="Sponsor Hoffle on GitHub"
             >
               <Heart size={16} className="shrink-0" />
@@ -1308,6 +1304,7 @@ export function SettingsDialog({
               {tab === "dice" && t("userSettings.tab.dice")}
               {tab === "custom_ui_css" && t("userSettings.tab.customUiCss")}
               {tab === "voice" && t("userSettings.tab.voice")}
+              {tab === "sounds" && t("userSettings.tab.sounds")}
               {tab === "tts" && t("userSettings.tab.tts")}
               {tab === "accessibility" && t("userSettings.tab.accessibility")}
               {tab === "invites" && t("userSettings.tab.invites")}
@@ -1355,6 +1352,7 @@ export function SettingsDialog({
           {tab === "tts" && <TtsSettings />}
           {tab === "privacy" && <PrivacyTab />}
 
+          {tab === "sounds" && <VoiceSounds />}
           <VoiceTab
         tab={tab}
         relay={relay}
@@ -1573,13 +1571,13 @@ export function SettingsDialog({
               <p className="pt-2 text-sm leading-relaxed text-gray-300">{t("help.guideLead")}</p>
               <button
                 type="button"
-                className="discord-btn"
+                className="discord-btn secondary"
                 onClick={() => {
                   onClose();
                   requestHelp();
                 }}
               >
-                {t("help.title")}
+                {t("help.openGuide")}
               </button>
             </div>
           )}

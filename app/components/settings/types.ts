@@ -18,6 +18,7 @@ export type Tab =
   | "profile"
   | "activities"
   | "voice"
+  | "sounds"
   | "tts"
   | "password"
   | "privacy"

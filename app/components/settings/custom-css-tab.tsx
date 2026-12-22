@@ -64,7 +64,7 @@ export function CustomCssTab({
                         }}
                       >
                         <div className="text-xs font-semibold text-white group-hover:text-indigo-300 transition-colors">
-                          ✨ {preset.name}
+                          {preset.name}
                         </div>
                         <div className="text-[11px] text-gray-400 mt-1 line-clamp-2">
                           {preset.desc}

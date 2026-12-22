@@ -375,10 +375,11 @@ a.events-secondary {
 .integration-app-icon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: var(--lavender-soft);
+  color: var(--lavender);
   font-size: 22px;
   line-height: 1;
 }

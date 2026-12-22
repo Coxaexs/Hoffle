@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Scale, ExternalLink, ShieldCheck, Search, ChevronDown, ChevronUp, Code2, Heart, Coffee } from "lucide-react";
+import { Scale, ExternalLink, Search, ChevronDown, ChevronUp, Code2, Heart, Coffee } from "lucide-react";
 import { KOFI_URL, GITHUB_SPONSORS_URL } from "./site-chrome";
 import { isNativeApp } from "../lib/native-app";
 import { useI18n } from "../lib/i18n-context";
@@ -128,24 +128,6 @@ const THIRD_PARTY_PACKAGES: ThirdPartyPackage[] = [
   },
 ];
 
-const AGPL_SUMMARY: Array<{ titleKey: MessageKey; descKey: MessageKey }> = [
-  {
-    titleKey: "settings.licenses.agpl1Title",
-    descKey: "settings.licenses.agpl1Desc",
-  },
-  {
-    titleKey: "settings.licenses.agpl2Title",
-    descKey: "settings.licenses.agpl2Desc",
-  },
-  {
-    titleKey: "settings.licenses.agpl3Title",
-    descKey: "settings.licenses.agpl3Desc",
-  },
-  {
-    titleKey: "settings.licenses.agpl4Title",
-    descKey: "settings.licenses.agpl4Desc",
-  },
-];
 
 const CATEGORY_KEY: Record<string, MessageKey> = {
   all: "settings.licenses.cat.all",
@@ -180,16 +162,13 @@ export function LicensesTab() {
   return (
     <div className="licenses-tab space-y-6 text-sm text-[#dbdee1]">
       {/* Hoffle Main License Hero */}
-      <div className="rounded-xl border border-[#5865f2]/30 bg-gradient-to-br from-[#5865f2]/10 via-[#2b2d31] to-[#1e1f22] p-5 shadow-lg">
+      <div className="pb-5 border-b border-[#3f4147]/60">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#5865f2] text-white shadow-md">
-              <Scale size={24} />
-            </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white">{t("settings.licenses.platformTitle")}</h3>
-                <span className="rounded bg-[#5865f2]/30 px-2 py-0.5 text-xs font-semibold text-[#a5b4fc] border border-[#5865f2]/50">
+                <span className="text-xs font-semibold text-[#949ba4]">
                   GNU AGPLv3
                 </span>
               </div>
@@ -201,7 +180,7 @@ export function LicensesTab() {
 
           <div className="flex items-center gap-2">
             <a
-              href="https://github.com/Coxaexs/huddle"
+              href="https://github.com/Coxaexs/Hoffle"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#35373c] hover:bg-[#3e4046] px-3 py-1.5 text-xs font-medium text-white transition-colors"
@@ -213,7 +192,7 @@ export function LicensesTab() {
                 href={KOFI_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] px-3 py-1.5 text-xs font-medium text-white transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#35373c] hover:bg-[#3e4046] px-3 py-1.5 text-xs font-medium text-white transition-colors"
               >
                 <Coffee size={14} /> Ko-fi <ExternalLink size={12} className="opacity-70" />
               </a>
@@ -223,7 +202,7 @@ export function LicensesTab() {
                 href={GITHUB_SPONSORS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2b2d31] hover:bg-[#35373c] border border-[#ea4aaa]/40 text-[#ea4aaa] hover:text-[#f472b6] px-3 py-1.5 text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#35373c] hover:bg-[#3e4046] text-white px-3 py-1.5 text-xs font-medium transition-colors"
               >
                 <Heart size={14} /> {t("settings.licenses.sponsors")} <ExternalLink size={12} className="opacity-70" />
               </a>
@@ -234,19 +213,6 @@ export function LicensesTab() {
         <p className="mt-3 text-xs leading-relaxed text-[#c4c9ce]">
           {t("settings.licenses.introPrefix")} <strong>GNU Affero General Public License Version 3 (GNU AGPLv3)</strong>{t("settings.licenses.introSuffix")}
         </p>
-
-        {/* AGPL Key Highlights */}
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {AGPL_SUMMARY.map((item) => (
-            <div key={item.titleKey} className="rounded-lg bg-[#232428]/80 p-2.5 border border-[#3f4147]/40">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f2f3f5]">
-                <ShieldCheck size={14} className="text-[#5865f2]" />
-                {t(item.titleKey)}
-              </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#949ba4]">{t(item.descKey)}</p>
-            </div>
-          ))}
-        </div>
 
         {/* AGPL Full Text Accordion */}
         <div className="mt-4 pt-3 border-t border-[#3f4147]/50 flex flex-col gap-2">
@@ -305,7 +271,7 @@ repository, or online at: https://www.gnu.org/licenses/agpl-3.0.html`}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-              <Heart size={15} className="text-red-400" /> {t("settings.licenses.thirdPartyTitle")}
+              {t("settings.licenses.thirdPartyTitle")}
             </h4>
             <p className="text-xs text-[#949ba4]">
               {t("settings.licenses.thirdPartySub")}

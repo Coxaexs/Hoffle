@@ -1,11 +1,10 @@
-import { Box, Coins, Dices, Map, Shield, Sparkles } from "lucide-react";
 import type { LandingLang } from "./landing-copy";
+import { LANDING_FUN_CSS } from "./landing-styles";
 import { APP_URL, REPO, SITE, SiteShell } from "./site-chrome";
 
 /**
- * hoffle.online/dnd (and /tr/dnd): Dedicated Dungeons & Dragons & tabletop VTT
- * overview highlighting Hoffle's shipped 2D battlemap, 3D tabletop, 2014+2024
- * SRD tools, DM role authority, blind rolls, and party stash.
+ * hoffle.online/dnd (and /tr/dnd): what a D&D night on Hoffle looks like,
+ * told with real screenshots from the user guide, in the main landing's look.
  */
 
 export const DND_LANDING_PATH: Record<LandingLang, string> = {
@@ -15,255 +14,196 @@ export const DND_LANDING_PATH: Record<LandingLang, string> = {
 
 export const DND_LANDING_META: Record<LandingLang, { title: string; description: string }> = {
   en: {
-    title: "D&D & Virtual Tabletop Built Into Chat — Hoffle",
+    title: "D&D in your voice call: battle map, sheets and dice | Hoffle",
     description:
-      "Play D&D 5e with a 2D battlemap (fog of war, AoE templates, initiative, HP tiers), 3D tabletop, full 2014 + 2024 SRD slash commands, blind GM rolls, and party loot splitter — free and open source.",
+      "Play D&D 5e in the voice call you're already in: a battle map with fog, character sheets, dice in chat, hidden GM rolls, a 3D table and the 2014 and 2024 SRD. Free and open source.",
   },
   tr: {
-    title: "Sohbetin İçine Yerleşik D&D ve Sanal Masaüstü — Hoffle",
+    title: "Sesli aramanda D&D: savaş haritası, karakter kağıdı ve zarlar | Hoffle",
     description:
-      "2B savaş haritası (savaş sisi, AoE şablonları, inisiyatif, CP durumları), 3B masaüstü, eksiksiz 2014 + 2024 5e SRD komutları, gizli GM zarları ve parti hazinesiyle D&D 5e oynayın — tamamen ücretsiz ve açık kaynak.",
+      "D&D 5e'yi zaten içinde olduğun sesli aramada oyna: sisli savaş haritası, karakter kağıtları, sohbette zarlar, gizli GM zarları, 3B masa ve 2014 ile 2024 SRD. Ücretsiz ve açık kaynak.",
   },
 };
 
-type FeatureCard = {
-  id: string;
-  title: string;
-  body: string;
-};
+type Moment = { id: string; image: string; alt: string; title: string; body: string };
 
-type CompareRow = {
-  feature: string;
-  others: string;
-  hoffle: string;
-};
+const IMG = "/help-media/img/";
 
 const COPY: Record<
   LandingLang,
   {
-    heroTitle: string;
-    heroBody: string;
-    primaryCta: string;
-    secondaryCta: string;
-    featuresTitle: string;
-    featuresLead: string;
-    cards: FeatureCard[];
+    title: string;
+    body: string;
+    open: string;
+    selfHost: string;
+    heroAlt: string;
+    moments: Moment[];
+    gmTitle: string;
+    gm: string[];
     compareTitle: string;
-    compareLead: string;
     compareCaption: string;
-    compareColFeature: string;
-    compareColOthers: string;
-    compareColHoffle: string;
-    compareRows: CompareRow[];
+    colOthers: string;
+    rows: Array<[string, string, string]>;
     faqTitle: string;
     faqs: Array<{ q: string; a: string }>;
-    ctaTitle: string;
-    ctaBody: string;
-    repoLink: string;
+    closingTitle: string;
+    closingBody: string;
+    source: string;
   }
 > = {
   en: {
-    heroTitle: "Your D&D table, built straight into voice chat.",
-    heroBody:
-      "Skip juggling Discord voice, paid VTT subscriptions, and fragile bot invites. Hoffle ships a live 2D tactical battlemap, a 3D Living Room tabletop, a full 2014 & 2024 5e SRD compendium, character sheets, blind GM rolls, and a shared party loot board — all free and open source.",
-    primaryCta: "Open Hoffle",
-    secondaryCta: "Self-host guide",
-    featuresTitle: "Everything at the virtual table",
-    featuresLead: "Every tool shares the same server roles, voice call, and text channel.",
-    cards: [
+    title: "The D&D table is in the voice call.",
+    body: "My friends play D&D on Hoffle, so it grew the things we kept opening other tabs for: a battle map with fog, character sheets, dice that land in chat and the 5e rules to look things up. They're all in the call you're already in, and they're free.",
+    open: "Open Hoffle",
+    selfHost: "Run it yourself",
+    heroAlt: "Players around a candlelit 3D table in a Hoffle voice call, with dice and a map on the table",
+    moments: [
       {
         id: "map",
-        title: "2D Tactical Battlemap",
-        body: "SVG fog-of-war with cover and reveal cutouts, feet distance ruler, sphere/cone/cube/line AoE spell templates, multi-scene prep and switching, GM hidden tokens, and player-facing monster HP status tiers.",
+        image: "dnd-savas-haritasi.webp",
+        alt: "The battle map: a dungeon under fog, initiative order on the right",
+        title: "The battle map",
+        body: "Draw rooms or import a map, cover it with fog and reveal it as the party walks in. Spell templates show what a fireball covers, the ruler measures in feet, and initiative runs down the side. Monsters you haven't revealed stay off the players' screens, and players see \"Bloodied\" instead of a monster's exact HP.",
       },
       {
-        id: "table3d",
-        title: "3D Tabletop & Character Sheets",
-        body: "Play together in a 3D room synced live with the 2D battlemap, complete with 3D dice rolls, spell slots, death saves, short rests with Hit Dice healing, and long rest recovery.",
+        id: "sheet",
+        image: "dnd-karakter-sayfasi.webp",
+        alt: "A character sheet with hit points, armor class and ability scores",
+        title: "Your character",
+        body: "Sheets keep HP, spell slots and death saves. A short rest spends Hit Dice and a long rest refills the rest. Type /ic and your messages show your character's name and portrait.",
       },
       {
-        id: "dm",
-        title: "Role-Unified GM Authority & Blind Rolls",
-        body: "Assign one Game Master role in Server Settings and Hoffle respects it everywhere: battlemap controls, 3D table GM, Tavern VTT SSO, session recording, and /blindroll checks only DMs can inspect or reveal.",
+        id: "dice",
+        image: "zar-sonuc.webp",
+        alt: "Dice roll cards in a Hoffle chat channel, each with a Roll again button",
+        title: "Rolling",
+        body: "Rolls land in chat where everyone sees them. The GM applies damage straight from the roll card (full, half, double or heal), and a hit on a concentrating caster asks for the save. A /blindroll goes only to the GM, who can reveal it later.",
       },
       {
-        id: "srd",
-        title: "Full 2014 & 2024 5e SRD Compendium",
-        body: "Look up hundreds of spells, monsters, items, feats, subclasses, and conditions inline with /spell, /monster, /item, and /feat — plus clickable dice buttons and 1-click DM damage application directly from roll cards.",
+        id: "table",
+        image: "oda-masa.webp",
+        alt: "The 3D tabletop room with a map on a round table and a dice tray",
+        title: "The 3D table",
+        body: "Switch the voice call to the tabletop room and pull up a chair. The map lies on the table, dice are thrown with real physics, and pawns come out of the cabinet by the wall.",
       },
       {
-        id: "rp",
-        title: "In-Character Proxy & Party Stash",
-        body: "Toggle /ic to speak with your character's name and portrait while keeping account attribution clear, split looted gold evenly down to the copper piece, and track shared party items and campaign quests.",
-      },
-      {
-        id: "dock",
-        title: "Unified Tabletop Dock & Ambience",
-        body: "Open your sheet, 2D map, 3D room, Tavern VTT, Bard music, or Party Stash from one dock in chat or voice stage — and automatically swap voice music between combat and exploration.",
+        id: "rules",
+        image: "dnd-compendium.webp",
+        alt: "The compendium showing the Fireball spell",
+        title: "The rules",
+        body: "The 2014 and 2024 5e SRD is built in. /spell, /monster, /item and /feat bring the entry up in chat, and each server can add its own homebrew.",
       },
     ],
-    compareTitle: "No seat limits, no storage caps, no subscription fatigue",
-    compareLead: "Compare Hoffle against stacking Discord with a paid virtual tabletop.",
-    compareCaption: "Feature comparison between typical Discord + paid VTT setups and Hoffle",
-    compareColFeature: "Feature",
-    compareColOthers: "Discord + Paid VTT Stack",
-    compareColHoffle: "Hoffle (Included Free)",
-    compareRows: [
-      {
-        feature: "Monthly cost & paywalls",
-        others: "Discord Nitro + VTT subscription for dynamic fog, slots, or scenes",
-        hoffle: "$0. Dynamic fog cutouts, scenes, and 1080p60 screen share included",
-      },
-      {
-        feature: "Rules compendium",
-        others: "Third-party bots or separate paid digital sourcebooks",
-        hoffle: "Bundled CC-BY-4.0 2014 & 2024 5e SRD data ready offline & self-hosted",
-      },
-      {
-        feature: "Combat speed tools",
-        others: "Copy roll totals manually across browser tabs to deduct HP",
-        hoffle: "1-click damage (-Full / -½ / -2× / +Heal) + automatic CON Concentration DC prompts",
-      },
-      {
-        feature: "GM privacy",
-        others: "Manual whispers or cluttered private bot threads",
-        hoffle: "Dedicated /blindroll pushed only to configured GM role holders, with 1-click Reveal",
-      },
-      {
-        feature: "Ownership",
-        others: "Proprietary SaaS silos",
-        hoffle: "Open-source AGPL-3.0; run the managed cloud or docker compose at home",
-      },
+    gmTitle: "For the GM",
+    gm: [
+      "Pick one Game Master role in Server Settings. Whoever has it gets the map controls, the hidden rolls and the GM seat at the 3D table.",
+      "After the fight, the party stash splits the gold down to the copper and keeps track of shared items and quests.",
     ],
-    faqTitle: "Frequently asked questions",
+    compareTitle: "Instead of Discord plus a paid VTT",
+    compareCaption: "Running D&D on Discord with a paid virtual tabletop, next to Hoffle",
+    colOthers: "Discord + a VTT",
+    rows: [
+      ["Cost", "Nitro for sharp screen share, plus a VTT subscription", "Free"],
+      ["Looking up rules", "A bot or another website", "Built in: the 2014 and 2024 SRD"],
+      ["Hidden rolls", "DMs or a private channel", "/blindroll, which only the GM sees"],
+      ["Your campaign", "On their servers", "Open source; you can run it on your own computer"],
+    ],
+    faqTitle: "Questions",
     faqs: [
       {
-        q: "Does Hoffle support both 2014 and 2024 D&D 5e rules?",
-        a: "Yes. Every server can pick 2014 or 2024 rules in Server Settings → Integrations, or look up entries explicitly across both bundled CC-BY-4.0 SRD datasets.",
+        q: "2014 or 2024 rules?",
+        a: "Both. Each server picks one in Server Settings → Integrations, and you can still look up entries from the other.",
       },
       {
-        q: "Who gets Game Master controls on the battlemap and 3D table?",
-        a: "Server owners, administrators, channel managers — plus any custom Hoffle Role you select as the Game Master Role in Server Settings.",
+        q: "Who gets the GM controls?",
+        a: "The server owner, admins and channel managers, plus anyone with the role you pick as Game Master Role in Server Settings.",
       },
       {
-        q: "Can players connect existing Discord bots or custom homebrew?",
-        a: "Yes. Servers support custom homebrew entries per campaign as well as Discord-compatible bot tokens.",
+        q: "Can we use our own homebrew?",
+        a: "Yes. Each server can add its own spells, monsters and items for its campaign.",
       },
     ],
-    ctaTitle: "Ready for session zero?",
-    ctaBody: "Spin up a server in seconds or host the full stack — battlemap and SRD bot included.",
-    repoLink: "View source on GitHub",
+    closingTitle: "Bring your party.",
+    closingBody: "Make a server, send the invite link, and the map and dice are there the first time you open a voice call.",
+    source: "Source on GitHub",
   },
   tr: {
-    heroTitle: "Sesli sohbetinin tam kalbindeki D&D masan.",
-    heroBody:
-      "Discord, ücretli VTT abonelikleri ve bozuk bot davetleri arasında sekme değiştirmeyi bırakın. Hoffle; canlı 2B savaş haritası, 3B Oturma Odası masası, eksiksiz 2014 & 2024 5e SRD rehberi, karakter kağıtları, gizli GM zarları ve ortak parti hazinesiyle gelir — tamamen ücretsiz ve açık kaynak.",
-    primaryCta: "Hoffle'ı Aç",
-    secondaryCta: "Kendi sunucunda kur",
-    featuresTitle: "Sanal masadaki her şey tek yerde",
-    featuresLead: "Her araç aynı sunucu rollerini, sesli aramayı ve metin kanalını paylaşır.",
-    cards: [
+    title: "D&D masası sesli aramanın içinde.",
+    body: "Arkadaşlarım D&D'yi Hoffle'da oynuyor, o yüzden Hoffle başka sekmelerde açtığımız her şeyi içine aldı: sisli savaş haritası, karakter kağıtları, sohbete düşen zarlar ve kurallara bakmak için 5e el kitabı. Hepsi zaten içinde olduğun aramada ve hepsi ücretsiz.",
+    open: "Hoffle'ı aç",
+    selfHost: "Kendin çalıştır",
+    heroAlt: "Hoffle sesli aramasında, üzerinde zarlar ve harita olan mum ışıklı 3B masanın etrafındaki oyuncular",
+    moments: [
       {
         id: "map",
-        title: "2B Taktik Savaş Haritası",
-        body: "Gizle/Aç kesikli SVG savaş sisi, fit cinsinden cetvel, küre/koni/küp/çizgi AoE büyü şablonları, çoklu sahne hazırlığı, GM gizli taş katmanı ve oyunculara özel can durumu aşamaları.",
+        image: "dnd-savas-haritasi.webp",
+        alt: "Savaş haritası: sis altında bir zindan, sağda inisiyatif sırası",
+        title: "Savaş haritası",
+        body: "Odaları çiz ya da hazır bir harita yükle, üstünü sisle kapat ve parti içeri girdikçe aç. Büyü şablonları bir ateş topunun nereyi kapladığını gösterir, cetvel fit cinsinden ölçer, inisiyatif yanda akar. Açmadığın canavarlar oyuncuların ekranında görünmez, oyuncular da canavarın tam canı yerine \"Yaralı\" görür.",
       },
       {
-        id: "table3d",
-        title: "3B Masaüstü ve Karakter Kağıdı",
-        body: "2B haritayla canlı senkronize çalışan 3B odada oynayın: 3B zarlar, büyü yuvaları, ölüm kurtarmaları, Can Zarı harcayan Kısa Dinlenme ve Uzun Dinlenme yenilemesi.",
+        id: "sheet",
+        image: "dnd-karakter-sayfasi.webp",
+        alt: "Can puanı, zırh sınıfı ve yetenek puanlarıyla bir karakter kağıdı",
+        title: "Karakterin",
+        body: "Kağıt canını, büyü yuvalarını ve ölüm kurtarmalarını tutar. Kısa dinlenme Can Zarı harcar, uzun dinlenme gerisini doldurur. /ic yazınca mesajların karakterinin adı ve portresiyle görünür.",
       },
       {
-        id: "dm",
-        title: "Tek Rolle Birleşik GM Yetkisi ve Gizli Zarlar",
-        body: "Sunucu Ayarlarından tek bir Oyun Yöneticisi rolü seçin; 2B harita, 3B masa, Tavern VTT SSO, oturum kaydı ve yalnızca GM'lerin görüp masaya açıklayabileceği /blindroll zarlarında geçerli olsun.",
+        id: "dice",
+        image: "zar-sonuc.webp",
+        alt: "Hoffle sohbet kanalında, her birinde Tekrar at düğmesi olan zar kartları",
+        title: "Zar atmak",
+        body: "Zarlar herkesin gördüğü sohbete düşer. GM hasarı doğrudan zar kartından uygular (tam, yarım, iki kat ya da iyileştirme), konsantre olan bir büyücü vurulunca kurtarma zarı istenir. /blindroll yalnızca GM'e gider, GM sonra masaya açabilir.",
       },
       {
-        id: "srd",
-        title: "Tam 2014 & 2024 5e SRD El Kitabı",
-        body: "/spell, /monster, /item ve /feat komutlarıyla yüzlerce büyü, canavar, eşya ve yeteneği anında sohbete çağırın — tıklanabilir zarlar ve zar kartından tek tıkla hasar uygulama dahil.",
+        id: "table",
+        image: "oda-masa.webp",
+        alt: "Yuvarlak masada harita ve zar tepsisi olan 3B masa odası",
+        title: "3B masa",
+        body: "Sesli aramayı masa odasına çevir ve bir sandalye çek. Harita masada durur, zarlar gerçek fizikle atılır, piyonlar duvardaki dolaptan çıkar.",
       },
       {
-        id: "rp",
-        title: "Karakter İçi Konuşma ve Parti Hazinesi",
-        body: "/ic ile karakterinizin adı ve portresiyle yazarken gerçek hesap bilgisini koruyun, ganimet altınlarını bakırına kadar bölüştürün ve parti envanteriyle görev panosunu yönetin.",
-      },
-      {
-        id: "dock",
-        title: "Birleşik Masaüstü Paneli ve Müzik",
-        body: "Karakter kağıdı, 2B harita, 3B masa, Tavern VTT, Ozan müziği veya Parti Hazinesini tek düğmeden açın; savaş başladığında ses kanalının müziği otomatik değişsin.",
+        id: "rules",
+        image: "dnd-compendium.webp",
+        alt: "Ateş Topu büyüsünü gösteren el kitabı",
+        title: "Kurallar",
+        body: "2014 ve 2024 5e SRD içinde gelir. /spell, /monster, /item ve /feat kaydı sohbete getirir, her sunucu kendi homebrew'unu da ekleyebilir.",
       },
     ],
-    compareTitle: "Koltuk sınırı yok, abonelik yorgunluğu yok",
-    compareLead: "Discord üzerine ücretli VTT abonelikleri eklemekle Hoffle'ı karşılaştırın.",
-    compareCaption: "Discord + ücretli VTT kurulumları ile Hoffle karşılaştırması",
-    compareColFeature: "Özellik",
-    compareColOthers: "Discord + Ücretli VTT",
-    compareColHoffle: "Hoffle (Ücretsiz Dahil)",
-    compareRows: [
-      {
-        feature: "Aylık ücret ve kilitler",
-        others: "Discord Nitro + dinamik sis, sahne ve slotlar için VTT aboneliği",
-        hoffle: "0 TL/$. Dinamik savaş sisi, sahneler ve 1080p60 ekran paylaşımı dahil",
-      },
-      {
-        feature: "Kural arşivi",
-        others: "Harici botlar veya ayrı satılan dijital kural kitapları",
-        hoffle: "Çevrimdışı ve kendi sunucunuzda çalışan gömülü CC-BY-4.0 2014 & 2024 5e SRD",
-      },
-      {
-        feature: "Savaş hızı araçları",
-        others: "Hasar düşmek için sekmeler arasında sayı kopyalama",
-        hoffle: "Zar kartından tek tıkla hasar (-Tam / -½ / -2× / +İyileş) + otomatik Konsantrasyon DC uyarısı",
-      },
-      {
-        feature: "GM gizliliği",
-        others: "Özel mesajlar veya kalabalık gizli bot kanalları",
-        hoffle: "Yalnızca GM rolündekilere iletilen /blindroll zarları ve tek tıkla Masaya Açıkla",
-      },
-      {
-        feature: "Sahiplik",
-        others: "Kapalı platformlara bağımlılık",
-        hoffle: "Açık kaynak AGPL-3.0; ister bulutta kullanın ister Docker ile kendiniz barındırın",
-      },
+    gmTitle: "GM için",
+    gm: [
+      "Sunucu Ayarlarından tek bir Oyun Yöneticisi rolü seç. O role sahip olan harita kontrollerini, gizli zarları ve 3B masadaki GM koltuğunu alır.",
+      "Savaştan sonra parti hazinesi altını bakırına kadar böler, ortak eşyaları ve görevleri takip eder.",
     ],
-    faqTitle: "Sık sorulan sorular",
+    compareTitle: "Discord artı ücretli bir VTT yerine",
+    compareCaption: "D&D'yi Discord ve ücretli bir sanal masayla oynamak, Hoffle'ın yanında",
+    colOthers: "Discord + bir VTT",
+    rows: [
+      ["Ücret", "Net ekran paylaşımı için Nitro, artı VTT aboneliği", "Ücretsiz"],
+      ["Kurallara bakmak", "Bir bot ya da başka bir site", "İçinde: 2014 ve 2024 SRD"],
+      ["Gizli zarlar", "Özel mesaj ya da gizli bir kanal", "Yalnızca GM'in gördüğü /blindroll"],
+      ["Kampanyan", "Onların sunucularında", "Açık kaynak; kendi bilgisayarında çalıştırabilirsin"],
+    ],
+    faqTitle: "Sorular",
     faqs: [
       {
-        q: "Hoffle hem 2014 hem de 2024 D&D 5e kurallarını destekliyor mu?",
-        a: "Evet. Her sunucu Sunucu Ayarları → Entegrasyonlar menüsünden varsayılan 2014 veya 2024 kural setini seçebilir ya da iki gömülü CC-BY-4.0 SRD veri tabanından da arama yapabilir.",
+        q: "2014 mü, 2024 mü?",
+        a: "İkisi de. Her sunucu Sunucu Ayarları → Entegrasyonlar'dan birini seçer, diğerinden de yine kayıt arayabilirsin.",
       },
       {
-        q: "2B harita ve 3B masada GM yetkisini kimler alır?",
-        a: "Sunucu sahipleri, yöneticiler ve kanal yetkililerinin yanı sıra Sunucu Ayarlarından Oyun Yöneticisi Rolü olarak seçtiğiniz özel Hoffle rolüne sahip herkes.",
+        q: "GM kontrollerini kim alır?",
+        a: "Sunucu sahibi, yöneticiler ve kanal yetkilileri, bir de Sunucu Ayarlarında Oyun Yöneticisi Rolü olarak seçtiğin role sahip herkes.",
       },
       {
-        q: "Özel ev yapımı (homebrew) kurallar ekleyebilir miyiz?",
-        a: "Evet. Her sunucu kendi kampanyasına özel büyü, canavar ve eşyalar ekleyebilir.",
+        q: "Kendi homebrew'umuzu kullanabilir miyiz?",
+        a: "Evet. Her sunucu kendi kampanyası için büyü, canavar ve eşya ekleyebilir.",
       },
     ],
-    ctaTitle: "İlk oturuma hazır mısınız?",
-    ctaBody: "Saniyeler içinde sunucu açın ya da savaş haritası ve SRD botuyla kendi makinenizde çalıştırın.",
-    repoLink: "GitHub'da kaynak kodu gör",
+    closingTitle: "Partini getir.",
+    closingBody: "Bir sunucu aç, davet linkini gönder; ilk sesli aramayı açtığında harita ve zarlar orada.",
+    source: "GitHub'da kaynak kod",
   },
 };
-
-function iconFor(id: string) {
-  switch (id) {
-    case "map":
-      return <Map size={18} aria-hidden="true" />;
-    case "table3d":
-      return <Box size={18} aria-hidden="true" />;
-    case "dm":
-      return <Shield size={18} aria-hidden="true" />;
-    case "srd":
-      return <Sparkles size={18} aria-hidden="true" />;
-    case "rp":
-      return <Coins size={18} aria-hidden="true" />;
-    default:
-      return <Dices size={18} aria-hidden="true" />;
-  }
-}
 
 function dndJsonLd(lang: LandingLang, c: (typeof COPY)[LandingLang]) {
   const url = `${SITE}${DND_LANDING_PATH[lang]}`;
@@ -272,7 +212,7 @@ function dndJsonLd(lang: LandingLang, c: (typeof COPY)[LandingLang]) {
     "@graph": [
       {
         "@type": "SoftwareApplication",
-        name: "Hoffle Virtual Tabletop & D&D",
+        name: "Hoffle",
         url,
         applicationCategory: "GameApplication",
         operatingSystem: "Web, Windows, macOS, Linux",
@@ -292,136 +232,143 @@ function dndJsonLd(lang: LandingLang, c: (typeof COPY)[LandingLang]) {
   };
 }
 
+const DND_CSS = `
+.dnd-moment { display: grid; gap: 28px; align-items: center; }
+@media (min-width: 900px) {
+  .dnd-moment { grid-template-columns: 7fr 5fr; gap: 56px; }
+  .dnd-moment:nth-child(even) .fx-polaroid { order: 2; }
+}
+.dnd-moment + .dnd-moment { margin-top: 72px; }
+.dnd-moment .fx-polaroid:hover { scale: 1; }
+.dnd-compare { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
+.dnd-compare th, .dnd-compare td { padding: 14px 16px 14px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+.dnd-compare thead th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.dnd-compare tbody th { font-weight: 800; }
+.dnd-compare td:last-child { font-weight: 700; }
+`;
+
 export function DndLandingPage({ lang = "en" }: { lang?: LandingLang }) {
   const other: LandingLang = lang === "en" ? "tr" : "en";
   const c = COPY[lang];
 
   return (
-    <SiteShell lang={lang} alternate={{ href: DND_LANDING_PATH[other], lang: other }}>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(dndJsonLd(lang, c)) }}
-      />
+    <SiteShell lang={lang} alternate={{ href: DND_LANDING_PATH[other], lang: other }} className="lp-fun">
+      <style>{LANDING_FUN_CSS}</style>
+      <style>{DND_CSS}</style>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(dndJsonLd(lang, c)) }} />
 
       <main lang={lang}>
-        <section className="px-4 pb-14 pt-14 sm:px-6 sm:pb-20 sm:pt-20">
-          <div className="mx-auto max-w-5xl">
-            <h1 className="lp-display max-w-[22ch] text-4xl font-normal leading-[1.1] sm:text-[52px]">
-              {c.heroTitle}
-            </h1>
-            <p className="mt-5 max-w-[64ch] text-lg leading-relaxed text-(--ink-2)">
-              {c.heroBody}
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <a
-                href={APP_URL}
-                className="inline-flex h-11 items-center justify-center rounded-lg bg-(--violet-fill) px-5 text-[15px] font-semibold text-white transition hover:bg-(--violet-fill-hover)"
-              >
-                {c.primaryCta}
-              </a>
-              <a
-                href="/docs/self-hosting"
-                className="inline-flex h-11 items-center justify-center rounded-lg border border-(--line) bg-(--card) px-5 text-[15px] font-semibold text-(--ink) transition hover:border-(--violet)"
-              >
-                {c.secondaryCta}
-              </a>
+        <section className="fx-waffle px-4 pb-16 pt-12 sm:px-6 sm:pt-16">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1fr_1fr]">
+            <div>
+              <h1 className="fx-display fx-h1">{c.title}</h1>
+              <p className="mt-7 max-w-[56ch] text-lg leading-relaxed text-(--ink-2)">{c.body}</p>
+              <div className="mt-8 flex flex-wrap gap-4">
+                <a href={APP_URL} className="fx-key">{c.open} →</a>
+                <a href="/docs/self-hosting" className="fx-key fx-key-ghost">{c.selfHost}</a>
+              </div>
+            </div>
+            <figure className="fx-polaroid">
+              <img
+                src={`${IMG}oda-masa.webp`}
+                alt={c.heroAlt}
+                width={1280}
+                height={800}
+                decoding="async"
+                className="block aspect-[16/10] w-full object-cover"
+              />
+            </figure>
+          </div>
+        </section>
+
+        <section className="border-y-2 border-(--edge) bg-(--paper-2) px-4 py-20 sm:px-6 sm:py-24">
+          <div className="mx-auto max-w-6xl">
+            {c.moments
+              .filter((m) => m.id !== "table")
+              .map((m) => (
+                <div key={m.id} className="dnd-moment">
+                  <figure className="fx-polaroid">
+                    <img
+                      src={`${IMG}${m.image}`}
+                      alt={m.alt}
+                      width={1280}
+                      height={800}
+                      loading="lazy"
+                      decoding="async"
+                      className="block aspect-[16/10] w-full object-cover object-left-top"
+                    />
+                  </figure>
+                  <div>
+                    <h2 className="fx-display fx-h3">{m.title}</h2>
+                    <p className="mt-4 max-w-[52ch] text-[17px] leading-relaxed text-(--ink-2)">{m.body}</p>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+
+        <section className="px-4 py-20 sm:px-6 sm:py-24">
+          <div className="mx-auto grid max-w-6xl gap-16 lg:grid-cols-2">
+            <div>
+              <h2 className="fx-display fx-h3">{c.moments.find((m) => m.id === "table")!.title}</h2>
+              <p className="mt-4 max-w-[52ch] text-[17px] leading-relaxed text-(--ink-2)">
+                {c.moments.find((m) => m.id === "table")!.body}
+              </p>
+              <h2 className="fx-display fx-h3 mt-14">{c.gmTitle}</h2>
+              {c.gm.map((line) => (
+                <p key={line} className="mt-4 max-w-[52ch] text-[17px] leading-relaxed text-(--ink-2)">{line}</p>
+              ))}
+            </div>
+            <div>
+              <h2 className="fx-display fx-h3">{c.compareTitle}</h2>
+              <div className="mt-6 overflow-x-auto">
+                <table className="dnd-compare">
+                  <caption className="sr-only">{c.compareCaption}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col"><span className="sr-only">{c.compareCaption}</span></th>
+                      <th scope="col">{c.colOthers}</th>
+                      <th scope="col">Hoffle</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {c.rows.map(([label, others, hoffle]) => (
+                      <tr key={label}>
+                        <th scope="row">{label}</th>
+                        <td className="text-(--ink-2)">{others}</td>
+                        <td>{hoffle}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="border-t border-(--line) bg-(--paper-2) px-4 py-16 sm:px-6 sm:py-20">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="lp-display text-3xl font-normal sm:text-4xl">{c.featuresTitle}</h2>
-            <p className="mt-2.5 max-w-2xl text-(--ink-2)">{c.featuresLead}</p>
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {c.cards.map((card) => (
-                <article
-                  key={card.id}
-                  className="rounded-xl border border-(--line) bg-(--card) p-6"
-                >
-                  <div className="flex items-center gap-2.5 text-(--violet)">
-                    {iconFor(card.id)}
-                    <h3 className="text-base font-semibold text-(--ink)">{card.title}</h3>
-                  </div>
-                  <p className="mt-3 text-sm leading-relaxed text-(--ink-2)">{card.body}</p>
-                </article>
+        <section className="border-t-2 border-(--edge) bg-(--paper-2) px-4 py-20 sm:px-6 sm:py-24">
+          <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_2fr]">
+            <h2 className="fx-display fx-h2">{c.faqTitle}</h2>
+            <div className="fx-faq">
+              {c.faqs.map((faq, i) => (
+                <details key={faq.q} open={i === 0}>
+                  <summary>{faq.q}</summary>
+                  <p className="max-w-[62ch] pb-5 leading-relaxed text-(--ink-2)">{faq.a}</p>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="px-4 py-16 sm:px-6 sm:py-20">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="lp-display text-3xl font-normal sm:text-4xl">{c.compareTitle}</h2>
-            <p className="mt-2.5 max-w-2xl text-(--ink-2)">{c.compareLead}</p>
-            <div className="mt-8 overflow-x-auto rounded-xl border border-(--line)">
-              <table className="w-full border-collapse text-left text-sm">
-                <caption className="sr-only">{c.compareCaption}</caption>
-                <thead>
-                  <tr className="border-b border-(--line) bg-(--paper-2)">
-                    <th scope="col" className="px-4 py-3 font-semibold text-(--muted)">
-                      {c.compareColFeature}
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-semibold">
-                      {c.compareColOthers}
-                    </th>
-                    <th scope="col" className="bg-(--violet-tint) px-4 py-3 font-semibold text-(--violet)">
-                      {c.compareColHoffle}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.compareRows.map((row) => (
-                    <tr key={row.feature} className="border-b border-(--line) last:border-b-0">
-                      <th scope="row" className="px-4 py-3 align-top font-semibold">
-                        {row.feature}
-                      </th>
-                      <td className="px-4 py-3 align-top text-(--ink-2)">{row.others}</td>
-                      <td className="bg-(--violet-tint) px-4 py-3 align-top font-medium">
-                        {row.hoffle}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <section className="border-t border-(--line) bg-(--paper-2) px-4 py-16 sm:px-6 sm:py-20">
-          <div className="mx-auto max-w-4xl space-y-10">
+        <section className="border-t-2 border-(--edge) px-4 py-20 sm:px-6">
+          <div className="mx-auto flex max-w-6xl flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
-              <h2 className="lp-display text-3xl font-normal">{c.faqTitle}</h2>
-              <div className="mt-6 space-y-3">
-                {c.faqs.map((faq) => (
-                  <details
-                    key={faq.q}
-                    className="rounded-xl border border-(--line) bg-(--card) p-4"
-                  >
-                    <summary className="cursor-pointer font-semibold">{faq.q}</summary>
-                    <p className="mt-2 text-sm leading-relaxed text-(--ink-2)">{faq.a}</p>
-                  </details>
-                ))}
-              </div>
+              <h2 className="fx-display fx-h2">{c.closingTitle}</h2>
+              <p className="mt-4 max-w-xl text-lg leading-relaxed text-(--ink-2)">{c.closingBody}</p>
             </div>
-
-            <div className="rounded-2xl border border-(--line) bg-(--card) p-8">
-              <h2 className="lp-display text-2xl font-normal sm:text-3xl">{c.ctaTitle}</h2>
-              <p className="mt-2 text-(--ink-2)">{c.ctaBody}</p>
-              <div className="mt-5 flex flex-wrap gap-3">
-                <a
-                  href={APP_URL}
-                  className="inline-flex h-11 items-center justify-center rounded-lg bg-(--violet-fill) px-5 text-sm font-semibold text-white hover:bg-(--violet-fill-hover)"
-                >
-                  {c.primaryCta}
-                </a>
-                <a
-                  href={REPO}
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-(--line) px-5 text-sm font-semibold text-(--ink) hover:border-(--violet)"
-                >
-                  {c.repoLink}
-                </a>
-              </div>
+            <div className="flex flex-wrap gap-4">
+              <a href={APP_URL} className="fx-key">{c.open} →</a>
+              <a href={REPO} className="fx-key fx-key-ghost">{c.source}</a>
             </div>
           </div>
         </section>

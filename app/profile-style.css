@@ -958,7 +958,8 @@ html[data-motion="reduced"] .pst-host { transform: none !important; }
 }
 
 /* The tile around a styled speaker. */
-.stage-tile.avatar-tile.vt-ring.is-speaking { border-color: var(--va); animation: vtPulse 1.6s ease-in-out infinite; }
+/* A steady ring says "speaking"; the pulsing bloom around the whole tile was decoration. */
+.stage-tile.avatar-tile.vt-ring.is-speaking { border-color: var(--va); box-shadow: 0 0 0 2px var(--va); }
 @keyframes vtPulse {
   0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--va) 55%, transparent), 0 0 14px color-mix(in srgb, var(--va) 35%, transparent); }
   50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--va) 85%, transparent), 0 0 28px color-mix(in srgb, var(--va) 55%, transparent); }

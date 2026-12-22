@@ -9,7 +9,7 @@ import { LANDING_COPY, LANDING_PATH, type LandingLang } from "./landing-copy";
  */
 
 export const SITE = "https://hoffle.online";
-export const REPO = "https://github.com/Coxaexs/huddle";
+export const REPO = "https://github.com/Coxaexs/Hoffle";
 export const RELEASES = `${REPO}/releases/latest`;
 export const APP_URL = "https://chat.hoffle.online";
 export const STATUS_URL = "https://status.hoffle.online";

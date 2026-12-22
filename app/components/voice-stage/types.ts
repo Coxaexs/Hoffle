@@ -1,5 +1,6 @@
 "use client";
 
+import type { PublicVoiceRegion } from "@/lib/voice-regions";
 import type { SpeakingStore } from "../../lib/speaking-store";
 import { type BackgroundMode } from "../../lib/virtual-background";
 import { type ScreenShareQuality } from "../../hooks/use-voice";
@@ -78,6 +79,9 @@ export interface VoiceApi extends TableControls {
     quality: "excellent" | "good" | "poor";
   };
   isSfu?: boolean;
+  voiceRegion?: string | null;
+  voiceRegions?: PublicVoiceRegion[];
+  voiceServerHost?: string;
   micSettings?: {
     delayMs?: number;
     mode?: string;

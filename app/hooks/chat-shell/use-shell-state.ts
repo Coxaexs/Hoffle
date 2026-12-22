@@ -1036,7 +1036,7 @@ export function useShellState() {
   /** True while auto-idle is holding you at "idle" after inactivity. */
   const autoIdleRef = useRef(false);
   const [botMenu, setBotMenu] = useState<{
-    kind: "music" | "dnd" | "app";
+    kind: "music" | "dnd" | "bard" | "app";
     x: number;
     y: number;
     /** kind "app": the bot's own menu, and how to reach the ordinary message menu from it. */

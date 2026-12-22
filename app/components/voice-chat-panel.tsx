@@ -238,6 +238,7 @@ export function VoiceChatPanel({
       at !== null &&
       at.getTime() - prevAt < GROUP_GAP_MS;
     const author = message.userId ? membersById.get(message.userId) : undefined;
+    const mayDelete = message.userId === userId || canModerate;
     if (message.kind?.startsWith("system-")) {
       // A one-line notice ("Ana started Watch Together in this room."), centred
       // like in the channel view, with the name as it is now.
@@ -252,6 +253,17 @@ export function VoiceChatPanel({
             {rest}
           </span>
           {at && <time dateTime={message.createdAt} title={fullStampLabel(at)}>{stampLabel(at)}</time>}
+          {message.kind === "system-pin" && mayDelete && (
+            <button
+              type="button"
+              className="system-message-delete"
+              title={t("voice.chat.deleteTitle")}
+              aria-label={t("voice.chat.deleteTitle")}
+              onClick={() => void remove(message)}
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
         </div>,
       );
       previous = null;
@@ -260,7 +272,6 @@ export function VoiceChatPanel({
     }
     const images = [message.image, ...(message.images || [])].filter((url): url is string => Boolean(url));
     const files = (message.files || []).filter((file) => !images.includes(file.url));
-    const mayDelete = message.userId === userId || canModerate;
     rows.push(
       <div key={String(message.id)} className={`voice-chat-msg ${grouped ? "grouped" : ""}`}>
         {grouped ? (

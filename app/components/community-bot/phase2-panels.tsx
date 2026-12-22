@@ -120,7 +120,7 @@ export function CustomCommandsPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>⚡ Custom Commands</h1>
+          <h1>Custom Commands</h1>
           <p>Create custom <code>{prefix}commands</code> that reply with text, embeds, or grant/remove roles.</p>
         </div>
       </header>
@@ -346,7 +346,7 @@ export function EmbedBuilderPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>🧱 Embed Builder</h1>
+          <h1>Embed Builder</h1>
           <p>Design rich embeds with live preview and post or update them directly in any channel.</p>
         </div>
         {editId && (
@@ -584,7 +584,7 @@ export function TimersPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>⏱️ Timers (Recurring Announcements)</h1>
+          <h1>Timers (Recurring Announcements)</h1>
           <p>Post repeating messages automatically on a schedule.</p>
         </div>
       </header>
@@ -728,7 +728,7 @@ export function GiveawaysPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>🎁 Giveaways</h1>
+          <h1>Giveaways</h1>
           <p>Host interactive one-click giveaways with automatic winner picking and rerolls.</p>
         </div>
       </header>
@@ -821,7 +821,7 @@ export function StarboardPanel({ draft, updateDraft, textChannels }: Phase2Share
     <>
       <header className="cb-header">
         <div>
-          <h1>⭐ Starboard</h1>
+          <h1>Starboard</h1>
           <p>Highlight the server's best messages automatically when they reach a reaction threshold.</p>
         </div>
       </header>
@@ -971,7 +971,7 @@ export function TicketingPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>🎫 Ticketing</h1>
+          <h1>Ticketing</h1>
           <p>Publish support ticket panels so members can open claimable support threads with one click.</p>
         </div>
       </header>
@@ -1069,7 +1069,7 @@ export function ServerLogsPanel({ draft, updateDraft, textChannels }: Phase2Shar
     <>
       <header className="cb-header">
         <div>
-          <h1>📜 Server Logs</h1>
+          <h1>Server Logs</h1>
           <p>Stream real-time audit embeds for message edits, deletes, joins, and leaves into a log channel.</p>
         </div>
       </header>

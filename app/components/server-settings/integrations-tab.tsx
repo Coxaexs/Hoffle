@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff, Power, Terminal, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Bot, Check, Code2, Copy, Eye, EyeOff, Power, Rss, Swords, Terminal, Trash2, Webhook, type LucideIcon } from "lucide-react";
 import type { PublicServer } from "@/lib/servers";
 import { basePath } from "../../lib/client";
 import { ServerBot, Tab } from "./types";
@@ -57,7 +57,7 @@ export function ServerIntegrationsTab({
 
   const has = (kind: string) => bots.some((bot) => bot.kind === kind);
   const apps: Array<{
-    icon: string;
+    icon: LucideIcon;
     name: string;
     blurb: string;
     action: string;
@@ -65,17 +65,17 @@ export function ServerIntegrationsTab({
     onClick: () => void;
   }> = [
     {
-      icon: "✨",
-      name: "Community Bot (MEE6-Style)",
-      blurb: "Levels & XP, leaderboard, welcome cards, auto-roles, reaction roles, and warning escalation.",
-      action: "Open Dashboard",
+      icon: Bot,
+      name: "Community bot",
+      blurb: "Levels and a leaderboard, welcome cards, auto-roles, reaction roles and warnings.",
+      action: "Open dashboard",
       onClick: () => window.open(`${basePath}/dashboard/${encodeURIComponent(server.id)}`, "_blank", "noopener"),
     },
-    { icon: "📰", name: tk("intg.app.feeds"), blurb: tk("intg.app.feeds.blurb"), action: tk("intg.app.feeds.action"), onClick: () => goTo("integration-feeds") },
-    { icon: "🪝", name: tk("intg.app.hooks"), blurb: tk("intg.app.hooks.blurb"), action: tk("intg.app.hooks.action"), onClick: () => goTo("integration-webhooks") },
-    { icon: "⚔️", name: tk("intg.app.dnd"), blurb: tk("intg.app.dnd.blurb"), action: tk("intg.app.add"), added: has("dnd"), onClick: () => void addBot("D&D Companion", "dnd", "⚔️", "5e compendium and dice roller") },
-    { icon: "🌉", name: tk("intg.app.bridge"), blurb: tk("intg.app.bridge.blurb"), action: tk("intg.app.bridge.action"), onClick: () => goTo("integration-discord-bridge") },
-    { icon: "🤖", name: tk("intg.app.ownBot"), blurb: tk("intg.app.ownBot.blurb"), action: tk("intg.open"), onClick: () => window.open(`${basePath}/developers`, "_blank", "noopener") },
+    { icon: Rss, name: tk("intg.app.feeds"), blurb: tk("intg.app.feeds.blurb"), action: tk("intg.app.feeds.action"), onClick: () => goTo("integration-feeds") },
+    { icon: Webhook, name: tk("intg.app.hooks"), blurb: tk("intg.app.hooks.blurb"), action: tk("intg.app.hooks.action"), onClick: () => goTo("integration-webhooks") },
+    { icon: Swords, name: tk("intg.app.dnd"), blurb: tk("intg.app.dnd.blurb"), action: tk("intg.app.add"), added: has("dnd"), onClick: () => void addBot("D&D Companion", "dnd", "⚔️", "5e compendium and dice roller") },
+    { icon: ArrowLeftRight, name: tk("intg.app.bridge"), blurb: tk("intg.app.bridge.blurb"), action: tk("intg.app.bridge.action"), onClick: () => goTo("integration-discord-bridge") },
+    { icon: Code2, name: tk("intg.app.ownBot"), blurb: tk("intg.app.ownBot.blurb"), action: tk("intg.open"), onClick: () => window.open(`${basePath}/developers`, "_blank", "noopener") },
   ];
 
   const origin = typeof window !== "undefined" ? window.location.origin : "https://hoffle.online";
@@ -91,7 +91,7 @@ export function ServerIntegrationsTab({
         {apps.map((app) => (
           <article key={app.name} className={`integration-app ${app.added ? "is-added" : ""}`}>
             <span className="integration-app-icon" aria-hidden>
-              {app.icon}
+              <app.icon size={20} />
             </span>
             <div className="integration-app-text">
               <h3>{app.name}</h3>

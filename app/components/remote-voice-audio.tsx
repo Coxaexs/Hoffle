@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import type { VoiceParticipant } from "@/lib/protocol";
-import { SpatialAudioPlayback, personalTableLayout, type RoomShapeName } from "../lib/spatial-audio";
+import { SpatialAudioPlayback, personalTableLayout, type MapPoint, type RoomShapeName } from "../lib/spatial-audio";
 import type { HeardFrom } from "../lib/living-room";
 import { HEAD_RECENTER_EVENT, HeadTracker, type HeadTrackingStatus } from "../lib/head-tracking";
 import { WebcamHeadTracker } from "../lib/webcam-head-tracking";
@@ -11,15 +11,15 @@ import { PRIORITY_DUCK, talkingPriorityKey } from "../lib/priority-speaker";
 import { setHeardEq, setKaraokeTap, setMusicOutputLatency, setMusicStream } from "../lib/music-tap";
 import { useMusicEq } from "../lib/winamp-eq-store";
 
-export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, hostId, seatOrder, seatPans, width, deafened, headTracking, headTrackingSource = "airpods", headphones = true, onHeadTracking, preferenceFor, streamPreferenceFor, livingRoom = null, tv = null, roomShape = "table", spatialOff = false, speakingStore, audibleSongs = "" }: {
+export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, hostId, seatOrder, seatPositions, selfPosition, deafened, headTracking, headTrackingSource = "airpods", headphones = true, onHeadTracking, preferenceFor, streamPreferenceFor, livingRoom = null, tv = null, roomShape = "table", spatialOff = false, speakingStore, audibleSongs = "" }: {
   streams: Array<{ connectionId: string; stream: MediaStream; kind?: "voice" | "camera" | "screen" | "tts" | "karaoke" }>;
   participants: VoiceParticipant[];
   listenerId: string | null;
   enabled: boolean;
   hostId: string;
   seatOrder: string[];
-  seatPans: Record<string, number>;
-  width: number;
+  seatPositions: Record<string, MapPoint>;
+  selfPosition: MapPoint;
   deafened: boolean;
   headTracking: boolean;
   headTrackingSource?: "airpods" | "webcam";
@@ -93,7 +93,7 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
   useEffect(() => () => setMusicStream(null), []);
   useEffect(() => { setHeardEq(musicEq && musicEq.slice(1)); }, [musicEq]);
   useEffect(() => {
-    const seats = personalTableLayout(seatOrder, hostId, seatPans, width);
+    const seats = personalTableLayout(seatOrder, hostId, seatPositions, selfPosition);
     const priority = new Set(talkingPriority ? talkingPriority.split(",") : []);
     // Karaoke: the lead singer sends the song on a track of its own, in time
     // with their voice. Only while that track is really here does it replace
@@ -141,6 +141,8 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
         const tracksDisabled = !stream.getAudioTracks().some((t) => t.enabled);
         muted = deafened || Boolean(streamPref?.muted) || tracksDisabled;
       }
+      // Table mode: closer on the map is louder. An important voice keeps its level.
+      if (enabled && !placed && tableSeat && !person?.important) volume *= tableSeat.gain;
       // Everyone but the Priority Speakers themselves steps back while they talk.
       if (priority.size && !priority.has(connectionId)) volume *= PRIORITY_DUCK;
 
@@ -160,6 +162,6 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
       };
     }), !spatialOff && (enabled || Boolean(livingRoom)) || Boolean(tv));
     setKaraokeTap(leadHere ? playback.current?.tapStream() ?? null : null);
-  }, [streams, participants, listenerId, enabled, hostId, seatOrder, seatPans, width, deafened, preferenceFor, streamPreferenceFor, livingRoom, tv, spatialOff, talkingPriority, musicEq, audibleSongs]);
+  }, [streams, participants, listenerId, enabled, hostId, seatOrder, seatPositions, selfPosition, deafened, preferenceFor, streamPreferenceFor, livingRoom, tv, spatialOff, talkingPriority, musicEq, audibleSongs]);
   return null;
 }

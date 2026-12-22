@@ -1,10 +1,12 @@
-// Lets coxaexs stop, start and restart huddle.service without a password, so
-// scripts/deploy.sh can swap a build in with the service stopped instead of
-// under wrangler's file watcher. Nothing else is allowed.
+// Lets coxaexs stop, start and restart huddle.service and huddle.socket without
+// a password, so scripts/deploy.sh can swap a build in with the service
+// stopped, and huddle-ops/failover/vds/switch-to-{home,vds}.sh can move Hoffle
+// between the VDS and home (the socket must be off while the VDS serves, or a
+// request to 127.0.0.1:8730 would start a stale Hoffle here). Nothing else.
 //   sudo install -m 0644 deploy/huddle-service/50-huddle-deploy.rules /etc/polkit-1/rules.d/
 polkit.addRule(function (action, subject) {
   if (action.id == "org.freedesktop.systemd1.manage-units" &&
-      action.lookup("unit") == "huddle.service" &&
+      ["huddle.service", "huddle.socket"].indexOf(action.lookup("unit")) >= 0 &&
       ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0 &&
       subject.user == "coxaexs") {
     return polkit.Result.YES;

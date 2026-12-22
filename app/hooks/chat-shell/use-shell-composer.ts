@@ -29,7 +29,7 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     serverFolders, servers, setActiveChannelId, setActiveServerId, setBotMenu, setCollapsedCats,
     setDraft, setDragChannelId, setDragServerId, setDragging, setGroupDmMenu, setKindMenu,
     setNotice, setOpenFolders, setPendingFiles, setResolvedInvites, setServerDropHint,
-    setServerFolders, setServerSettingsOpen, setServers, setSettingsOpen, setSlashIndex, setUser,
+    setServerFolders, setServerSettingsOpen, setServers, setSettingsOpen, setSlashIndex, setStageChannelId, setUser,
     setUserMenu, showCustomConfirm, showCustomPrompt, slashIndex, touchInput, user, voice,
     wrapSelection,
   } = s;
@@ -465,6 +465,10 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
     leaveVoice: voice.leave,
     showCustomPrompt,
     showCustomConfirm,
+    openVoiceInvite: (channelId, kind) => {
+      setStageChannelId(channelId);
+      if (voice.channelId !== channelId) void voice.join(channelId, { startMuted: kind === "stage" });
+    },
   });
 
   joinServerDirectRef.current = joinServerDirect;
@@ -513,7 +517,7 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
 
   function openBotMenu(
     event: MouseEvent,
-    kind: "music" | "dnd" | "app",
+    kind: "music" | "dnd" | "bard" | "app",
     app?: { menu: PublicBotMenu; onMessageMenu?: () => void },
   ) {
     event.preventDefault();

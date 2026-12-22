@@ -1,6 +1,7 @@
 name: Build and Publish Docker Image
 
-# Publishes ghcr.io/coxaexs/huddle (the repository name, lowercased) for
+# Publishes ghcr.io/coxaexs/hoffle and, with the same contents, the old name
+# ghcr.io/coxaexs/huddle, which existing installs still pull. Keep both. For
 # linux/amd64 and linux/arm64: `latest` and the commit sha from main, and
 # 1.2.3 / 1.2 from a v1.2.3 tag. A newer push cancels a build still running.
 on:
@@ -59,7 +60,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: |
+            ghcr.io/coxaexs/hoffle
+            ghcr.io/coxaexs/huddle
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=long,prefix=

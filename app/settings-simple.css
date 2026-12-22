@@ -352,3 +352,38 @@
   font-weight: 600;
   border-left-color: var(--ink, #fff);
 }
+
+/* Voice & Video rhythm: each device is a group with a real heading, a rule and
+   generous space between groups, tight space inside. Switches are flat rows
+   under their heading instead of one bordered box each. */
+.vs-section {
+  margin: 0;
+  padding: 20px 0 24px;
+  border-top: 1px solid var(--line);
+}
+.vs-section:first-child { border-top: 0; padding-top: 4px; }
+.vs-section > .field-label:first-child,
+.vs-section > h3.field-label {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.vs-section > .vs-mic-check { margin-top: 12px; }
+.vs-section > .modal-hint { margin: 8px 0 0; }
+.vs-section .appearance-switch {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 0;
+}
+.vs-section .appearance-switch + .appearance-switch {
+  margin-top: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.vs-section-video .appearance-switch { margin-top: 6px; }
+.vs-more { margin: 8px 0; }
+.vs-more + .vs-more { margin-top: 0; }
+.vs-section .vs-mode-row button { font-size: 14px; padding: 8px 10px; }

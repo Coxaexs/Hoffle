@@ -165,7 +165,7 @@ export function MessageList({
   setOpenActionsId: Dispatch<SetStateAction<string | number | null>>;
   openBotMenu: (
     event: MouseEvent,
-    kind: "music" | "dnd" | "app",
+    kind: "music" | "dnd" | "bard" | "app",
     app?: { menu: PublicBotMenu; onMessageMenu?: () => void },
   ) => void;
   openProfile: (member: Member, e?: React.MouseEvent) => void;

@@ -239,7 +239,7 @@ const en: LandingCopy = {
       {
         title: "Chat",
         items: [
-          "End-to-end encrypted direct messages (1-on-1 and group DMs) with verifiable safety numbers — the server can't read them.",
+          "End-to-end encrypted direct messages (1-on-1 and group DMs) with verifiable safety numbers. The server can't read them.",
           "Threads, replies, reactions, custom emoji and stickers, GIFs and voice messages.",
           "Link previews, events with RSVPs, and search with filters.",
         ],
@@ -260,7 +260,7 @@ const en: LandingCopy = {
   },
   rooms: {
     title: "Six 3D rooms inside every voice call",
-    lead: "Switch any voice room from a regular grid into a shared 3D space right in your browser — with optional spatial voices. Besides the four below, there's also a campfire Meadow and a life-size Board Hall.",
+    lead: "Switch any voice room from a regular grid into a shared 3D space right in your browser, with optional spatial voices. Besides the four below, there's also a campfire Meadow and a life-size Board Hall.",
     items: [
       {
         id: "living",
@@ -387,7 +387,7 @@ const en: LandingCopy = {
       },
       {
         title: "Your stuff is yours",
-        body: "Settings → Password & Security → Download my data gives you everything you've posted, as one file, whenever you like.",
+        body: "Settings → My account → Download my data gives you everything you've posted, as one file, whenever you like.",
       },
       {
         title: "Nobody can lock it up",
@@ -482,6 +482,10 @@ const en: LandingCopy = {
       {
         q: "How do I get in?",
         a: "Anyone can make a free account on chat.hoffle.online: open it, pick a name and a password, and you're in. If a friend sent you an invite link, open that instead and you'll land in their server.",
+      },
+      {
+        q: "Can I host it myself?",
+        a: "Yes. With Docker it's one command, docker compose up -d, on Linux, macOS, Windows or a Raspberry Pi. 1 GB of RAM works and 2 GB is comfortable. The self-hosting guide covers HTTPS, backups and updates.",
       },
       {
         q: "Do my friends have to install anything?",
@@ -768,7 +772,7 @@ const tr: LandingCopy = {
       {
         title: "Sohbet",
         items: [
-          "Doğrulanabilir güvenlik numaralı, uçtan uca şifreli direkt mesajlar (birebir ve grup DM'ler) — sunucu okuyamaz.",
+          "Doğrulanabilir güvenlik numaralı, uçtan uca şifreli direkt mesajlar (birebir ve grup DM'ler). Sunucu okuyamaz.",
           "Konular, yanıtlar, tepkiler, özel emoji ve çıkartmalar, GIF'ler ve sesli mesajlar.",
           "Bağlantı önizlemeleri, katılım bildirimli etkinlikler ve filtreli arama.",
         ],
@@ -789,7 +793,7 @@ const tr: LandingCopy = {
   },
   rooms: {
     title: "Her ses odasının içinde altı 3D mekan",
-    lead: "Herhangi bir ses odasını normal ızgaradan doğrudan tarayıcında çalışan ortak bir 3D mekana çevirebilirsin — isteğe bağlı uzamsal sesle. Aşağıdaki dördüne ek olarak kamp ateşli bir Çayır ve dev bir Oyun Salonu da var.",
+    lead: "Herhangi bir ses odasını normal ızgaradan doğrudan tarayıcında çalışan ortak bir 3D mekana çevirebilirsin, isteğe bağlı uzamsal sesle. Aşağıdaki dördüne ek olarak kamp ateşli bir Çayır ve dev bir Oyun Salonu da var.",
     items: [
       {
         id: "living",
@@ -916,7 +920,7 @@ const tr: LandingCopy = {
       },
       {
         title: "Senin verin senin",
-        body: "Ayarlar → Şifre ve Güvenlik → Verilerimi indir ile paylaştığın her şeyi istediğin zaman tek bir dosya olarak alabilirsin.",
+        body: "Ayarlar → Hesabım → Verilerimi indir ile paylaştığın her şeyi istediğin zaman tek bir dosya olarak alabilirsin.",
       },
       {
         title: "Kimse kilitleyemez",
@@ -1011,6 +1015,10 @@ const tr: LandingCopy = {
       {
         q: "Nasıl katılırım?",
         a: "chat.hoffle.online'da herkes ücretsiz hesap açabilir: aç, bir isim ve şifre seç, içeridesin. Bir arkadaşın sana davet bağlantısı gönderdiyse onu aç, doğrudan onun sunucusuna düşersin.",
+      },
+      {
+        q: "Kendim barındırabilir miyim?",
+        a: "Evet. Docker ile tek komut: docker compose up -d. Linux, macOS, Windows ya da Raspberry Pi'de çalışır. 1 GB RAM yeter, 2 GB rahat eder. Kurulum rehberi HTTPS, yedekleme ve güncellemeyi anlatıyor.",
       },
       {
         q: "Arkadaşlarımın bir şey kurması gerekiyor mu?",

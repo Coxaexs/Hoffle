@@ -41,7 +41,7 @@ docker compose version
 ## 2. Hoffle'ı indir ve başlat
 
 ```bash
-git clone https://github.com/Coxaexs/huddle.git hoffle
+git clone https://github.com/Coxaexs/Hoffle.git hoffle
 ```
 
 ```bash

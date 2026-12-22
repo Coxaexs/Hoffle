@@ -80,7 +80,7 @@ export function EconomyPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>🪙 Economy &amp; Role Shop</h1>
+          <h1>Economy &amp; Role Shop</h1>
           <p>Server currency with <code>/balance</code>, <code>/daily</code>, <code>/work</code>, <code>/pay</code>, <code>/shop</code>, <code>/buy</code>, and <code>/richest</code>.</p>
         </div>
       </header>
@@ -271,7 +271,7 @@ export function BirthdaysPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>🎂 Birthdays</h1>
+          <h1>Birthdays</h1>
           <p>Members register with <code>/birthday MM-DD</code> and receive automated wishes + an optional birthday role.</p>
         </div>
       </header>
@@ -358,7 +358,7 @@ export function TempVoicePanel({ draft, updateDraft, allChannels }: Phase3Shared
     <>
       <header className="cb-header">
         <div>
-          <h1>🎙️ Temporary Voice Channels</h1>
+          <h1>Temporary Voice Channels</h1>
           <p>When someone joins the selected &ldquo;Join to Create&rdquo; voice channel, HoffBot spawns a personal voice room and deletes it once empty.</p>
         </div>
       </header>
@@ -434,7 +434,7 @@ export function ServerStatsPanel({
     <>
       <header className="cb-header">
         <div>
-          <h1>📊 Server Stats Channels</h1>
+          <h1>Server Stats Channels</h1>
           <p>Automatically rename counter channels with live member, online, and channel counts. Remember to Save Changes before syncing.</p>
         </div>
         <button type="button" className="cb-btn cb-btn-primary" disabled={syncing} onClick={() => void syncNow()}>

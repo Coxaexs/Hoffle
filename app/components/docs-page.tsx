@@ -10,7 +10,7 @@ export function docMetadata(doc: Doc): Metadata {
   return {
     title,
     description: doc.description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, types: { "text/markdown": `${url}.md` } },
     openGraph: {
       title,
       description: doc.description,

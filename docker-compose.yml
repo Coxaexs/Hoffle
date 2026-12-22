@@ -25,7 +25,7 @@ services:
       dockerfile: Dockerfile
     # `docker compose up` pulls the multi-arch image CI publishes to GHCR;
     # `docker compose up --build` builds this checkout under the same name.
-    image: ${HOFFLE_IMAGE:-ghcr.io/coxaexs/huddle:latest}
+    image: ${HOFFLE_IMAGE:-ghcr.io/coxaexs/hoffle:latest}
     container_name: hoffle
     restart: unless-stopped
     ports:
@@ -140,7 +140,8 @@ services:
         condition: service_healthy
 
   # LiveKit SFU, always on. Hoffle generates its key into state/livekit.yaml on
-  # start. Browsers use it once LIVEKIT_URL is set in .env; until then voice
+  # start. Browsers use it once its address is set (Admin → Voice rooms, or
+  # LIVEKIT_URL in .env); until then voice
   # stays peer-to-peer.
   livekit:
     # Pinned: a new LiveKit should be a reviewed bump, not a nightly auto-update.

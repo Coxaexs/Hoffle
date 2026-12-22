@@ -1,3 +1,5 @@
+import { loadVoiceRegions } from "@/lib/voice-region-store";
+import { resolveRegion, type VoiceRegion } from "@/lib/voice-regions";
 import { currentUser, unauthorized, userColumns, type User } from "@/lib/auth";
 import { bindings } from "@/lib/storage";
 import { findChannel, isServerMember } from "@/lib/servers";
@@ -24,12 +26,11 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   const b = bindings();
-  const livekitUrlNl = b.LIVEKIT_URL?.trim();
-  const livekitUrlDe = b.LIVEKIT_URL_DE?.trim() || "wss://livekit-de.hoffle.online";
+  const { regions } = await loadVoiceRegions(b.DB, b);
   const apiKey = b.LIVEKIT_API_KEY?.trim();
   const apiSecret = b.LIVEKIT_API_SECRET?.trim();
 
-  if ((!livekitUrlNl && !livekitUrlDe) || !apiKey || !apiSecret) {
+  if (!regions.length || !apiKey || !apiSecret) {
     return Response.json({
       enabled: false,
       reason: "LiveKit SFU is not configured on this instance.",
@@ -80,7 +81,7 @@ export async function GET(request: Request) {
     // The Discord bridge, for one of its Discord people's seats.
     const bot = await authenticateBot(request).catch(() => null);
     if (!isBridgeBot(bot)) return unauthorized();
-    return bridgeSeatToken(request, { livekitUrlNl, livekitUrlDe, apiKey, apiSecret });
+    return bridgeSeatToken(request, { regions, apiKey, apiSecret });
   }
   if (!channelId) {
     return Response.json(
@@ -135,39 +136,10 @@ export async function GET(request: Request) {
     }
   }
 
-  // Determine RTC region (Discord-style: explicit switch, channel setting, or auto)
-  let targetRegion: "nl" | "de" = "nl";
-  const explicitRegion = searchParams.get("region")?.trim();
-
-  if (explicitRegion === "de" || explicitRegion === "nl") {
-    targetRegion = explicitRegion;
-  } else if (channel && channel.rtc_region === "de") {
-    targetRegion = "de";
-  } else if (channel && channel.rtc_region === "nl") {
-    targetRegion = "nl";
-  } else {
-    // Auto-selection: check active participants in channel
-    const state = await hubState().catch(() => null);
-    const activeSeats = (state?.voice[channelId] || []).filter((p) => !p.bot);
-    // If the room has 40 or more participants, route to Germany!
-    if (activeSeats.length >= 40) {
-      targetRegion = "de";
-    } else {
-      targetRegion = "nl";
-    }
-  }
-
-  // Ensure graceful fallback if one region's URL is missing
-  let livekitUrl = "";
-  let effectiveRegion: "nl" | "de" = targetRegion;
-  if (targetRegion === "de" && livekitUrlDe) {
-    livekitUrl = livekitUrlDe;
-  } else if (targetRegion === "nl" && livekitUrlNl) {
-    livekitUrl = livekitUrlNl;
-  } else {
-    livekitUrl = livekitUrlNl || livekitUrlDe || "";
-    effectiveRegion = livekitUrlNl ? "nl" : "de";
-  }
+  // An explicit switch, else the channel's setting, else the first region. One
+  // that no longer exists falls back to the first as well.
+  const asked = searchParams.get("region")?.trim();
+  const region = resolveRegion(regions, asked || channel?.rtc_region)!;
 
   // A timed-out member may listen but not speak or share.
   const timedOut = db && user ? await timeoutInChannel(db, channelId, user.id) : null;
@@ -215,7 +187,7 @@ export async function GET(request: Request) {
   // Nothing is granted here that the token would not grant on a reconnect.
   const restored =
     !watchOnly && searchParams.get("restore") === "1" && user && connectionId && canPublish
-      ? await permitInLiveKit(liveKitClients(b), channelId, identity, {
+      ? await permitInLiveKit(await liveKitClients(b, b.DB), channelId, identity, {
           canPublish: true,
           canPublishSources,
           canSubscribe: true,
@@ -225,8 +197,9 @@ export async function GET(request: Request) {
 
   return Response.json({
     enabled: true,
-    url: livekitUrl,
-    region: effectiveRegion,
+    url: region.url,
+    region: region.id,
+    regions: regions.map(({ id, name }) => ({ id, name })),
     token,
     identity,
     room: channelId,
@@ -242,7 +215,7 @@ export async function GET(request: Request) {
  */
 async function bridgeSeatToken(
   request: Request,
-  lk: { livekitUrlNl?: string; livekitUrlDe: string; apiKey: string; apiSecret: string },
+  lk: { regions: VoiceRegion[]; apiKey: string; apiSecret: string },
 ): Promise<Response> {
   const { searchParams } = new URL(request.url);
   const channelId = searchParams.get("channelId")?.trim() || "";
@@ -258,14 +231,7 @@ async function bridgeSeatToken(
   // The same choice a member joining now would get (no explicit switch).
   const db = bindings().DB;
   const channel = db ? await findChannel(db, channelId) : null;
-  const wanted: "nl" | "de" =
-    channel?.rtc_region === "de" || channel?.rtc_region === "nl"
-      ? channel.rtc_region
-      : seats.filter((person) => !person.bot).length >= 40
-        ? "de"
-        : "nl";
-  const region: "nl" | "de" = wanted === "de" || !lk.livekitUrlNl ? "de" : "nl";
-  const url = region === "de" ? lk.livekitUrlDe : lk.livekitUrlNl!;
+  const region = resolveRegion(lk.regions, channel?.rtc_region)!;
 
   // A linked person's seat is their account: a timeout here silences it as it
   // would their own tab (a Discord stand-in has no Hoffle account to time out).
@@ -288,7 +254,7 @@ async function bridgeSeatToken(
   });
   const token = await at.toJwt();
   await watchLiveKit();
-  return Response.json({ enabled: true, url, region, token, identity, room: channelId });
+  return Response.json({ enabled: true, url: region.url, region: region.id, token, identity, room: channelId });
 }
 
 /** True when this seat should not be able to send audio or video at all. */

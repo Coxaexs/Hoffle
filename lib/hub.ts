@@ -3229,10 +3229,10 @@ export class HuddleHub extends DurableObject {
    * class with a sliver of the roster, and sweeping from there would throw
    * everyone in every other room out of LiveKit.
    */
-  private sweepsLiveKit(): boolean {
+  private async sweepsLiveKit(): Promise<boolean> {
     const namespace = this.bindingsEnv.HUB as DurableObjectNamespace | undefined;
-    if (!namespace || !liveKitClients(this.bindingsEnv).length) return false;
-    return namespace.idFromName("huddle").equals(this.ctx.id);
+    if (!namespace?.idFromName("huddle").equals(this.ctx.id)) return false;
+    return (await liveKitClients(this.bindingsEnv, this.db)).length > 0;
   }
 
   private async liveKitState(): Promise<LiveKitSweepState> {
@@ -3256,7 +3256,7 @@ export class HuddleHub extends DurableObject {
 
   /** Someone came or went: check LiveKit agrees once the dust settles. */
   private async scheduleLiveKitSweep(): Promise<void> {
-    if (!this.sweepsLiveKit()) return;
+    if (!(await this.sweepsLiveKit())) return;
     const state = await this.liveKitState();
     const at = Date.now() + LIVEKIT_SWEEP_EVERY_MS;
     if (state.dueAt && state.dueAt <= at) return;
@@ -3265,7 +3265,7 @@ export class HuddleHub extends DurableObject {
 
   /** Keep sweeping until `until`, by when every token minted so far has run out. */
   private async watchLiveKit(until: number): Promise<void> {
-    if (!this.sweepsLiveKit()) return;
+    if (!(await this.sweepsLiveKit())) return;
     const state = await this.liveKitState();
     await this.saveLiveKitState({
       ...state,
@@ -3276,8 +3276,8 @@ export class HuddleHub extends DurableObject {
 
   /** A moderator took this person out of these rooms: out of LiveKit now, and no grace while their token lives. */
   private async removeFromLiveKitNow(userId: string, rooms: Set<string>): Promise<void> {
-    if (!userId || !rooms.size || !this.sweepsLiveKit()) return;
-    const found = await liveKitRooms(liveKitClients(this.bindingsEnv), rooms);
+    if (!userId || !rooms.size || !(await this.sweepsLiveKit())) return;
+    const found = await liveKitRooms(await liveKitClients(this.bindingsEnv, this.db), rooms);
     await Promise.all(
       found.flatMap((room) =>
         room.participants
@@ -3298,10 +3298,10 @@ export class HuddleHub extends DurableObject {
 
   /** Removes LiveKit participants with no seat behind them, and silences seats that may not be heard. */
   private async runLiveKitSweep(): Promise<void> {
-    if (!this.sweepsLiveKit()) return;
+    if (!(await this.sweepsLiveKit())) return;
     const state = await this.liveKitState();
     if (!state.dueAt || Date.now() < state.dueAt - 1000) return;
-    const rooms = await liveKitRooms(liveKitClients(this.bindingsEnv));
+    const rooms = await liveKitRooms(await liveKitClients(this.bindingsEnv, this.db));
     const now = Date.now();
     const plan = planSweep(rooms, this.voiceRooms(), state, now);
     const apply = (

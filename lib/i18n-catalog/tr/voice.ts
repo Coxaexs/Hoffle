@@ -60,8 +60,8 @@ export const voice: Record<keyof typeof en, string> = {
   "voiceStage.cycleQuality": "Çözünürlük ve FPS değiştirmek için tıkla",
   "voiceStage.voiceConnection": "Ses Bağlantısı",
   "voiceStage.openVoiceChannel": "Ses kanalını aç",
-  "voiceStage.connected": "sese bağlandı",
-  "voiceStage.connectedRegion": "sese bağlandı · {region}",
+  "voiceStage.connected": "Bağlandı",
+  "voiceStage.connectedRegion": "Bağlandı · {region}",
   "voiceStage.closeSoundboard": "Ses tahtasını kapat",
   "voiceStage.cameraTitle": "Kamera",
 };

@@ -34,8 +34,8 @@ export function SteamLinkSection() {
   }, []);
 
   return (
-    <div className="bg-indigo-950/20 border border-indigo-400/30 p-3 rounded-lg space-y-2">
-      <h4 className="text-xs font-bold text-indigo-300 uppercase tracking-wider">{t("play.steam.title")}</h4>
+    <div className="border-t border-white/10 pt-3 space-y-2">
+      <h4 className="text-xs font-bold text-gray-200 uppercase tracking-wider">{t("play.steam.title")}</h4>
       <p className="text-xs text-gray-400">{t("play.steam.blurb")}</p>
       {status?.linked ? (
         <div className="flex items-center justify-between gap-2 text-xs text-gray-200">

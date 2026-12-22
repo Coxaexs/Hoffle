@@ -7,10 +7,10 @@
 
 import { RoomServiceClient, type ParticipantPermission } from "livekit-server-sdk";
 import type { LiveKitRoomView } from "./livekit-sweep";
+import { loadVoiceRegions } from "./voice-region-store";
+import type { RegionEnv } from "./voice-regions";
 
-type LiveKitEnv = {
-  LIVEKIT_URL?: string;
-  LIVEKIT_URL_DE?: string;
+type LiveKitEnv = RegionEnv & {
   LIVEKIT_API_KEY?: string;
   LIVEKIT_API_SECRET?: string;
 };
@@ -21,16 +21,38 @@ export interface RegionRoom extends LiveKitRoomView {
 }
 
 /** One client per configured region, keyed by its API address; none without keys. */
-export function liveKitClients(env: LiveKitEnv): RoomServiceClient[] {
+export async function liveKitClients(env: LiveKitEnv, db: D1Database | null | undefined): Promise<RoomServiceClient[]> {
   const key = env.LIVEKIT_API_KEY?.trim();
   const secret = env.LIVEKIT_API_SECRET?.trim();
   if (!key || !secret) return [];
-  // Same default as the token route, which hands this region out.
-  const urls = [env.LIVEKIT_URL?.trim(), env.LIVEKIT_URL_DE?.trim() || "wss://livekit-de.hoffle.online"];
-  const hosts = new Set(
-    urls.filter((url): url is string => Boolean(url)).map((url) => url.replace(/^ws(s?):\/\//i, "http$1://")),
-  );
+  const hosts = new Set((await loadVoiceRegions(db, env)).regions.map((region) => apiHost(region.url)));
   return [...hosts].map((host) => new RoomServiceClient(host, key, secret));
+}
+
+const apiHost = (url: string) => url.replace(/^ws(s?):\/\//i, "http$1://");
+
+export type LiveKitCheck = "ok" | "wrong-key" | "no-answer" | "no-keys";
+const CHECK_TIMEOUT_MS = 6000;
+
+/** Whether a LiveKit answers at this address and accepts this Hoffle's key. */
+export async function checkLiveKit(env: LiveKitEnv, url: string): Promise<LiveKitCheck> {
+  const key = env.LIVEKIT_API_KEY?.trim();
+  const secret = env.LIVEKIT_API_SECRET?.trim();
+  if (!key || !secret) return "no-keys";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      new RoomServiceClient(apiHost(url), key, secret).listRooms(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), CHECK_TIMEOUT_MS);
+      }),
+    ]);
+    return "ok";
+  } catch (error) {
+    return (error as { status?: number } | null)?.status === 401 ? "wrong-key" : "no-answer";
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const STANDARD_PARTICIPANT = 0;

@@ -57,7 +57,7 @@ export function renderChatOverlays(v: ShellRenderState) {
     canManageServer, canModerate, canOpenServerSettings, canViewAuditLog, changeChannelKind,
     channelMenu, channelPrefs, closeTutorial, composerRef, createContactGroup, createGroupDm,
     declineIncomingCall, deleteChannel, dialogCallback, dialogCancel, dialogDismissRef,
-    dialogOptions, directoryOpen, dms, dndBotActions, appBotActions, editChannelBitrate, editChannelRegion,
+    dialogOptions, directoryOpen, dms, dndBotActions, bardBotActions, appBotActions, editChannelBitrate, editChannelRegion,
     editChannelSlowmode, toggleChannelNsfw, editChannelTopic, editHistoryId, editNickname, setServerAvatar, emojiMap, eventsOpen,
     floatingStream, folderIdOf, folderMenu, forwardTarget, friendUserIds, globalSearchOpen,
     groupDialog, groupDmMenu, inviteDialog, setInviteDialog, setDms, handleAcceptFriend, handleAddFriend, handleBlockUser,
@@ -115,8 +115,8 @@ export function renderChatOverlays(v: ShellRenderState) {
           enabled={voice.tableMode}
           hostId={voice.tableHostId}
           seatOrder={voice.tableSeatOrder}
-          seatPans={voice.tableSeatPans}
-          width={voice.tableWidth}
+          seatPositions={voice.tableSeatPositions}
+          selfPosition={voice.tableSelfPosition}
           headTracking={voice.headTracking}
           headTrackingSource={voice.headTrackingSource}
           headphones={voice.spatialOutput === "headphones"}
@@ -150,12 +150,22 @@ export function renderChatOverlays(v: ShellRenderState) {
 
       {botMenu && (
         <BotMenu
-          name={botMenu.app ? botMenu.app.menu.botName : botMenu.kind === "music" ? "Music + Watch" : "D&D Bot"}
+          name={
+            botMenu.app
+              ? botMenu.app.menu.botName
+              : botMenu.kind === "music"
+              ? "Music + Watch"
+              : botMenu.kind === "bard"
+              ? "The Bard"
+              : "D&D Bot"
+          }
           description={
             botMenu.app
               ? botMenu.app.menu.description || "Bot"
               : botMenu.kind === "music"
               ? "Music and watch-together bot"
+              : botMenu.kind === "bard"
+              ? "Tabletop music & ambience bot"
               : "Tabletop helper bot"
           }
           x={botMenu.x}
@@ -165,21 +175,29 @@ export function renderChatOverlays(v: ShellRenderState) {
               ? appBotActions(botMenu.app.menu, botMenu.app.onMessageMenu)
               : botMenu.kind === "music"
               ? musicBotActions
+              : botMenu.kind === "bard"
+              ? bardBotActions
               : dndBotActions
           }
           voicePref={
             botMenu.kind === "music"
               ? prefFor("bot:music")
+              : botMenu.kind === "bard"
+              ? prefFor("bot:bard")
               : undefined
           }
           onVoiceMute={
             botMenu.kind === "music"
               ? (muted) => void saveVoicePref("bot:music", { muted })
+              : botMenu.kind === "bard"
+              ? (muted) => void saveVoicePref("bot:bard", { muted })
               : undefined
           }
           onVoiceVolume={
             botMenu.kind === "music"
               ? (volume) => void saveVoicePref("bot:music", { volume })
+              : botMenu.kind === "bard"
+              ? (volume) => void saveVoicePref("bot:bard", { volume })
               : undefined
           }
           onClose={() => setBotMenu(null)}
@@ -313,6 +331,8 @@ export function renderChatOverlays(v: ShellRenderState) {
         editChannelRegion={editChannelRegion}
         changeChannelKind={changeChannelKind}
         deleteChannel={deleteChannel}
+        canCreateInvites={canCreateServerInvites}
+        inviteToChannel={(channel) => setInviteDialog({ channelId: channel.id })}
       />
 
       <ImageLightbox lightbox={lightbox} setLightbox={setLightbox} />
@@ -503,11 +523,17 @@ export function renderChatOverlays(v: ShellRenderState) {
         server={activeServer ? { id: activeServer.id, name: activeServer.name } : null}
         channel={(() => {
           const channel = activeServer?.channels.find((c) => c.id === inviteDialog?.channelId);
-          return channel && channelKindInfo(channel.kind).text && !channelKindInfo(channel.kind).appearsAsVoice
+          return channel && (channelKindInfo(channel.kind).text || channelKindInfo(channel.kind).appearsAsVoice)
             ? { id: channel.id, name: channel.name }
             : null;
         })()}
         memberIds={new Set(members.map((member) => member.id))}
+        inviteMembers={Boolean(
+          (() => {
+            const c = activeServer?.channels.find((ch) => ch.id === inviteDialog?.channelId);
+            return c && channelKindInfo(c.kind).appearsAsVoice;
+          })(),
+        )}
         onClose={() => setInviteDialog(null)}
         onDmsChanged={setDms}
       />

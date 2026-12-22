@@ -47,7 +47,7 @@ export function ServerMembersTab({
           <div className="tab-pane members-pane">
             <h1 className="pane-title">{t("serverMembers.title")}</h1>
             <p className="pane-subtitle">
-              {filteredMembers.length} {filteredMembers.length === 1 ? "member" : "members"} in {server.name}. Manage their server roles, view invite sources, and moderate members here.
+              {filteredMembers.length} {filteredMembers.length === 1 ? "member" : "members"} in {server.name}. Add roles with + and use the icons under each name to kick or ban.
             </p>
 
             <div className="members-toolbar">

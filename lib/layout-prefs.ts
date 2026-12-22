@@ -76,8 +76,10 @@ export const WIDGET_SIZES: WidgetSize[] = ["small", "medium", "large"];
 export const TOOLBARS: Record<ToolbarId, { items: readonly string[]; hidden: readonly string[]; locked: readonly string[] }> = {
   header: {
     // Invite starts in the overflow menu: the server name menu and the sidebar already invite.
+    // Second screen, saved, achievements and help start there too: nine equal icons in
+    // a row read as noise, and these are the ones people open least.
     items: ["invite", "secondScreen", "search", "mentions", "pins", "saved", "achievements", "members", "help"],
-    hidden: ["invite"],
+    hidden: ["invite", "secondScreen", "saved", "achievements", "help"],
     locked: [],
   },
   composer: {
@@ -92,7 +94,9 @@ export const TOOLBARS: Record<ToolbarId, { items: readonly string[]; hidden: rea
       "focus", "activities", "more", "qa", "sep3",
       "leave", "sep4", "popout", "fullscreen",
     ],
-    hidden: [],
+    // Speak louder and priority speaker start in More: fifteen equal buttons in
+    // one row hid the four everyone uses (mic, sound, camera, screen).
+    hidden: ["important", "priority"],
     locked: ["more"],
   },
 };

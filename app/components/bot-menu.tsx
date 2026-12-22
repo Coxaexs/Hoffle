@@ -115,13 +115,13 @@ export function BotMenu({
             <input
               type="range"
               min={0}
-              max={100}
+              max={200}
               step={1}
               value={voicePref.volume}
               onChange={(event) => onVoiceVolume(Number(event.target.value))}
             />
           </label>
-          <div className="user-menu-divider" />
+          {actions.length > 0 && <div className="user-menu-divider" />}
         </>
       )}
 

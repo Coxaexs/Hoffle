@@ -366,36 +366,37 @@ export function ChatHeader({
                 <div className="dm-call-actions">
                   <button
                     type="button"
-                    className={`dm-call-btn flex items-center gap-1.5 ${activeDm.pinned ? "active" : ""}`}
+                    className={`dm-call-btn icon-only ${activeDm.pinned ? "active" : ""}`}
                     onClick={() => void togglePinDm(activeDm.channelId, !activeDm.pinned)}
                     title={activeDm.pinned ? t("header.unpinGroup") : t("header.pinGroup")}
                   >
-                    <ArrowUpToLine size={15} className={activeDm.pinned ? "text-[var(--lavender)]" : ""} />
-                    <span>{activeDm.pinned ? t("header.pinned") : t("header.pin")}</span>
+                    <ArrowUpToLine size={18} />
+                    <span className="sr-only">{activeDm.pinned ? t("header.pinned") : t("header.pin")}</span>
                   </button>
                   <button
                     type="button"
-                    className="dm-call-btn flex items-center gap-1.5"
+                    className="dm-call-btn icon-only"
                     onClick={() => setGroupDialog({ mode: "add", channelId: activeDm.channelId })}
                     title={t("header.addFriendsToGroup")}
                   >
-                    <UserPlus size={15} /> {t("header.add")}
+                    <UserPlus size={18} />
+                    <span className="sr-only">{t("header.add")}</span>
                   </button>
                   <button
                     type="button"
-                    className="dm-call-btn flex items-center gap-1.5"
+                    className="dm-call-btn icon-only"
                     onClick={() => renameGroupDm(activeDm)}
                     title={t("header.renameGroup")}
                   >
-                    <Pencil size={15} />
+                    <Pencil size={18} />
                   </button>
                   <button
                     type="button"
-                    className="dm-call-btn flex items-center gap-1.5"
+                    className="dm-call-btn icon-only"
                     onClick={() => leaveGroupDm(activeDm)}
                     title={t("header.leaveGroup")}
                   >
-                    <LogOut size={15} />
+                    <LogOut size={18} />
                   </button>
                 </div>
               )}
@@ -403,12 +404,13 @@ export function ChatHeader({
                 <div className="dm-call-actions">
                   <button
                     type="button"
-                    className={`dm-call-btn flex items-center gap-1.5 ${activeDm.pinned ? "active" : ""}`}
+                    className={`dm-call-btn icon-only ${activeDm.pinned ? "active" : ""}`}
                     onClick={() => void togglePinDm(activeDm.channelId, !activeDm.pinned)}
                     title={activeDm.pinned ? t("header.unpinConversation") : t("header.pinConversation")}
+                    aria-pressed={activeDm.pinned}
                   >
-                    <ArrowUpToLine size={15} className={activeDm.pinned ? "text-[var(--lavender)]" : ""} />
-                    <span>{activeDm.pinned ? t("header.pinned") : t("header.pin")}</span>
+                    <ArrowUpToLine size={18} />
+                    <span className="sr-only">{activeDm.pinned ? t("header.pinned") : t("header.pin")}</span>
                   </button>
                   {!isSelfDm && (
                     dmCall && dmCall.channelId === activeChannelId ? (
@@ -443,19 +445,21 @@ export function ChatHeader({
                       <>
                         <button
                           type="button"
-                          className="dm-call-btn flex items-center gap-1.5"
+                          className="dm-call-btn icon-only"
                           onClick={() => startDmCall(false)}
                           title={t("header.startVoiceCall")}
                         >
-                          <PhoneCall size={15} /> {t("header.startCall")}
+                          <PhoneCall size={18} />
+                          <span className="sr-only">{t("header.startCall")}</span>
                         </button>
                         <button
                           type="button"
-                          className="dm-call-btn flex items-center gap-1.5"
+                          className="dm-call-btn icon-only"
                           onClick={() => startDmCall(true)}
                           title={t("header.startVideoCall")}
                         >
-                          <Video size={15} /> {t("header.videoCall")}
+                          <Video size={18} />
+                          <span className="sr-only">{t("header.videoCall")}</span>
                         </button>
                       </>
                     )

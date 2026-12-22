@@ -32,7 +32,7 @@ Bir davet bağlantın yoksa [chat.hoffle.online](https://chat.hoffle.online) adr
 - **E-posta:** İsteğe bağlıdır. Yalnızca şifreni unutursan sıfırlama bağlantısı göndermek için kullanılır.
 - **Şifre:** En az 8 karakter.
 
-Hesabın varsa giriş ekranında kullanıcı adını ve şifreni yazıp **Giriş yap** düğmesine basarsın. Şifren yerine cihazının parmak izi ya da yüz tanıma kilidini kullanmak istersen **Geçiş anahtarıyla giriş yap** seçeneğini kullanabilirsin (bunu önce Ayarlar → Şifre ve Güvenlik bölümünden kurman gerekir). **Şifremi unuttum** bağlantısı, hesabına e-posta eklediysen sana bir sıfırlama bağlantısı gönderir.
+Hesabın varsa giriş ekranında kullanıcı adını ve şifreni yazıp **Giriş yap** düğmesine basarsın. Şifren yerine cihazının parmak izi ya da yüz tanıma kilidini kullanmak istersen **Geçiş anahtarıyla giriş yap** seçeneğini kullanabilirsin (bunu önce Ayarlar → Hesabım bölümünden kurman gerekir). **Şifremi unuttum** bağlantısı, hesabına e-posta eklediysen sana bir sıfırlama bağlantısı gönderir.
 
 ## Hoş geldin turu
 

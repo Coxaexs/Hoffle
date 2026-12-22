@@ -43,7 +43,7 @@ describe("DiscoverPage", () => {
     const { container } = render(
       <DiscoverPage lang="en" initialServers={SAMPLE_SERVERS} fetchOnMount={false} />,
     );
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Find your next hangout/i);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Public servers on Hoffle/i);
     expect(screen.getByText("Waterdeep Campaign")).toBeTruthy();
     expect(screen.getByText("Late Night Coders")).toBeTruthy();
 
@@ -67,7 +67,7 @@ describe("DiscoverPage", () => {
     const { container } = render(
       <DiscoverPage lang="tr" initialServers={SAMPLE_SERVERS} fetchOnMount={false} />,
     );
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/topluluğunu bul/i);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/açık sunucular/i);
     expect(screen.getByText("Waterdeep Campaign")).toBeTruthy();
     await expectNoA11yViolations(container);
   });

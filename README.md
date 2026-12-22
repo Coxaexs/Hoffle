@@ -1,15 +1,18 @@
 # Hoffle
 
-Hoffle is a free, open-source (AGPL-3.0) Discord alternative built for friend groups. It brings LiveKit voice chat, free 1080p60 screen sharing with sound, end-to-end encrypted DMs, six shared 3D hangout spaces (Living Room, Club, Tabletop, Cinema, Board Hall, Meadow), built-in D&D battlemaps and 3D physics dice, a synced music bot & Watch Together, a full Y2K / Windows Live Messenger mode, unmodified `discord.js` / `discord.py` bot compatibility, and zero-config Docker self-hosting.
+**A cozy place for your friend group to hang out.** Hoffle is a free, open-source Discord alternative with voice that sounds good, 1080p60 screen sharing with sound, a music bot everyone hears in sync, and D&D night, all built in. No Nitro.
+
+Use it in your browser, or run your own with Docker.
 
 Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothing to install) · [Website](https://hoffle.online) ([Türkçe](https://hoffle.online/tr)) · [Docs](https://hoffle.online/docs) · [Download apps](https://hoffle.online/download).
 
 [![Open Web App](https://img.shields.io/badge/Live-chat.hoffle.online-10b981)](https://chat.hoffle.online)
 [![Website](https://img.shields.io/badge/Website-hoffle.online-7c3aed)](https://hoffle.online)
-[![Verify CI](https://github.com/Coxaexs/huddle/actions/workflows/verify.yml/badge.svg)](https://github.com/Coxaexs/huddle/actions/workflows/verify.yml)
-[![Docker Image](https://github.com/Coxaexs/huddle/actions/workflows/docker.yml/badge.svg)](https://github.com/Coxaexs/huddle/pkgs/container/huddle)
+[![Discussions](https://img.shields.io/badge/Discussions-say_hi-f39b2f)](https://github.com/Coxaexs/Hoffle/discussions)
+[![Hoffle | AlternativeTo](https://img.shields.io/badge/AlternativeTo-listed-4a9eea)](https://alternativeto.net/software/hoffle/about/?utm_source=badge&utm_medium=referral)<br>
+[![Verify CI](https://img.shields.io/github/actions/workflow/status/Coxaexs/Hoffle/verify.yml?branch=main&label=Tests)](https://github.com/Coxaexs/Hoffle/actions/workflows/verify.yml)
+[![Docker Image](https://img.shields.io/github/actions/workflow/status/Coxaexs/Hoffle/docker.yml?branch=main&label=Docker)](https://github.com/Coxaexs/Hoffle/pkgs/container/hoffle)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
-[![Hoffle | AlternativeTo](https://alternativeto.net/static/badges/badge-compact-color.svg)](https://alternativeto.net/software/hoffle/about/?utm_source=badge&utm_medium=referral)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Coxaexs/badge.svg)](https://hub.xerj.org/contributors/Coxaexs)
 
 ![A Hoffle server in the Cozy theme: channels on the left, a friend group's chat in the middle, who's online on the right](public/shots/hoffle-cozy-theme-1280.webp)
@@ -20,6 +23,10 @@ Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothi
 | :---: | :---: |
 | ![Hoffle in the Y2K / Windows Live Messenger theme with "says:" messages, emoticons, winks, handwriting, and nudge button](public/shots/hoffle-msn-messenger-theme-1280.webp)<br>**Y2K / Windows Live Messenger mode** — full alternate layout with working nudges that shake the window, winks, handwriting & sign-in sounds (plus 17+ themes & custom CSS) | ![Hoffle's 3D Living Room with fireplace, couch seating, and shared screen TV](public/help-media/img/oda-gozunden.webp)<br>**3D Living Room & Spaces** — sit on the couch by the fire and share screens onto the TV, plus Cinema, Meadow & Board Hall with 3D spatial audio |
 | ![Hoffle's 3D Tabletop room with battlemap, chairs around the table, and 3D dice tray](public/help-media/img/oda-masa.webp)<br>**Built-in D&D & Tabletop** — 3D tabletop room, 2D battlemaps with tokens & fog of war, 3D physics dice & 5e spell/monster compendium | ![Hoffle's 3D Club room with beat-synced lights, dance floor, and DJ decks](public/help-media/img/oda-kulup.webp)<br>**3D Club, Music Bot & Watch Together** — beat-synced nightclub lights, shared queue, two-deck DJ booth, lyrics & synced YouTube/Reels |
+
+## Come say hi
+
+Questions, ideas, or a screenshot of your server? Post in [Discussions](https://github.com/Coxaexs/Hoffle/discussions). Setup help goes in [Q&A](https://github.com/Coxaexs/Hoffle/discussions/categories/q-a), feature ideas in [Ideas](https://github.com/Coxaexs/Hoffle/discussions/categories/ideas). Found a bug? [Open an issue](https://github.com/Coxaexs/Hoffle/issues/new/choose).
 
 ## Highlights
 
@@ -33,12 +40,24 @@ Try it live at **[chat.hoffle.online](https://chat.hoffle.online)** (free, nothi
 - **End-to-end encrypted DMs**: 1-on-1, self, and group direct messages encrypted on-device with WebCrypto (`ECDH P-256` + `HKDF-SHA256` + `AES-256-GCM`), per-device keys, and verifiable 30-digit safety numbers
 - **Full chat suite**: text, announcement, forum & stage channels, encrypted DMs, threads, replies, reactions, polls, custom emoji/stickers, automod, and filtered search
 
+## How it compares
+
+| | Hoffle | Discord (free) |
+| --- | --- | --- |
+| Screen sharing | 1080p at 60 fps, with sound | 720p at 30 fps |
+| Host it yourself | Yes, with Docker | No |
+| Source code | Open (AGPL-3.0) | Closed |
+| Direct messages | End-to-end encrypted | Not end-to-end encrypted |
+| Phone apps | Not yet; runs in the browser | iOS and Android |
+
+The rest is in [Discord vs Hoffle](https://hoffle.online/vs-discord). For Stoat, Fluxer, Haven, Matrix, Mattermost, Mumble and others, see [self-hosted Discord alternatives compared](docs/alternatives.md).
+
 ## Quick start
 
 You need [Docker](https://docs.docker.com/get-docker/). Then:
 
 ```bash
-git clone https://github.com/Coxaexs/huddle.git hoffle
+git clone https://github.com/Coxaexs/Hoffle.git hoffle
 cd hoffle
 docker compose up -d
 ```

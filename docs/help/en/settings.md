@@ -6,9 +6,9 @@ Click the gear icon (**User Settings**) next to your name in the bottom left. In
 
 Type a keyword (like "notifications" or "password") into **Search settings…** at the top left of the settings window to jump straight to a setting.
 
-## Password & Security
+## My account
 
-![Password & Security](/help-media/img/ayar-guvenlik-hesap.webp)
+![My account](/help-media/img/ayar-guvenlik-hesap.webp)
 
 - **Username:** The name you sign in with. Click **Change username** to update it.
 - **Email:** Optional, used only for password reset links if you forget your password. Enter your address, click **Send code to add email**, and enter the code.
