@@ -224,7 +224,10 @@ impl Shell {
             .when(!ready, |d| d.opacity(0.7))
             .tooltip(ui::tooltip(t(if ready { "header.e2eeActiveTitle" } else { "header.e2eePendingTitle" })))
             .child(ui::icon(if ready { "lock" } else { "lock-open" }, 11., Theme::muted()).group_hover("dm-e2ee-badge", |s| s.text_color(Theme::ink())))
-            .child(t(if ready { "header.e2eeActive" } else { "header.e2eePending" }))
+            .child({
+                let (color, size, weight) = e2ee_label_look();
+                div().text_size(px(size)).text_color(rgb(color)).font_weight(weight).child(t(if ready { "header.e2eeActive" } else { "header.e2eePending" }))
+            })
             .when(needs_restore, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(rgb(0xfbbf24))))
             .on_click(cx.listener(move |this, _, _, cx| this.open_e2ee_dialog(channel.clone(), cx)));
         Some(pill.into_any_element())
@@ -235,7 +238,8 @@ impl Shell {
         let Some(bundle) = self.prompts.e2ee.as_ref().and_then(|e| e.bundles.get(channel)) else { return px(0.) };
         let key = if bundle.ready { "header.e2eeActive" } else { "header.e2eePending" };
         let dot = if self.prompts.e2ee.as_ref().and_then(|e| e.status.as_ref()).is_some_and(|s| s.has_backup && !s.matches_this_device) { 10. } else { 0. };
-        px(8. + 8. + 11. + 4. + dot) + ui::text_width(window, &t(key), FontWeight::MEDIUM, 12.)
+        let (_, size, weight) = e2ee_label_look();
+        px(8. + 8. + 11. + 4. + dot) + ui::text_width(window, &t(key), weight, size)
     }
 
     fn e2ee_input(&self, at: Where) -> Option<Entity<TextInput>> {
@@ -631,5 +635,15 @@ impl Shell {
             section = section.child(div().mt(px(8.)).text_size(px(13.)).line_height(px(19.5)).text_color(rgb(0x34d399)).child(ok.clone()));
         }
         vec![section.into_any_element()]
+    }
+}
+
+/// The badge's words take `.channel-heading span`'s look (colour, size, weight), which differs by the
+/// theme's base.
+fn e2ee_label_look() -> (u32, f32, FontWeight) {
+    match crate::theme::active_base().as_str() {
+        "light" => (0x5c6370, 11., FontWeight::MEDIUM),
+        "legacy" | "dark" => (0xaaa6b3, 11., FontWeight::MEDIUM),
+        _ => (0x5a5275, 10., FontWeight::EXTRA_BOLD),
     }
 }

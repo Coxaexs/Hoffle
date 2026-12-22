@@ -69,7 +69,7 @@ impl Shell {
         // and right, no corners and no shadow.
         // HOFFLE_DEV_DROP_OVERLAY=1 draws it without a drag, to look at.
         let dropping = (self.file_drag && cx.has_active_drag()) || (self.channel_id.is_some() && std::env::var_os("HOFFLE_DEV_DROP_OVERLAY").is_some());
-        div().flex_1().min_w_0().h_full().flex().flex_col().child(
+        div().flex_1().min_w_0().h_full().flex().flex_col().when(crate::theme::linen(), |d| d.p(px(10.))).child(
         div()
             .relative()
             .flex_1()
@@ -97,6 +97,7 @@ impl Shell {
             .border_l_1()
             .border_r_1()
             .border_color(Theme::line())
+            .when(crate::theme::linen(), |d| d.rounded(px(12.)).border_b_1())
             .overflow_hidden()
             .child(self.render_header(window, cx))
             .children(self.channel_id.clone().filter(|_| self.home).and_then(|c| self.render_dm_call_panel(&c, cx)))
@@ -279,6 +280,7 @@ impl Shell {
             .border_color(Theme::line())
             .when(ts, |d| d.pl(px(2.)).pr(px(4.)).bg(gpui::rgb(0xece9d8)).border_color(gpui::rgb(0x919b9c)))
             // zombie.css `.chat-header`: no hairline, hazard tape in its place.
+            .when(crate::theme::linen(), |d| d.border_color(gpui::transparent_black()))
             .when(zombie, |d| d.border_color(gpui::transparent_black()).child(crate::theme::hazard_tape()))
             .when(crate::theme::active_theme() == "dark-academia", |d| d.border_color(gpui::transparent_black()).child(crate::theme::gilt_rule()))
             .when(crate::theme::active_theme() == "minecraft", |d| d.border_b(px(3.)).border_color(gpui::black()).child(crate::theme::mc_header(2400.)))
@@ -286,7 +288,7 @@ impl Shell {
             .items_center()
             .gap(px(11.))
             // `.big-hash`: #a39fa7 (#747f8d under light).
-            .when(!ts, |d| d.child(icon(kind_icon, 20., if crate::theme::active_base() == "light" { gpui::rgb(0x747f8d) } else { gpui::rgb(0xa39fa7) })))
+            .when(!ts && !crate::theme::linen(), |d| d.child(icon(kind_icon, 20., if crate::theme::active_base() == "light" { gpui::rgb(0x747f8d) } else { gpui::rgb(0xa39fa7) })))
             .child(
                 div()
                     .relative()
@@ -1776,11 +1778,12 @@ impl Shell {
                     .pr(px(6.))
                     .py(px(5.))
                     .rounded(px(if msn { 3. } else if wa { 0. } else { crate::theme::composer_look().1 }))
-                    .bg(if wa { gpui::Hsla::from(gpui::black()) } else { crate::theme::glass("composer").unwrap_or(Theme::card()).into() })
+                    .bg(if wa { gpui::Hsla::from(gpui::black()) } else { crate::theme::composer_bg().unwrap_or(Theme::card()).into() })
                     .border_1()
+                    .when(crate::theme::active_theme() == "minecraft", |d| d.border_2())
                     .border_color(if wa { gpui::Hsla::from(gpui::rgb(0x0a0a10)) } else { crate::theme::composer_look().0.into() })
                     .shadow(vec![gpui::BoxShadow {
-                        color: gpui::hsla(0., 0., 0., if msn { 0. } else { 0.28 }),
+                        color: gpui::hsla(0., 0., 0., if msn || crate::theme::linen() || crate::theme::retro_skin() == Some("teamspeak") { 0. } else { 0.28 }),
                         offset: gpui::point(px(0.), px(4.)),
                         blur_radius: px(20.),
                         spread_radius: px(0.),
@@ -1828,7 +1831,7 @@ impl Shell {
                             .id("send")
                             .size(px(32.))
                             .rounded(px(if wa { 0. } else { 12. }))
-                            .bg(if wa { gpui::Hsla::from(gpui::rgb(0x00e800)) } else { Theme::send().into() })
+                            .bg(if wa { gpui::Hsla::from(gpui::rgb(0x4a4a5c)) } else { Theme::send().into() })
                             .flex()
                             .items_center()
                             .justify_center()

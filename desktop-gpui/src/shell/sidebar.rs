@@ -36,8 +36,9 @@ impl Shell {
             .border_color(Theme::line())
             // msn.css `.space-header`: the sky gradient, "PUBLIC SPACE" over the name.
             .when(crate::theme::retro_skin() == Some("msn"), |d| {
-                d.border_color(rgb(0x9ab8e0)).bg(linear_gradient(180., linear_color_stop(rgb(0xe9f2fc), 0.), linear_color_stop(rgb(0xbcd4f1), 1.))).child(
-                    div().absolute().top(px(5.)).left(px(16.)).text_size(px(11.)).line_height(px(13.)).text_color(rgb(0x595959)).font_family("Tahoma").child(t(if server.is_public { "sidebar.publicSpace" } else { "sidebar.privateSpace" })),
+                let (edge, top, bottom) = if crate::theme::msn_dark() { (0x2c4675, 0x1d3563, 0x122448) } else { (0x9ab8e0, 0xe9f2fc, 0xbcd4f1) };
+                d.border_color(rgb(edge)).bg(linear_gradient(180., linear_color_stop(rgb(top), 0.), linear_color_stop(rgb(bottom), 1.))).child(
+                    div().absolute().top(px(5.)).left(px(16.)).text_size(px(11.)).line_height(px(13.)).text_color(rgb(if crate::theme::msn_dark() { 0x9fb2d4 } else { 0x595959 })).font_family("Tahoma").child(t(if server.is_public { "sidebar.publicSpace" } else { "sidebar.privateSpace" })),
                 )
             })
             .child(
@@ -61,7 +62,7 @@ impl Shell {
                             .text_size(px(if crate::theme::retro_skin() == Some("msn") { 14. } else { 15. }))
                             .line_height(px(18.))
                             .font_weight(FontWeight::BOLD)
-                            .text_color(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(rgb(0x000000)) } else { Theme::ink().into() }),
+                            .text_color(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(rgb(if crate::theme::msn_dark() { 0xe6eefc } else { 0x000000 })) } else { Theme::ink().into() }),
                         if crate::theme::retro_skin() == Some("winamp") { format!("Playlist: {}", server.name) } else { server.name.clone() },
                         true,
                     ))
@@ -137,7 +138,7 @@ impl Shell {
                     .line_height(px(18.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(Theme::muted())
-                    .child(crate::theme::label(t("sidebar.channels")))
+                    .child(crate::theme::label(if crate::theme::retro_skin() == Some("winamp") { format!("--- {}", t("sidebar.channels")) } else { t("sidebar.channels").to_string() }))
                     // `.section-actions`: add a category, and the five-kind "+".
                     .when(manage, |d| {
                         let soft = rgb(0xa09ca4);
@@ -445,9 +446,11 @@ impl Shell {
             })
             // msn.css `.channel`: 2px corners, 12px black; the open one in the selection gradient.
             .when(crate::theme::retro_skin() == Some("msn"), |d| {
-                d.rounded(px(2.)).h(px(22.)).px(px(6.)).mx(px(0.)).gap(px(6.)).font_family("Tahoma").text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::NORMAL).text_color(gpui::black()).border_1().border_color(gpui::transparent_black())
+                d.rounded(px(2.)).font_family("Tahoma").text_color(gpui::black()).border_1().border_color(gpui::transparent_black())
                     .when(selected, |d| d.bg(linear_gradient(180., linear_color_stop(rgb(0xdcebfc), 0.), linear_color_stop(rgb(0xc1dbfa), 1.))).border_color(rgb(0x7da2ce)).font_weight(FontWeight::SEMIBOLD))
                     .hover(|s| s.bg(linear_gradient(180., linear_color_stop(rgb(0xf2f8fe), 0.), linear_color_stop(rgb(0xd9ebfc), 1.))).border_color(rgb(0xb8d6fb)))
+                    .when(crate::theme::msn_dark(), |d| d.text_color(rgb(0xe6eefc)).hover(|s| s.bg(rgb(0x16294d)).border_color(rgb(0x2c4675)))
+                        .when(selected, |d| d.bg(linear_gradient(180., linear_color_stop(rgb(0x1d3c74), 0.), linear_color_stop(rgb(0x173060), 1.))).border_color(rgb(0x4c9dff))))
             })
             // Winamp's playlist lines: 19px, green, the open one in selection blue.
             .when(wa, |d| {
@@ -534,7 +537,12 @@ impl Shell {
                     this.open_notify_menu(super::notify_menu::NotifyTarget::Channel(id.clone()), e.position, cx);
                 })
             })
-            .child(icon(channel.icon(), 16., if connected { Theme::mint() } else { Theme::quiet() }))
+            // Winamp's playlist numbers the voice rooms too.
+            .when(crate::theme::retro_skin() == Some("winamp"), |d| {
+                let track = WA_TRACK.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 2;
+                d.h(px(19.)).px(px(8.)).mx(px(0.)).rounded(px(0.)).gap(px(5.)).text_size(px(12.)).font_weight(FontWeight::NORMAL).text_color(rgb(0x00e800)).child(format!("{track}."))
+            })
+            .child(icon(channel.icon(), if crate::theme::retro_skin() == Some("winamp") { 12. } else { 16. }, if connected { Theme::mint() } else { Theme::quiet() }))
             .child(div().flex_1().min_w_0().truncate().when(connected, |d| d.text_color(Theme::lavender_light())).child(channel.name.clone()))
             .when(connected, |d| {
                 d.child(
@@ -574,6 +582,16 @@ impl Shell {
                 })
             })
             .on_click(cx.listener(move |this, _, window, cx| this.open_stage(id.clone(), window, cx)));
+        // The retro skins draw voice rooms as lines of their channel list, like the text channels.
+        let row = match crate::theme::retro_skin() {
+            Some("teamspeak") => row.h(px(20.)).px(px(4.)).mx(px(0.)).rounded(px(0.)).gap(px(5.)).font_family("Tahoma").text_size(px(11.)).line_height(px(18.)).font_weight(FontWeight::NORMAL).text_color(gpui::black()),
+            Some("msn") => row.h(px(22.)).px(px(6.)).mx(px(0.)).rounded(px(2.)).gap(px(6.)).font_family("Tahoma").text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::NORMAL).text_color(if crate::theme::msn_dark() { rgb(0xe6eefc) } else { rgb(0x000000) }),
+            Some("winamp") => {
+                let track = WA_TRACK.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 2;
+                row.h(px(19.)).px(px(8.)).mx(px(0.)).rounded(px(0.)).gap(px(5.)).text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::NORMAL).text_color(rgb(0x00e800)).child(div().absolute().left(px(8.)).child(format!("{track}."))).pl(px(24.))
+            }
+            _ => row,
+        };
         let row = self.arrangeable(row, channel, cx);
 
         if connected {
@@ -792,10 +810,14 @@ impl Shell {
             .px(px(10.))
             .py(px(6.))
             .rounded(px(if matches!(crate::theme::retro_skin(), Some("teamspeak" | "msn")) { 0. } else { 16. }))
-            .bg(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(gpui::rgba(0xffffff66)) } else { Theme::card().into() })
+            .bg(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(gpui::rgba(if crate::theme::msn_dark() { 0x00000033 } else { 0xffffff66 })) } else { Theme::card().into() })
             .border_1()
             .border_color(if crate::theme::retro_skin() == Some("msn") { gpui::Hsla::from(gpui::rgba(0x00000000)) } else { Theme::line().into() })
-            .when(crate::theme::retro_skin() != Some("msn"), |d| d.shadow(card_shadow()))
+            .when(crate::theme::retro_skin() != Some("msn") && !crate::theme::linen(), |d| d.shadow(card_shadow()))
+            // linen.css `.discord-user-footer`: the foot of the channel card, behind a hairline.
+            .when(crate::theme::linen() && self.strip_side().is_empty(), |d| {
+                d.bottom(px(11.)).left(px(61.)).w(px(238.)).bg(Theme::panel()).border_0().border_t_1().rounded(px(0.)).rounded_bl(px(11.)).rounded_br(px(11.))
+            })
             .flex()
             .items_center()
             .gap(px(8.))
@@ -1160,4 +1182,6 @@ pub(super) fn sidebar_frame() -> gpui::Div {
         .border_t_1()
         .border_l_1()
         .border_color(Theme::line())
+        // linen.css: a card of its own, 10px off the top and bottom.
+        .when(crate::theme::linen(), |d| d.h_auto().my(px(10.)).rounded(px(12.)).border_1())
 }

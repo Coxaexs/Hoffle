@@ -205,10 +205,6 @@ mod mac {
                 if std::env::var_os("HOFFLE_DEV_MUTED").is_some() && msg_send![view, respondsToSelector: sel!(_setPageMuted:)] {
                     let _: () = msg_send![view, _setPageMuted: 1u64];
                 }
-                // Test windows sit behind the owner's: keep the page running there (rAF stops in a covered window).
-                if std::env::var_os("HOFFLE_DEV_MUTED").is_some() && msg_send![view, respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)] {
-                    let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: NO];
-                }
                 let _: () = msg_send![parent, addSubview: view];
                 let url: id = msg_send![class!(NSURL), URLWithString: NSString::alloc(nil).init_str(base)];
                 match html {
@@ -587,18 +583,13 @@ var dir={dir}, swf={swf}, muted={muted};
 window.RufflePlayer={{config:{{publicPath:dir,polyfills:false,autoplay:"on",unmuteOverlay:"hidden",splashScreen:false,wmode:"transparent",backgroundColor:null,letterbox:"off",contextMenu:"off",showSwfDownload:false,warnOnUnsupportedContent:false,allowNetworking:"none",openUrlMode:"deny",allowScriptAccess:false,logLevel:"error"}}}};
 function say(m){{ try{{ webkit.messageHandlers.hoffle.postMessage(m); }}catch(e){{}} }}
 function done(e){{ say("done"+(e?":"+e:"")); }}
-window.onerror=function(m){{say("log:"+m)}};
-say("log:start "+dir);
-["log","warn","error"].forEach(function(k){{console[k]=function(){{say("log:"+k+" "+Array.prototype.join.call(arguments," "))}}}});
-window.onunhandledrejection=function(e){{say("log:rejected "+e.reason)}};
 var tag=document.createElement("script"); tag.src=dir+"ruffle.js";
 tag.onload=function(){{
-  say("log:loaded "+innerWidth+"x"+innerHeight);
   var src=window.RufflePlayer.newest&&window.RufflePlayer.newest(); if(!src){{done("noplayer");return;}}
   var p=src.createPlayer(); p.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%"; document.body.appendChild(p);
-  p.addEventListener("loadedmetadata",function(){{ var m=p.ruffle().metadata; var secs=m&&m.frameRate>0?m.numFrames/m.frameRate:8; say("log:meta "+secs); setTimeout(done,(Math.min(Math.max(secs,2),18))*1000+400); }});
-  var n=0, iv=setInterval(function(){{ var a=p.ruffle(); say("log:state "+a.readyState+" "+(p.shadowRoot?p.shadowRoot.textContent.replace(/\s+/g," ").slice(-300):"-")+" fetched "+performance.getEntriesByType("resource").map(function(e){{return e.name.split("/").pop()}}).join(",")); if(++n>4)clearInterval(iv); }},2000);
-  p.ruffle().load({{url:swf,volume:muted?0:1}}).then(function(){{say("log:swf ok")}}).catch(function(e){{done("load "+e)}});
+  p.addEventListener("loadedmetadata",function(){{ var m=p.ruffle().metadata; var secs=m&&m.frameRate>0?m.numFrames/m.frameRate:8; say("meta "+secs); setTimeout(done,(Math.min(Math.max(secs,2),18))*1000+400); }});
+  /*DBG*/setInterval(function(){{ say("state "+p.ruffle().readyState+" vis="+document.visibilityState+" "+performance.getEntriesByType("resource").map(function(e){{return e.name.split("/").pop().slice(-12)+":"+Math.round(e.duration)}}).join(",")) }},5000);
+  p.ruffle().load({{url:swf,volume:muted?0:1}}).catch(function(e){{done("load "+e)}});
 }};
 tag.onerror=function(){{done("script")}}; document.head.appendChild(tag);
 </script></body></html>"#,

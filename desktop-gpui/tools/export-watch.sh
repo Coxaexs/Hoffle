@@ -167,6 +167,7 @@ const styles = fetch("/hangout/", { credentials: "include" })
   const root = document.getElementById("root")!;
   Object.assign(root.style, { position: "absolute", left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px` });
 };
+window.addEventListener("keydown", (event) => { if (event.key === "Escape") post({ t: "escape" }); });
 window.addEventListener("error", (event) => post({ t: "error", message: String(event.message) }));
 // Drawn once the styles are in, so nothing transitions from the default look.
 void Promise.race([styles, new Promise((resolve) => setTimeout(resolve, 4000))]).then(() => createRoot(document.getElementById("root")!).render(h(Bridge)));

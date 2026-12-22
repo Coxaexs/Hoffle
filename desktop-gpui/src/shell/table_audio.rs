@@ -321,7 +321,7 @@ impl Shell {
         let (mx, my) = place(ta.me);
         let spots: Vec<(f32, f32)> = seats.iter().map(|s| place(s.1)).collect();
         let line_color = lavender.opacity(if ta.on { 0.55 } else { 0.22 });
-        let grid_color: Hsla = Hsla::from(Theme::line()).opacity(0.55 * Hsla::from(Theme::line()).a);
+        let grid_color: Hsla = Hsla::from(Theme::line()).opacity(0.55);
         let drawing = gpui::canvas(
             |_, _, _| {},
             move |b, _, window, _| {

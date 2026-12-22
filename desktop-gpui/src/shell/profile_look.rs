@@ -514,7 +514,9 @@ pub(super) fn paint_flow_edge(bounds: gpui::Bounds<gpui::Pixels>, stops: &[(Rgba
 /// The web blends them (overlay, colour dodge); here they are thin washes of the same colours.
 /// The tilt itself is a 3D transform, which GPUI does not have.
 pub(super) fn paint_sheen(bounds: gpui::Bounds<gpui::Pixels>, foil: bool, glare: bool, window: &mut gpui::Window) {
-    let mouse = window.mouse_position();
+    // HOFFLE_DEV_POINT=<x>,<y>: the pointer as fractions of the card, for screenshots.
+    let dev = std::env::var("HOFFLE_DEV_POINT").ok().and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))));
+    let mouse = dev.map_or_else(|| window.mouse_position(), |(x, y)| gpui::point(bounds.origin.x + bounds.size.width * x, bounds.origin.y + bounds.size.height * y));
     let over = bounds.contains(&mouse);
     let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
     if w < 1. || h < 1. {
@@ -533,6 +535,16 @@ pub(super) fn paint_sheen(bounds: gpui::Bounds<gpui::Pixels>, foil: bool, glare:
             // background-size 260%, placed like background-position.
             let (bw, bh) = (w * 2.6, h * 2.6);
             let _ = window.paint_image(at((w - bw) * fx, (h - bh) * fy, bw, bh), gpui::Corners::default(), sheen_picture(true, over), 0, false);
+            // The three tiled specks.
+            let lit = if over { 0.42 } else { 0.24 };
+            for (tile, x, y, r) in [(46., 0.2, 0.3, 0.8), (38., 0.7, 0.6, 0.8), (58., 0.4, 0.8, 1.1)] {
+                for col in 0..(w / tile).ceil() as usize {
+                    for row in 0..(h / tile).ceil() as usize {
+                        let dot = at((col as f32 + x) * tile - r, (row as f32 + y) * tile - r, 2. * r, 2. * r);
+                        window.paint_quad(gpui::fill(dot, gpui::white().opacity(lit * 1.6)).corner_radii(px(r)));
+                    }
+                }
+            }
             if !over {
                 window.request_animation_frame();
             }
@@ -575,7 +587,7 @@ fn sheen_picture(foil: bool, strong: bool) -> std::sync::Arc<gpui::RenderImage> 
             let a = if d < 0.5 { 0.14 - 0.2 * d } else { (0.04 * (1. - d) * 2.).max(0.) };
             [255., 255., 255., a]
         };
-        [make(&stripes(0.16)), make(&stripes(0.28)), make(&spot)]
+        [make(&stripes(0.24)), make(&stripes(0.38)), make(&spot)]
     });
     all[if foil { strong as usize } else { 2 }].clone()
 }

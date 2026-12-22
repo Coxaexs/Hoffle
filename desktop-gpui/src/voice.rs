@@ -207,7 +207,8 @@ async fn measure_quality(room: &Room) {
     use livekit::webrtc::stats::RtcStats;
     let Ok(stats) = room.get_stats().await else { return };
     let (mut jitter, mut n, mut lost, mut got) = (0f64, 0u32, 0i64, 0u64);
-    for s in stats.subscriber_stats.iter() {
+    // With one peer connection for both directions, what arrives is listed with the publisher's.
+    for s in stats.subscriber_stats.iter().chain(stats.publisher_stats.iter()) {
         if let RtcStats::InboundRtp(r) = s {
             if r.stream.kind == "audio" {
                 jitter += r.received.jitter * 1000.;

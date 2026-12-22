@@ -19,7 +19,8 @@ pub(super) struct Dice {
     /// When the page was first laid over its area: the roll waits for that, or the dice
     /// would size their table to the page's first (wrong) size and land at its edge.
     placed: Option<std::time::Instant>,
-    last_seed: Option<String>,
+    /// Seed and whether it was masked: a secret roll arrives blank, then again with its faces.
+    last_seed: Option<(String, bool)>,
     /// Eco Mode's badge: the roll's expression and total.
     pub eco: Option<(String, String)>,
     pub eco_seq: u64,
@@ -35,7 +36,8 @@ impl Shell {
         {
             return;
         }
-        let seed = roll.get("animationSeed").and_then(Value::as_str).map(String::from);
+        let masked = roll.get("masked").and_then(Value::as_bool).unwrap_or(false);
+        let seed = roll.get("animationSeed").and_then(Value::as_str).map(|s| (s.to_string(), masked));
         if seed.is_some() && seed == self.dice.last_seed {
             return;
         }
@@ -68,14 +70,14 @@ impl Shell {
         }
         self.dice.pending = Some(roll.clone());
         self.dice.showing = true;
-        // HOFFLE_DEV_DICE_SHOT=<png>: the overlay's own picture 2.5 s in.
+        // HOFFLE_DEV_DICE_SHOT=<png>: the overlay's own picture 2.5 s in (needs a shown window: WebKit
+        // runs no animation frames in the hidden one GPUI_SNAPSHOT makes).
         if let Ok(path) = std::env::var("HOFFLE_DEV_DICE_SHOT") {
             cx.spawn(async move |this, cx| {
                 let ms = std::env::var("HOFFLE_DEV_DICE_SHOT_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(2500);
                 cx.background_executor().timer(std::time::Duration::from_millis(ms)).await;
                 this.update(cx, |this, _| {
                     if let Some(view) = &this.dice.view {
-                        view.eval_with("(()=>{const c=document.querySelector('canvas'),h=document.querySelector('.dice-box-canvas'),o=document.querySelector('.dice-result-overlay');return ['vis',document.visibilityState,'win',innerWidth,innerHeight,'host',h&&h.clientWidth,h&&h.clientHeight,'canvas',c&&c.width,c&&c.height,'result',o&&o.innerText].join(' ')})()", |r| eprintln!("DICEDBG {r}"));
                         view.snapshot(&path);
                     }
                 })

@@ -874,13 +874,15 @@ impl Shell {
 impl Shell {
     /// The contact list (msn.css `.member-panel`): "Online (1)" and "Not Online (2)" groups, each a 16px buddy icon and a name.
     pub(in crate::shell) fn msn_contacts(&self, online: &[&crate::model::Member], offline: &[&crate::model::Member], cx: &mut Context<Self>) -> AnyElement {
-        let title = |text: String| {
+        let dark = crate::theme::msn_dark();
+        let pick = move |light: u32, night: u32| rgb(if dark { night } else { light });
+        let title = move |text: String| {
             // The web shows "Online (1)" where the shared label says "Online — 1".
             let text = match text.rsplit_once(" — ") {
                 Some((name, n)) => format!("{name} ({n})"),
                 None => text,
             };
-            div().flex_none().h(px(20.)).px(px(2.)).pt(px(3.)).flex().items_center().gap(px(6.)).font_weight(FontWeight::BOLD).text_size(px(12.)).text_color(rgb(0x1b4a92)).child(div().text_size(px(8.)).child("▼")).child(text)
+            div().flex_none().h(px(20.)).px(px(2.)).pt(px(3.)).flex().items_center().gap(px(6.)).font_weight(FontWeight::BOLD).text_size(px(12.)).text_color(pick(0x1b4a92, 0x8cc0ff)).child(div().text_size(px(8.)).child("▼")).child(text)
         };
         let buddy = |on: bool| {
             let c = if on { rgb(0x3aa845) } else { rgb(0x9aa0a8) };
@@ -905,19 +907,19 @@ impl Shell {
                 .flex()
                 .items_center()
                 .cursor_pointer()
-                .hover(|s| s.bg(rgb(0xe6eefb)))
+                .hover(|s| s.bg(pick(0xe6eefb, 0x16294d)))
                 .font_family(FONT)
                 .text_size(px(12.))
                 .on_click(cx.listener(move |this, _, window, cx| this.open_profile(&id, s2.get(), window, cx)))
                 .child(buddy(on))
-                .child(div().truncate().text_color(if on { rgb(0x000000) } else { rgb(0x777777) }).child(m.name().to_string()))
-                .when(!line.is_empty(), |d| d.child(div().truncate().text_color(rgb(0x777777)).child(line)))
+                .child(div().truncate().text_color(if on { pick(0x000000, 0xe6eefc) } else { pick(0x777777, 0x7f93bb) }).child(m.name().to_string()))
+                .when(!line.is_empty(), |d| d.child(div().truncate().text_color(pick(0x777777, 0x7f93bb)).child(line)))
         };
         let mut list = div().id("msn-contacts").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().child(title(crate::i18n::tv("members.online", &[("count", &online.len().to_string())])));
         for m in online {
             list = list.child(row(m, true, cx));
         }
-        list = list.child(div().flex_none().h(px(8.))).child(title(crate::i18n::tv("members.offline", &[("count", &offline.len().to_string())])));
+        list = list.child(div().flex_none().h(px(8.))).child(title(crate::i18n::tv("members.msnOffline", &[("count", &offline.len().to_string())])));
         for m in offline {
             list = list.child(row(m, false, cx));
         }
@@ -930,8 +932,8 @@ impl Shell {
             .pt(px(8.))
             .px(px(10.))
             .border_l_1()
-            .border_color(rgb(LINE))
-            .bg(linear_gradient(180., linear_color_stop(rgb(0xffffff), 0.), linear_color_stop(rgb(0xdde6f7), 1.)))
+            .border_color(pick(LINE, 0x2c4675))
+            .bg(linear_gradient(180., linear_color_stop(pick(0xffffff, 0x101d36), 0.), linear_color_stop(pick(0xdde6f7, 0x0b1426), 1.)))
             .child(list)
             .into_any_element()
     }
@@ -1453,7 +1455,7 @@ impl Shell {
         *WINK.lock().unwrap() = Some((emoji, Instant::now()));
         *WINK_REQ.lock().unwrap() = Some(id);
         cx.spawn(async move |this, cx| {
-            for _ in 0..400 {
+            for _ in 0..1600 {
                 cx.background_executor().timer(Duration::from_millis(50)).await;
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     break;
@@ -1474,14 +1476,6 @@ impl Shell {
             let ruffle = self.client.absolute("/hangout/ruffle/");
             let swf = self.client.absolute(&format!("/hangout/winks/{id}.swf"));
             if let Some(view) = crate::webview::wink_overlay(window, &ruffle, &swf, std::env::var_os("HOFFLE_DEV_MUTED").is_some()) {
-                // HOFFLE_DEV_MSN_WINK_SHOT=<png>: the view's own picture 3 s in (the window snapshot lacks web views).
-                if let Ok(path) = std::env::var("HOFFLE_DEV_MSN_WINK_SHOT") {
-                    cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(Duration::from_secs(3)).await;
-                        this.update(cx, |_, _| WINK_VIEW.with(|v| if let Some((view, _)) = v.borrow().as_ref() { view.snapshot(&path) })).ok();
-                    })
-                    .detach();
-                }
                 WINK_VIEW.with(|v| *v.borrow_mut() = Some((view, Instant::now())));
                 *WINK.lock().unwrap() = None;
             }
@@ -1490,8 +1484,23 @@ impl Shell {
             let mut slot = v.borrow_mut();
             let Some((view, at)) = slot.as_mut() else { return false };
             let got = view.messages();
-            if std::env::var_os("HOFFLE_DEV_MSN_WINK").is_some() { for m in &got { eprintln!("wink: {m}"); } }
-            let over = got.iter().any(|m| m.starts_with("done")) || at.elapsed() > Duration::from_secs(20);
+            // HOFFLE_DEV_MSN_WINK_SHOT=<png>: the view's own picture 1.5 s into the movie (the window
+            // snapshot has no web views).
+            if std::env::var_os("HOFFLE_DEV_MSN_WINK").is_some() {
+                for m in &got {
+                    eprintln!("wink: {m}");
+                }
+            }
+            if got.iter().any(|m| m.starts_with("meta"))
+                && let Ok(path) = std::env::var("HOFFLE_DEV_MSN_WINK_SHOT")
+            {
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(Duration::from_millis(1500)).await;
+                    this.update(cx, |_, _| WINK_VIEW.with(|v| if let Some((view, _)) = v.borrow().as_ref() { view.snapshot(&path) })).ok();
+                })
+                .detach();
+            }
+            let over = got.iter().any(|m| m.starts_with("done")) || at.elapsed() > Duration::from_secs(if std::env::var_os("HOFFLE_DEV_MSN_WINK").is_some() { 80 } else { 20 });
             if over {
                 *slot = None;
                 return false;

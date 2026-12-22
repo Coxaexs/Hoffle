@@ -86,6 +86,7 @@ impl Shell {
             .border_t_1()
             .when(self.layout_text("members", "right") == "left", |d| d.border_r_1())
             .when(self.layout_text("members", "right") != "left", |d| d.border_l_1())
+            .when(crate::theme::linen(), |d| d.h_auto().my(px(10.)).rounded(px(12.)).border_1().when(self.layout_text("members", "right") == "left", |d| d.ml(px(10.))).when(self.layout_text("members", "right") != "left", |d| d.mr(px(10.))))
             .border_color(Theme::line())
             .pt(px(20.))
             .px(px(14.))
@@ -994,6 +995,10 @@ impl gpui::Render for Shell {
                         _ => "grid",
                     };
                 }
+            }
+            // HOFFLE_DEV_REGION_PROMPT=<channel id>: that room's voice server question.
+            if let Ok(room) = std::env::var("HOFFLE_DEV_REGION_PROMPT") {
+                self.prompt_channel_region(room, window, cx);
             }
             // HOFFLE_DEV_CHANMENU=<channel id>,x,y
             if let Ok(spec) = std::env::var("HOFFLE_DEV_CHANMENU") {

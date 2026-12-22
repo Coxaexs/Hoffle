@@ -29,6 +29,7 @@ pub(super) struct Stage {
     pub full: bool,
     composer: Entity<TextArea>,
     _sub: Subscription,
+    full_keys: gpui::FocusHandle,
 }
 
 impl Shell {
@@ -78,7 +79,7 @@ impl Shell {
         if !self.messages.contains_key(&channel_id) {
             self.fetch_messages(channel_id.clone(), None, cx);
         }
-        self.stage = Some(Stage { channel_id, chat_open: true, view: "grid", focused: None, hidden: Default::default(), theater: theater_saved(), full: false, composer, _sub: sub });
+        self.stage = Some(Stage { channel_id, chat_open: true, view: "grid", focused: None, hidden: Default::default(), theater: theater_saved(), full: false, full_keys: cx.focus_handle(), composer, _sub: sub });
         cx.notify();
     }
 
@@ -1104,7 +1105,7 @@ impl Shell {
             "table",
             button("sb-settings", "sliders-horizontal")
                 .when(self.table_audio_on(), |d| d.bg(Theme::lavender_muted()).border_color(Hsla::from(Theme::lavender()).opacity(0.35)))
-                .tooltip(ui::tooltip(t("tableAudio.spatialAudio")))
+                .tooltip(ui::tooltip(t("voiceStage.table")))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_table_audio(cx)))
                 .into_any_element(),
         ));
@@ -1786,7 +1787,7 @@ impl Shell {
     }
 
     /// The focused picture over the whole window (`.voice-focus-main.window-full`).
-    pub(super) fn render_stage_full(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn render_stage_full(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let stage = self.stage.as_ref().filter(|s| s.full)?;
         let key = stage.focused.clone()?;
         let watch_on = self.watch_on_stage();
@@ -1796,6 +1797,10 @@ impl Shell {
         let people: Vec<VoiceParticipant> = self.rooms.get(&stage.channel_id).cloned().unwrap_or_default();
         let size = window.viewport_size();
         let (w, h) = (f32::from(size.width), f32::from(size.height));
-        Some(div().id("stage-full").absolute().top_0().left_0().size_full().bg(gpui::black()).occlude().child(self.focus_main(&key, &people, w, h, true, cx)).into_any_element())
+        // With nothing focused a key press reaches no handler: Escape needs a place to arrive.
+        if window.focused(cx).is_none() {
+            window.focus(&stage.full_keys);
+        }
+        Some(div().id("stage-full").track_focus(&stage.full_keys).absolute().top_0().left_0().size_full().bg(gpui::black()).occlude().child(self.focus_main(&key, &people, w, h, true, cx)).into_any_element())
     }
 }

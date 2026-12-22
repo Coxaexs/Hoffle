@@ -140,11 +140,50 @@ pub fn glass(area: &str) -> Option<Rgba> {
 /// The composer box's border colour and corner radius: the web's own for the backdrop themes,
 /// Hoffle's lavender hairline and 16px corners otherwise.
 pub fn composer_look() -> (Rgba, f32) {
+    let radius = Theme::radius();
     match active_theme().as_str() {
+        "cozy" => (rgba(0xa78bfa24), radius),
         "matrix" => (rgba(0x00ff664d), 4.),
-        "star-wars" => (rgba(0x7fd8ff38), 16.),
-        _ => (rgba(0xa78bfa24), 16.),
+        "star-wars" => (rgba(0x7fd8ff38), radius),
+        "cyberpunk" => (rgba(0x00f0ff73), 0.),
+        "dark-academia" => (rgba(0xc9a45c61), radius),
+        "minecraft" => (rgb(0xa0a0a0), 0.),
+        "vampire" => (rgba(0xc8102e47), radius),
+        "zombie" => (rgba(0x9ad53b42), radius),
+        "sunset" => (rgba(0xffaa782e), radius),
+        "teamspeak" => (rgb(0x7f9db9), 0.),
+        "midnight" | "legacy" => (rgba(0x00000000), radius.min(6.)),
+        // A pill with a strong hairline.
+        "linen" => (rgba(0x1f1e1d47), 26.),
+        "linen-dark" => (rgba(0xdedcd14d), 26.),
+        _ => (Theme::line(), radius),
     }
+}
+
+/// The composer box's fill where the theme sets its own.
+pub fn composer_bg() -> Option<Rgba> {
+    match active_theme().as_str() {
+        "matrix" | "star-wars" => glass("composer"),
+        "cyberpunk" => Some(rgb(0x0c0c14)),
+        "dark-academia" => Some(rgba(0x14100bd9)),
+        "minecraft" => Some(rgba(0x0000009e)),
+        "vampire" => Some(rgba(0x12080be6)),
+        "zombie" => Some(rgba(0x0e120beb)),
+        "sunset" => Some(rgba(0x2e2245d1)),
+        "teamspeak" => Some(rgb(0xffffff)),
+        "midnight" | "legacy" => Some(rgb(0x383a40)),
+        "linen" | "linen-dark" => Some(Theme::chat_bg()),
+        _ => None,
+    }
+}
+
+/// Linen and Linen Dark: the channel list, the conversation and the members are cards on a linen page.
+pub fn linen() -> bool {
+    matches!(active_theme().as_str(), "linen" | "linen-dark")
+}
+
+pub fn msn_dark() -> bool {
+    active_theme() == "msn-dark"
 }
 
 /// The retro skin of the active theme ("winamp", "teamspeak" or "msn", which covers msn-dark too).
@@ -225,7 +264,7 @@ pub fn set_theme(def: &ThemeDef, save: bool) {
     palette.rail_bg = match def.id.as_str() {
         "cyberpunk" => gpui::rgb(0x050508),
         "dark-academia" => gpui::rgb(0x0b0f0c),
-        "linen" => palette.paper,
+        "linen" | "linen-dark" => palette.paper,
         "matrix" => gpui::rgb(0x000602),
         "minecraft" => gpui::rgb(0x3b3b3b),
         "star-wars" => gpui::rgb(0x020309),
@@ -510,6 +549,8 @@ pub fn ui_font() -> &'static str {
         "cyberpunk" => "Rajdhani",
         "minecraft" => "Pixelify Sans",
         "dark-academia" => "EB Garamond",
+        "linen" | "linen-dark" => ".SystemUIFont",
+        "winamp" => "Arial",
         // --ts-font / --msn-font: Tahoma (Segoe UI is not on a Mac).
         "teamspeak" | "msn" | "msn-dark" => "Tahoma",
         _ => "Instrument Sans",
@@ -552,6 +593,8 @@ pub fn text_rules() -> TextRules {
         "zombie" => TextRules { label_upper: true, label_font: Some("Special Elite"), label_color: Some(rgb(0xb8c79c)), title_font: Some("Creepster"), title_color: Some(rgb(0x9ad53b)), ..plain },
         "vampire" => TextRules { label_color: Some(rgb(0xe0566b)), title_font: Some("Pirata One"), title_color: Some(rgb(0xf3e7e7)), ..plain },
         "dark-academia" => TextRules { label_color: Some(rgb(0xb8975a)), title_font: Some("Cormorant Garamond"), title_color: Some(rgb(0xf1e3c2)), ..plain },
+        "linen" | "linen-dark" => TextRules { title_font: Some(".SystemUIFont"), ..plain },
+        "winamp" => TextRules { title_font: Some("Arial"), ..plain },
         "minecraft" => TextRules { label_color: Some(rgb(0xe0e0e0)), title_font: Some("Pixelify Sans"), title_color: Some(rgb(0xffff55)), ..plain },
         _ => plain,
     }
@@ -573,6 +616,19 @@ pub fn topic_rules() -> (bool, Option<&'static str>, Option<Rgba>) {
 pub fn label(text: String) -> gpui::Div {
     use gpui::prelude::*;
     let rules = text_rules();
+    // dark-academia.css `font-variant: small-caps`: the initial stays a capital, the rest are small ones.
+    if active_theme() == "dark-academia" {
+        let mut chars = text.chars();
+        let first: String = chars.next().map(String::from).unwrap_or_default();
+        let rest = crate::i18n::Upper::upper(chars.as_str());
+        return gpui::div()
+            .flex()
+            .items_baseline()
+            .whitespace_nowrap()
+            .when_some(rules.label_color, |d, c| d.text_color(c))
+            .child(gpui::div().text_size(gpui::px(15.)).child(crate::i18n::Upper::upper(&first)))
+            .child(gpui::div().text_size(gpui::px(11.)).child(rest));
+    }
     let text = if rules.label_upper { crate::i18n::Upper::upper(&text) } else { text };
     gpui::div()
         .when_some(rules.label_font, |d, f| d.font_family(f))
@@ -602,6 +658,8 @@ pub fn title_size(server: bool) -> Option<f32> {
         ("zombie", true) => Some(25.),
         ("zombie", false) => Some(28.),
         ("dark-academia", true) => Some(26.),
+        ("linen" | "linen-dark", _) => Some(15.),
+        ("winamp", true) => Some(12.),
         ("dark-academia", false) => Some(28.),
         ("minecraft", true) => Some(21.),
         _ => None,
@@ -622,6 +680,8 @@ pub fn style_title(d: gpui::Div, text: String, server: bool) -> gpui::Div {
         "star-wars" | "cyberpunk" => Some(gpui::FontWeight::BOLD),
         "minecraft" | "dark-academia" => Some(gpui::FontWeight::SEMIBOLD),
         "zombie" | "vampire" | "matrix" => Some(gpui::FontWeight::NORMAL),
+        "linen" | "linen-dark" => Some(gpui::FontWeight::MEDIUM),
+        "winamp" => Some(gpui::FontWeight::BOLD),
         _ => None,
     };
     let d = d
@@ -698,7 +758,9 @@ fn mc_tiles(layers: &[&str], alpha: f32, scale: u32, w: f32, h: f32) -> gpui::Di
     use std::sync::{Arc, Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<String, Arc<gpui::Image>>>> = OnceLock::new();
     let key = format!("{layers:?}-{scale}-{w}-{h}");
-    let img = CACHE.get_or_init(Default::default).lock().unwrap().get(&key).cloned().unwrap_or_else(|| {
+    // Its own statement: the guard must drop before the closure below locks again.
+    let cached = CACHE.get_or_init(Default::default).lock().unwrap().get(&key).cloned();
+    let img = cached.unwrap_or_else(|| {
         let (pw, ph) = ((w as u32) * scale, (h as u32) * scale);
         let mut out = image::RgbaImage::new(pw, ph);
         let texel = 3 * scale;
@@ -752,6 +814,8 @@ pub fn selected_row() -> Option<(gpui::Background, Rgba, f32, Option<Rgba>, f32,
         "zombie" => Some((g(rgb(0x9ad53b), 0.24, rgb(0x9ad53b), 0.03), rgb(0x9ad53b), 3., Some(rgb(0xf0f7e4)), 12., false)),
         "sunset" => Some((g(rgb(0xffa25e), 0.22, rgb(0xff5e62), 0.08), rgb(0xffa25e), 2., None, 12., false)),
         "dark-academia" => Some((g(rgb(0x9b3030), 0.28, rgb(0x9b3030), 0.06), rgb(0x9b3030), 3., None, 12., true)),
+        "linen" => Some((gpui::Background::from(Theme::lavender_soft()), Theme::lavender(), 0., Some(rgb(0x0c447c)), 8., false)),
+        "linen-dark" => Some((gpui::Background::from(Theme::lavender_soft()), Theme::lavender(), 0., Some(rgb(0xe6f1fb)), 8., false)),
         "star-wars" => Some((g(rgb(0x39a7ff), 0.2, rgb(0x39a7ff), 0.04), rgb(0x39a7ff), 0., Some(rgb(0xf2f8ff)), 12., false)),
         "matrix" => Some((gpui::Background::from(Rgba { a: 0.14, ..rgb(0x00ff66) }), rgb(0x00ff66), 2., Some(rgb(0xd8ffe4)), 2., false)),
         _ => None,

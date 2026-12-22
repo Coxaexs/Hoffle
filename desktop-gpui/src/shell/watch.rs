@@ -164,6 +164,10 @@ impl Shell {
                     }
                 }
                 "theater" => self.toggle_theater(cx),
+                // Escape typed while the player has the keyboard.
+                "escape" => {
+                    self.stage_escape(cx);
+                }
                 "region" => {
                     if let Some(id) = m["id"].as_str() {
                         self.switch_voice_region(id.to_string(), cx);
@@ -188,6 +192,7 @@ impl Shell {
             }
             changed = true;
         }
+        self.dev_watch_keys(window, cx);
         // Where the stage put the film's box (none: no player, as a compact copy in the strip has none).
         let spot = self.watch.frame.take().filter(|_| !self.chat_covered());
         let viewers = self.watch.room.as_ref().and_then(|r| self.watch.rooms.get(r)).map(|w| w["viewers"].clone()).unwrap_or(json!([]));
@@ -419,6 +424,23 @@ impl Shell {
                     break;
                 }
             }
+        })
+        .detach();
+    }
+
+    /// Development: HOFFLE_DEV_ESC_AT=<seconds> presses Escape once, that long after the player is up.
+    fn dev_watch_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(wait) = std::env::var("HOFFLE_DEV_ESC_AT").ok().and_then(|v| v.parse::<u64>().ok()) else { return };
+        static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !self.watch.ready || ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs(wait)).await;
+            let state = |s: &Shell| s.stage.as_ref().map(|s| (s.theater, s.full));
+            this.update(cx, |this, _| crate::trace(format!("esc before (theater, full) {:?}", state(this)))).ok();
+            cx.update(|window, cx| window.dispatch_keystroke(gpui::Keystroke::parse("escape").unwrap(), cx)).ok();
+            this.update(cx, |this, _| crate::trace(format!("esc after (theater, full) {:?}", state(this)))).ok();
         })
         .detach();
     }
