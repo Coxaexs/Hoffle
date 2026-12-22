@@ -137,6 +137,12 @@
   font-size: 12px;
   color: #e07a5f;
 }
+.fx-doodle {
+  font-size: 14px;
+  color: #7d5ce6;
+  font-family: "Patrick Hand", system-ui, sans-serif;
+  text-shadow: 1px 1px 0 #f2c14e;
+}
 .fx-msn {
   font-size: 12px;
   color: #3a8de0;

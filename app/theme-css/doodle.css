@@ -1,0 +1,1037 @@
+/* Doodle: loaded only while it is active (app/lib/theme-css.ts).
+   The hand-drawn look of Hoffle's promo art: warm sketchbook paper with a
+   little grain, dark ink outlines around every card, button and avatar,
+   slightly wobbly corners, crayon colours and a soft marker shadow offset
+   down and to the right. Headings, buttons and names are set in Patrick
+   Hand (OFL, self-hosted in public/fonts/patrick-hand). */
+
+@font-face {
+  font-family: "Patrick Hand";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/hangout/fonts/patrick-hand/patrick-hand-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Patrick Hand";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/hangout/fonts/patrick-hand/patrick-hand-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root[data-custom-theme-id="doodle"] {
+  --font-hand: "Patrick Hand", "Comic Neue", "Segoe Print", "Bradley Hand", ui-rounded, system-ui, sans-serif;
+  --font-ui: var(--font-hand);
+  --font-display: var(--font-hand);
+  --ink-line: #2a2238;
+  --doodle-yellow: #f2c14e;
+  --doodle-pink: #e88bb0;
+  --doodle-red: #d9473f;
+  --doodle-green: #5b8a6e;
+  --doodle-blue: #5b8bd9;
+  --doodle-purple: #7d5ce6;
+  --stroke: 2.5px solid var(--ink-line);
+  --stroke-thin: 2px solid var(--ink-line);
+  --marker: 4px 4px 0 rgba(42, 34, 56, 0.14);
+  --marker-sm: 2px 3px 0 rgba(42, 34, 56, 0.16);
+  /* Wobbly corners: big uneven radii read as a hand-drawn box. */
+  --wobble: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --wobble-2: 15px 255px 15px 225px / 225px 15px 255px 15px;
+  --wobble-card: 18px 7px 16px 9px / 9px 16px 7px 18px;
+  --wobble-card-2: 8px 17px 10px 19px / 18px 9px 17px 8px;
+  --blob: 52% 48% 55% 45% / 47% 55% 45% 53%;
+  --sticker: 19px 11px 21px 9px / 11px 20px 10px 19px;
+  --rail-bg: transparent;
+  --surface-2: #f4eddd;
+  --muted-2: #6f6582;
+  --faint: #8b8199;
+  --text: var(--ink);
+  --text-muted: var(--muted);
+  --accent-strong: #6a48d8;
+  --accent-hi: #4b2fae;
+  --accent-ink: #4b2fae;
+  --on-accent: #ffffff;
+  --line-strong: rgba(42, 34, 56, 0.55);
+  --ring: 0 0 0 3px var(--doodle-yellow), 0 0 0 5px var(--ink-line);
+  --shadow-sm: var(--marker-sm);
+  --shadow-md: var(--marker);
+  --shadow-lg: 6px 7px 0 rgba(42, 34, 56, 0.18);
+  --simple-go-bg: #e3efe6;
+  --simple-go-ink: #2f5a40;
+  --simple-tip-bg: #fdf0cc;
+  --simple-tip-ink: #6e4f06;
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .13 0 0 0 0 .22 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+
+/* ---- Paper and type ---------------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] body,
+:root[data-custom-theme-id="doodle"] .app-shell {
+  font-family: var(--font-hand) !important;
+  font-synthesis: none;
+  font-feature-settings: normal;
+  letter-spacing: 0.01em;
+  background-color: var(--paper) !important;
+  background-image: var(--paper-grain) !important;
+  background-size: 180px 180px !important;
+}
+
+/* Patrick Hand has one weight: no fake bold, size does the work instead. */
+:root[data-custom-theme-id="doodle"] .app-shell :is(h1, h2, h3, h4, strong, b, th, .message-author, .user-footer-name) {
+  font-weight: 400 !important;
+}
+
+/* Hand lettering is small for its size: nudge reading text up a little. */
+:root[data-custom-theme-id="doodle"] .message :is(p, .message-content, .markdown) {
+  font-size: calc(var(--chat-font-size, 15px) + 2px);
+  line-height: 1.45;
+}
+
+:root[data-custom-theme-id="doodle"] :is(code, pre, kbd, samp, .font-mono) {
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+}
+
+:root[data-custom-theme-id="doodle"] ::selection {
+  background: var(--doodle-yellow);
+  color: var(--ink-line);
+}
+
+/* Big headings: a yellow highlighter swipe under the words. */
+:root[data-custom-theme-id="doodle"] :is(.channel-heading strong, .space-header h1, .discord-space-trigger h1) {
+  font-family: var(--font-hand) !important;
+  font-size: 22px !important;
+  line-height: 1.15 !important;
+  letter-spacing: 0.01em !important;
+}
+
+:root[data-custom-theme-id="doodle"] .channel-heading strong {
+  background: linear-gradient(transparent 58%, rgba(242, 193, 78, 0.6) 58%, rgba(242, 193, 78, 0.6) 90%, transparent 90%);
+  padding: 0 4px;
+}
+
+:root[data-custom-theme-id="doodle"] .space-header .eyebrow,
+:root[data-custom-theme-id="doodle"] .discord-space-trigger .eyebrow {
+  font-family: var(--font-hand) !important;
+  letter-spacing: 0.08em !important;
+  color: var(--doodle-red) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.member-panel-title, .section-label, .category-toggle),
+:root[data-custom-theme-id="doodle"] :is(.member-panel-title, .section-label) > span:first-child {
+  font-family: var(--font-hand) !important;
+  font-size: 15px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+  color: var(--muted) !important;
+}
+
+/* ---- Layout: three sketchbook cards on the page ------------------------ */
+
+@media (min-width: 769px) {
+  :root[data-custom-theme-id="doodle"] .rail {
+    background: transparent !important;
+    border-right: 0 !important;
+  }
+
+  :root[data-custom-theme-id="doodle"] :is(.sidebar, .member-panel) {
+    background: var(--panel) !important;
+    border: var(--stroke) !important;
+    border-radius: var(--wobble-card) !important;
+    margin: 12px 0 14px 0;
+    height: calc(100% - 26px);
+    box-shadow: var(--marker) !important;
+    overflow: hidden;
+  }
+
+  :root[data-custom-theme-id="doodle"] .member-panel {
+    margin-right: 14px;
+    border-radius: var(--wobble-card-2) !important;
+  }
+
+  :root[data-custom-theme-id="doodle"] .chat-panel {
+    margin: 12px 12px 14px 12px !important;
+    height: calc(100% - 26px) !important;
+    border-radius: var(--wobble-card-2) !important;
+    border: var(--stroke) !important;
+    background: var(--chat-bg) !important;
+    box-shadow: var(--marker) !important;
+  }
+
+  :root[data-custom-theme-id="doodle"] .app-shell.has-members .chat-panel { margin-right: 12px !important; }
+
+  :root[data-custom-theme-id="doodle"]:not(#_) .discord-user-footer {
+    left: 63.5px;
+    bottom: 16.5px;
+    width: calc(var(--sidebar-w, 240px) - 5px);
+    border-radius: 0 0 16px 9px;
+    padding: 8px 12px;
+  }
+
+  :root[data-custom-theme-id="doodle"] .rail { padding-bottom: 0 !important; }
+
+  :root[data-custom-theme-id="doodle"]:not(#_) .mini-voice-bar {
+    margin: 0 10px 8px;
+    border: var(--stroke-thin) !important;
+    border-radius: var(--wobble-card) !important;
+    background: #eef6f0 !important;
+    box-shadow: var(--marker-sm) !important;
+  }
+
+  :root[data-custom-theme-id="doodle"]:not(#_) .mini-voice-bar + .discord-user-footer {
+    border: 0 !important;
+    border-top: 2px dashed rgba(42, 34, 56, 0.35) !important;
+  }
+}
+
+:root[data-custom-theme-id="doodle"] .chat-header {
+  background: transparent !important;
+  border-bottom: 2px dashed rgba(42, 34, 56, 0.28) !important;
+  box-shadow: none !important;
+}
+
+:root[data-custom-theme-id="doodle"] .big-hash { color: var(--doodle-purple) !important; }
+
+/* ---- Rail: server stickers ------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] .rail-item > button,
+:root[data-custom-theme-id="doodle"] .rail > button.add-space,
+:root[data-custom-theme-id="doodle"] :is(.space-mark, .brand-mark) {
+  border: var(--stroke) !important;
+  border-radius: var(--sticker) !important;
+  background-color: #fffdf7 !important;
+  color: var(--ink-line) !important;
+  box-shadow: var(--marker-sm) !important;
+  font-family: var(--font-hand) !important;
+  font-size: 18px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+:root[data-custom-theme-id="doodle"] .rail-item > button.brand-mark {
+  background: var(--doodle-yellow) !important;
+  color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .rail-item > button.active-space {
+  background: var(--doodle-purple) !important;
+  color: #fff !important;
+  transform: rotate(-3deg);
+}
+
+:root[data-custom-theme-id="doodle"] .rail-item > button:hover,
+:root[data-custom-theme-id="doodle"] .rail > button.add-space:hover {
+  transform: rotate(3deg) translateY(-1px);
+  box-shadow: 3px 4px 0 rgba(42, 34, 56, 0.25) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .rail > button.add-space {
+  border-style: dashed !important;
+  color: var(--doodle-green) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .rail-active-pill {
+  background: var(--ink-line) !important;
+  border-radius: 3px 6px 4px 7px !important;
+  width: 5px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .rail-divider {
+  background: none !important;
+  border-top: 2px dashed rgba(42, 34, 56, 0.35);
+  height: 0 !important;
+}
+
+/* ---- Channel list -------------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] :is(.channel, .voice-room) {
+  font-family: var(--font-hand) !important;
+  border: 2px solid transparent !important;
+  border-radius: var(--wobble) !important;
+  color: var(--muted);
+}
+
+:root[data-custom-theme-id="doodle"] :is(.channel, .voice-room) span {
+  font-size: 17px;
+  font-weight: 400 !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.channel, .voice-room):hover {
+  background: rgba(242, 193, 78, 0.22) !important;
+  color: var(--ink) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.channel.selected, .voice-room.selected, .voice-room.active, .voice-room.connected) {
+  background: #efe9ff !important;
+  border-color: var(--ink-line) !important;
+  color: var(--ink-line) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .channel.selected :is(span, svg) { color: var(--ink-line) !important; }
+:root[data-custom-theme-id="doodle"] .channel.has-unread { color: var(--ink); }
+
+:root[data-custom-theme-id="doodle"] .channel > svg { color: var(--doodle-purple); }
+:root[data-custom-theme-id="doodle"] .voice-room .speaker-icon { color: var(--doodle-green); }
+
+:root[data-custom-theme-id="doodle"] .events-chip {
+  border: 2px dashed rgba(42, 34, 56, 0.4) !important;
+  border-radius: var(--wobble) !important;
+  background: #fdf3d6 !important;
+  color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .events-chip strong { font-weight: 400 !important; font-size: 16px; }
+
+/* ---- Avatars: ink circles --------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] .avatar-base {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--blob) !important;
+  box-shadow: 1px 2px 0 rgba(42, 34, 56, 0.2) !important;
+  font-family: var(--font-hand) !important;
+  font-weight: 400 !important;
+  color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .avatar-base img { border-radius: inherit !important; }
+
+:root[data-custom-theme-id="doodle"] :is(.user-footer-presence-dot, .presence-dot, .status-dot) {
+  border: 2px solid var(--ink-line) !important;
+}
+
+/* ---- Messages --------------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] .message .message-meta strong {
+  font-family: var(--font-hand) !important;
+  font-size: 17px;
+  color: var(--ink-line);
+}
+
+:root[data-custom-theme-id="doodle"] .message .message-meta time {
+  font-family: var(--font-hand) !important;
+  color: var(--faint);
+}
+
+:root[data-custom-theme-id="doodle"] .message:hover {
+  background: rgba(242, 193, 78, 0.13) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .messages :is(div, a, button, section, article):not(.stage-tile) { box-shadow: none; }
+
+:root[data-custom-theme-id="doodle"] .channel-intro .intro-icon,
+:root[data-custom-theme-id="doodle"] .cozy-intro-pill {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble) !important;
+  background: #fdf3d6 !important;
+  color: var(--ink-line) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .channel-intro h2 {
+  font-family: var(--font-hand) !important;
+  font-size: 30px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .unread-bar {
+  background: var(--doodle-purple) !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble) !important;
+  color: #fff !important;
+}
+
+:root[data-custom-theme-id="doodle"] .unread-bar button { color: #fff !important; font-family: var(--font-hand) !important; }
+
+:root[data-custom-theme-id="doodle"] .messages blockquote {
+  border-left: 3px solid var(--doodle-pink) !important;
+}
+
+/* Reactions: tiny sticky notes. */
+:root[data-custom-theme-id="doodle"] :is(.reaction, .reaction-chip, .message-reaction) {
+  border: 2px solid var(--ink-line) !important;
+  border-radius: var(--wobble) !important;
+  background: #fffdf7 !important;
+}
+
+/* ---- Composer: a wobbly ink box ---------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] .composer {
+  background: #fffdf7 !important;
+  border: var(--stroke) !important;
+  border-radius: var(--wobble) !important;
+  box-shadow: var(--marker) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .composer:focus-within {
+  border-color: var(--doodle-purple) !important;
+  box-shadow: 4px 4px 0 rgba(125, 92, 230, 0.25) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .composer :is(textarea, input) {
+  font-family: var(--font-hand) !important;
+  font-size: 17px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .composer :is(.attach-button, .composer-emoji-btn, .gif-button) {
+  background: transparent !important;
+  color: var(--ink-line) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+:root[data-custom-theme-id="doodle"] .composer :is(.send-button, .voice-record-button) {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--blob) !important;
+  background: var(--doodle-yellow) !important;
+  color: var(--ink-line) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+/* ---- Buttons ----------------------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] :is(.discord-btn, .primary-button, .secondary-button, .ghost-button, .danger-button, .s2-pill-btn, .modal-actions button, .settings-modal button.btn) {
+  font-family: var(--font-hand) !important;
+  font-size: 16px !important;
+  font-weight: 400 !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble) !important;
+  box-shadow: var(--marker-sm) !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.discord-btn, .primary-button, .secondary-button, .ghost-button, .danger-button, .s2-pill-btn):hover:not(:disabled) {
+  transform: translate(-1px, -1px) rotate(-0.6deg);
+  box-shadow: 3px 4px 0 rgba(42, 34, 56, 0.24) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.discord-btn, .primary-button, .secondary-button, .ghost-button, .danger-button, .s2-pill-btn):active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 rgba(42, 34, 56, 0) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.discord-btn.primary-indigo, .discord-btn.primary, .primary-button, .s2-pill-btn.active) {
+  background: var(--doodle-purple) !important;
+  color: #fff !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.discord-btn.secondary-gray, .discord-btn.secondary, .secondary-button, .ghost-button) {
+  background: #fffdf7 !important;
+  color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.discord-btn.danger, .discord-btn.danger-red, .danger-button) {
+  background: var(--doodle-red) !important;
+  color: #fff !important;
+}
+
+:root[data-custom-theme-id="doodle"] .icon-button {
+  border: 2px solid transparent !important;
+  border-radius: var(--wobble) !important;
+  color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .icon-button:hover,
+:root[data-custom-theme-id="doodle"] .icon-button.active {
+  background: #fdf3d6 !important;
+  border-color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2.5px dashed var(--doodle-purple) !important;
+  outline-offset: 2px !important;
+}
+
+/* ---- Inputs ------------------------------------------------------------ */
+
+:root[data-custom-theme-id="doodle"] .app-shell :is(input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], textarea, select):not(.composer textarea):not(.composer input),
+:root[data-custom-theme-id="doodle"] :is(.modal, .settings-modal) :is(input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], textarea, select) {
+  font-family: var(--font-hand) !important;
+  font-size: 16px;
+  background: #fffdf7 !important;
+  color: var(--ink-line) !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble-card) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .header-search-box {
+  background: #fffdf7 !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble) !important;
+  box-shadow: none !important;
+}
+
+:root[data-custom-theme-id="doodle"]:not(#_) .header-search-box input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(input, textarea)::placeholder {
+  color: #8b8199 !important;
+  opacity: 1;
+}
+
+:root[data-custom-theme-id="doodle"] input[type="checkbox"],
+:root[data-custom-theme-id="doodle"] input[type="radio"],
+:root[data-custom-theme-id="doodle"] input[type="range"] {
+  accent-color: var(--doodle-purple);
+}
+
+/* ---- Footer ------------------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] .discord-user-footer {
+  background: #f7f0df !important;
+  border: 0 !important;
+  border-top: 2px dashed rgba(42, 34, 56, 0.35) !important;
+  box-shadow: none !important;
+}
+
+:root[data-custom-theme-id="doodle"] .user-footer-name { font-size: 17px; color: var(--ink-line) !important; }
+
+:root[data-custom-theme-id="doodle"] .user-footer-btn,
+:root[data-custom-theme-id="doodle"] .user-footer-chevron {
+  background: transparent !important;
+  color: var(--ink-line) !important;
+  border-radius: var(--wobble) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.user-footer-btn, .user-footer-chevron):hover {
+  background: rgba(242, 193, 78, 0.35) !important;
+}
+
+/* ---- Members ------------------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] .member-panel :is(button, li, .member-row):hover {
+  background: rgba(242, 193, 78, 0.2) !important;
+  border-radius: var(--wobble) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .member-panel :is(.member-name, span, strong) {
+  font-family: var(--font-hand);
+}
+
+/* ---- Dialogs, menus, popovers -------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] :is(.modal, .settings-modal, .user-menu, .header-more-menu, .server-menu-dropdown, .mobile-composer-menu-popover, .context-menu, .s2-dialog-inner, .profile-card, .emoji-picker) {
+  background-color: #fffdf7 !important;
+  border: var(--stroke) !important;
+  border-radius: var(--wobble-card) !important;
+  box-shadow: var(--shadow-lg) !important;
+  backdrop-filter: none !important;
+  color: var(--ink);
+}
+
+:root[data-custom-theme-id="doodle"] :is(.modal, .settings-modal) :is(h1, h2, h3) {
+  font-family: var(--font-hand) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.modal-backdrop, .modal-overlay, .settings-backdrop) {
+  background: rgba(42, 34, 56, 0.35) !important;
+  backdrop-filter: none !important;
+}
+
+/* The settings dialog paints its theme cards with dark Tailwind classes;
+   on paper they become ink-outlined cards with the active one in yellow. */
+:root[data-custom-theme-id="doodle"] .settings-modal :is(.bg-black\/30, .bg-black\/20, .bg-black\/40, .bg-white\/5, .bg-white\/10, .bg-gray-900, .bg-gray-800) {
+  background-color: #fffdf7 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .settings-modal :is(.text-white, .text-gray-100, .text-gray-200) { color: var(--ink-line) !important; }
+:root[data-custom-theme-id="doodle"] .settings-modal :is(.text-gray-300, .text-gray-400, .text-gray-500) { color: var(--muted) !important; }
+:root[data-custom-theme-id="doodle"] .settings-modal :is(.border-white\/10, .border-white\/5, .border-white\/20, .border-gray-700) { border-color: rgba(42, 34, 56, 0.25) !important; }
+
+:root[data-custom-theme-id="doodle"] .settings-modal .rounded-xl.border {
+  border-width: 2px !important;
+  border-color: var(--ink-line) !important;
+  border-radius: var(--wobble-card) !important;
+  box-shadow: var(--marker-sm);
+}
+
+:root[data-custom-theme-id="doodle"] .settings-modal .rounded-xl.border.border-purple-500 {
+  background-color: #fdf3d6 !important;
+  box-shadow: 4px 4px 0 rgba(125, 92, 230, 0.35) !important;
+  --tw-ring-color: transparent !important;
+}
+
+:root[data-custom-theme-id="doodle"] .settings-nav-btn {
+  font-family: var(--font-hand) !important;
+  font-size: 16px !important;
+  border: 2px solid transparent !important;
+  border-radius: var(--wobble) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .settings-nav-btn:hover { background: rgba(242, 193, 78, 0.22) !important; }
+
+:root[data-custom-theme-id="doodle"] .settings-nav-btn.active,
+:root[data-custom-theme-id="doodle"] .settings-nav-btn.active * {
+  background-color: #fdf3d6 !important;
+  color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .settings-nav-btn.active {
+  border-color: var(--ink-line) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .settings-nav-btn.active * { background-color: transparent !important; }
+
+:root[data-custom-theme-id="doodle"] .settings-main h2 {
+  font-size: 26px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .settings-modal .rounded-xl.border .font-bold.text-xs { font-size: 18px !important; }
+:root[data-custom-theme-id="doodle"] .settings-modal .rounded-xl.border .text-\[11px\] { font-size: 14px !important; }
+:root[data-custom-theme-id="doodle"] .settings-modal .rounded-xl.border .rounded-full.w-4 {
+  border: 2px solid var(--ink-line) !important;
+  width: 18px !important;
+  height: 18px !important;
+}
+
+/* ---- Voice stage: polaroid-ish tiles --------------------------------- */
+
+:root[data-custom-theme-id="doodle"] :is(.voice-stage, .voice-stage-body) {
+  background-color: transparent !important;
+}
+
+:root[data-custom-theme-id="doodle"] .stage-tile {
+  background:
+    radial-gradient(70% 60% at 50% 40%, rgba(255, 255, 255, 0.55), transparent 75%),
+    #f4ecff !important;
+  border: 3px solid var(--ink-line) !important;
+  border-radius: var(--wobble-card) !important;
+  box-shadow: var(--marker) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .stage-tile:nth-child(4n + 2) { background-color: #fdf0cc !important; border-radius: var(--wobble-card-2) !important; }
+:root[data-custom-theme-id="doodle"] .stage-tile:nth-child(4n + 3) { background-color: #fbe1ec !important; }
+:root[data-custom-theme-id="doodle"] .stage-tile:nth-child(4n + 4) { background-color: #e1eee5 !important; border-radius: var(--wobble-card-2) !important; }
+
+:root[data-custom-theme-id="doodle"] .voice-grid > .stage-tile:nth-child(odd) { transform: scale(0.95) rotate(-0.6deg); }
+:root[data-custom-theme-id="doodle"] .voice-grid > .stage-tile:nth-child(even) { transform: scale(0.95) rotate(0.5deg); }
+:root[data-custom-theme-id="doodle"] .voice-grid.tiles-1 > .stage-tile { transform: rotate(-0.4deg); }
+
+:root[data-custom-theme-id="doodle"] .stage-tile figcaption {
+  font-family: var(--font-hand) !important;
+  font-size: 16px;
+  background: #fffdf7 !important;
+  color: var(--ink-line) !important;
+  border: 2px solid var(--ink-line) !important;
+  border-radius: var(--wobble) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .stage-tile figcaption * { color: var(--ink-line) !important; }
+
+:root[data-custom-theme-id="doodle"] .stage-avatar {
+  border: 3px solid var(--ink-line) !important;
+  border-radius: var(--blob) !important;
+  box-shadow: 3px 4px 0 rgba(42, 34, 56, 0.2) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.stage-tile.speaking, .stage-tile.is-speaking) {
+  border-color: var(--doodle-green) !important;
+  box-shadow: 0 0 0 3px #b9dcc5, var(--marker) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.voice-stage-bottom-bar, .voice-stage-bar) {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+
+/* The call dock: a strip of paper with inked keys. */
+:root[data-custom-theme-id="doodle"] .voice-ctrls-centered {
+  background: #fffdf7 !important;
+  border: var(--stroke) !important;
+  border-radius: var(--wobble-card) !important;
+  box-shadow: var(--marker) !important;
+  backdrop-filter: none !important;
+}
+
+:root[data-custom-theme-id="doodle"] .vctrl-btn {
+  background: #fffdf7 !important;
+  color: var(--ink-line) !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--sticker) !important;
+  box-shadow: var(--marker-sm) !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease !important;
+}
+
+:root[data-custom-theme-id="doodle"] .vctrl-btn:nth-of-type(even) { border-radius: var(--wobble-card-2) !important; }
+
+:root[data-custom-theme-id="doodle"] .vctrl-btn:hover {
+  background: #fdf3d6 !important;
+  transform: translate(-1px, -1px) rotate(-2deg);
+}
+
+:root[data-custom-theme-id="doodle"] .vctrl-btn.active:not(.danger) {
+  background: #efe9ff !important;
+  color: var(--accent-ink) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .vctrl-btn.tb-off,
+:root[data-custom-theme-id="doodle"] .vctrl-btn.is-off {
+  background: #fbe3e1 !important;
+  color: var(--doodle-red) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .vctrl-btn.danger {
+  background: var(--doodle-red) !important;
+  color: #fff !important;
+}
+
+:root[data-custom-theme-id="doodle"] .vctrl-btn-mini {
+  background: transparent !important;
+  color: var(--ink-line) !important;
+  border: 0 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .vctrl-divider {
+  background: none !important;
+  border-left: 2px dashed rgba(42, 34, 56, 0.3);
+  width: 0 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-view-switcher {
+  background: #f4eddd !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble) !important;
+  padding: 2px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-view-pill {
+  font-family: var(--font-hand) !important;
+  font-size: 15px !important;
+  color: var(--muted) !important;
+  border-radius: var(--wobble) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-view-pill.active {
+  background: var(--doodle-yellow) !important;
+  color: var(--ink-line) !important;
+  box-shadow: inset 0 0 0 2px var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-stage-topbar-btn {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--sticker) !important;
+  color: var(--ink-line) !important;
+  background: #fffdf7 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-stage-topbar-btn.active { background: #efe9ff !important; }
+
+:root[data-custom-theme-id="doodle"] .record-session-button {
+  font-family: var(--font-hand) !important;
+  font-size: 14px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .tile-whisper {
+  border: 2px solid var(--ink-line) !important;
+  background: #fffdf7 !important;
+  color: var(--ink-line) !important;
+}
+
+/* The room's own chat beside the stage. */
+:root[data-custom-theme-id="doodle"] .voice-chat-panel {
+  background: #fffaf0 !important;
+  border-left: 2px dashed rgba(42, 34, 56, 0.3) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-chat-header {
+  border-bottom: 2px dashed rgba(42, 34, 56, 0.25) !important;
+  font-size: 17px;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-chat-composer {
+  background: #fffdf7 !important;
+  border: var(--stroke) !important;
+  border-radius: var(--wobble) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"]:not(#_) .voice-chat-composer :is(input, textarea) {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  font-size: 16px !important;
+}
+
+/* The room you are in, open in the channel list. */
+:root[data-custom-theme-id="doodle"] .voice-room-wrapper:has(.voice-room-members, .voice-member) {
+  border-radius: var(--wobble-card) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .voice-member {
+  font-family: var(--font-hand) !important;
+  font-size: 15px;
+}
+
+/* Members list. */
+:root[data-custom-theme-id="doodle"] .member-name-line strong {
+  font-size: 17px !important;
+  color: var(--ink-line);
+}
+
+:root[data-custom-theme-id="doodle"] .member .presence-dot {
+  border-width: 2px !important;
+  width: 12px !important;
+  height: 12px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .member-panel input {
+  border-radius: var(--wobble) !important;
+}
+
+/* Simple interface: talk rooms are hand-drawn cards too. */
+:root[data-custom-theme-id="doodle"] .talk-room {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble-card) !important;
+  background: #fffdf7 !important;
+  box-shadow: var(--marker-sm) !important;
+  font-family: var(--font-hand) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .talk-room.is-live {
+  background: #eef6f0 !important;
+  border-color: var(--doodle-green) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .talk-room:hover { background: #fdf3d6 !important; }
+:root[data-custom-theme-id="doodle"] .simple-invite { border: var(--stroke-thin) !important; border-radius: var(--wobble-card) !important; }
+
+
+/* ---- Room activities (Watch Together, whiteboard, games…) -------------- */
+
+:root[data-custom-theme-id="doodle"] .room-activity {
+  background: #fffdf7 !important;
+  border: 3px solid var(--ink-line) !important;
+  border-radius: var(--wobble-card) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .room-activity-head {
+  border-bottom: 2px dashed rgba(42, 34, 56, 0.3) !important;
+  background: #fdf3d6 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .room-activity-head strong { font-size: 19px !important; font-weight: 400 !important; }
+
+:root[data-custom-theme-id="doodle"] .room-activity-head > div:first-child > span {
+  background: var(--doodle-yellow) !important;
+  color: var(--ink-line) !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--blob) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.room-activity-head button, .room-activity-head a) {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--sticker) !important;
+  background: #fffdf7 !important;
+  color: var(--ink-line) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .activity-picker button {
+  background: #fffdf7 !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble-card) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .activity-picker button:nth-child(even) { border-radius: var(--wobble-card-2) !important; }
+
+:root[data-custom-theme-id="doodle"] .activity-picker button:hover:not(:disabled) {
+  background: #fdf3d6 !important;
+  border-color: var(--ink-line) !important;
+  transform: translateY(-2px) rotate(-0.8deg);
+  box-shadow: 4px 5px 0 rgba(42, 34, 56, 0.2) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .activity-picker button strong { font-size: 19px; font-weight: 400 !important; }
+:root[data-custom-theme-id="doodle"] .activity-picker button small { font-size: 14px; color: var(--muted) !important; }
+
+:root[data-custom-theme-id="doodle"] .activity-picker button > span {
+  border: var(--stroke-thin);
+  border-radius: var(--blob) !important;
+  color: var(--ink-line) !important;
+  background: #efe9ff !important;
+}
+
+:root[data-custom-theme-id="doodle"] .activity-picker button:nth-child(4n + 2) > span { background: #fdf0cc !important; }
+:root[data-custom-theme-id="doodle"] .activity-picker button:nth-child(4n + 3) > span { background: #fbe1ec !important; }
+:root[data-custom-theme-id="doodle"] .activity-picker button:nth-child(4n + 4) > span { background: #e1eee5 !important; }
+
+:root[data-custom-theme-id="doodle"] .activity-picker button:disabled {
+  border-style: dashed !important;
+  box-shadow: none !important;
+  background: #f7f2e6 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .activity-picker .activity-bot-tag {
+  border: 1.5px solid rgba(42, 34, 56, 0.4) !important;
+  background: #fffdf7 !important;
+  color: var(--muted) !important;
+  border-radius: var(--wobble) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .watch-embed {
+  border: 3px solid var(--ink-line) !important;
+  border-radius: var(--wobble-card-2) !important;
+  overflow: hidden;
+  box-shadow: var(--marker) !important;
+}
+
+
+/* ---- Music player: a record sleeve on the sketchbook ------------------- */
+
+:root[data-custom-theme-id="doodle"] .music-player {
+  background-color: var(--paper) !important;
+  background-image: var(--paper-grain) !important;
+  background-size: 180px 180px !important;
+  font-family: var(--font-hand) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-backdrop { display: none !important; }
+
+:root[data-custom-theme-id="doodle"] .mp-top {
+  border-bottom: 2px dashed rgba(42, 34, 56, 0.28) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-where small { color: var(--doodle-red) !important; letter-spacing: 0.08em; }
+:root[data-custom-theme-id="doodle"] .mp-where strong { font-size: 20px !important; font-weight: 400 !important; }
+
+:root[data-custom-theme-id="doodle"] .mp-art {
+  border: 3px solid var(--ink-line) !important;
+  border-radius: var(--wobble-card) !important;
+  box-shadow: 7px 8px 0 rgba(42, 34, 56, 0.18) !important;
+  background-color: #fdf0cc !important;
+  transform: rotate(-1.5deg);
+}
+
+:root[data-custom-theme-id="doodle"] .mp-meta h2 {
+  font-family: var(--font-hand) !important;
+  font-weight: 400 !important;
+  font-size: 30px !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-play {
+  background: var(--doodle-yellow) !important;
+  color: var(--ink-line) !important;
+  border: 3px solid var(--ink-line) !important;
+  border-radius: var(--blob) !important;
+  box-shadow: 4px 4px 0 rgba(42, 34, 56, 0.25) !important;
+  opacity: 1 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-play:disabled { background: #f6e3b0 !important; color: #6f6582 !important; }
+
+:root[data-custom-theme-id="doodle"] .mp-icon-btn {
+  color: var(--ink-line) !important;
+  border: 2px solid transparent !important;
+  border-radius: var(--sticker) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-icon-btn:hover:not(:disabled),
+:root[data-custom-theme-id="doodle"] .mp-icon-btn.on {
+  border-color: var(--ink-line) !important;
+  background: #fdf3d6 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-pane {
+  background: #fffdf7 !important;
+  border: 3px solid var(--ink-line) !important;
+  border-radius: var(--wobble-card-2) !important;
+  box-shadow: var(--marker) !important;
+  backdrop-filter: none !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-empty strong { font-size: 21px !important; font-weight: 400 !important; }
+
+:root[data-custom-theme-id="doodle"] .mp-empty-icon {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--blob) !important;
+  background: #efe9ff !important;
+  color: var(--ink-line) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.mp-tab, .mp-button, .mp-chip, .mp-choice button) {
+  font-family: var(--font-hand) !important;
+  font-size: 16px !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble) !important;
+  background: #fffdf7 !important;
+  color: var(--ink-line) !important;
+  box-shadow: var(--marker-sm) !important;
+}
+
+:root[data-custom-theme-id="doodle"] :is(.mp-tab.active, .mp-chip.on, .mp-choice button.on) {
+  background: var(--doodle-yellow) !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-button:not(.ghost) {
+  background: var(--doodle-purple) !important;
+  color: #fff !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-search input {
+  font-family: var(--font-hand) !important;
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble) !important;
+  background: #fffdf7 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-dj-card {
+  border: var(--stroke-thin) !important;
+  border-radius: var(--wobble-card) !important;
+  background: #fffaf0 !important;
+}
+
+:root[data-custom-theme-id="doodle"] .mp-volume input { accent-color: var(--doodle-purple); }
+
+:root[data-custom-theme-id="doodle"] .mp-tabs {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---- Calm page ----------------------------------------------------- */
+
+:root[data-custom-theme-id="doodle"] body::before,
+:root[data-custom-theme-id="doodle"] body::after { display: none !important; }
+
+/* ---- Mobile: one paper sheet, still inked ---------------------------- */
+
+@media (max-width: 768px) {
+  :root[data-custom-theme-id="doodle"] .chat-header {
+    border-bottom: 2.5px solid var(--ink-line) !important;
+    background: #fffdf7 !important;
+  }
+
+  :root[data-custom-theme-id="doodle"] :is(.sidebar, .rail) {
+    background-color: #fffdf7 !important;
+  }
+
+  :root[data-custom-theme-id="doodle"] .sidebar { border-right: var(--stroke) !important; }
+
+  :root[data-custom-theme-id="doodle"] .composer { border-radius: var(--wobble-card) !important; }
+
+  /* The rail runs along the bottom here, so its dividers stand upright. */
+  :root[data-custom-theme-id="doodle"] .rail-divider {
+    border-top: 0 !important;
+    border-left: 2px dashed rgba(42, 34, 56, 0.35);
+    width: 0 !important;
+    height: 28px !important;
+    align-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-custom-theme-id="doodle"] .voice-grid > .stage-tile,
+  :root[data-custom-theme-id="doodle"] .rail-item > button { transform: none !important; }
+}

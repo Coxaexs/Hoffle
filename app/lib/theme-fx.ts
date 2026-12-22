@@ -261,6 +261,7 @@ const EFFECTS: Record<string, Spawn> = {
   midnight: floaters("fx-star", ["✦", "✧", "⋆"]),
   sunset: floaters("fx-petal", ["❀", "✿", "•"]),
   cozy: floaters("fx-heart", ["♥", "♡"]),
+  doodle: floaters("fx-doodle", ["★", "♥", "✎", "✿"]),
   msn: floaters("fx-msn", ["✶", "☺", "✦"]),
   "msn-dark": floaters("fx-msn", ["✶", "☺", "✦"]),
   light: ripple,
