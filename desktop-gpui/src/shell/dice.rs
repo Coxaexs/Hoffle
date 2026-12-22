@@ -38,7 +38,10 @@ impl Shell {
         }
         let masked = roll.get("masked").and_then(Value::as_bool).unwrap_or(false);
         let seed = roll.get("animationSeed").and_then(Value::as_str).map(|s| (s.to_string(), masked));
-        if seed.is_some() && seed == self.dice.last_seed {
+        // Once per seed, except the faces arriving after the blank copy (never the other way round).
+        if let Some((seed, masked)) = &seed
+            && self.dice.last_seed.as_ref().is_some_and(|(last, was)| last == seed && (*masked || !*was))
+        {
             return;
         }
         self.dice.last_seed = seed;

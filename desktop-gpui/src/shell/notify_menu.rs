@@ -166,7 +166,7 @@ impl Shell {
             && self.my_permissions() & (1 << 1) != 0
             && let Some(channel) = self.channel_by_id(cid).cloned()
         {
-            use super::channel_tools::{clamp_bitrate, convertible, kind_icon, kind_label, with_article};
+            use super::channel_tools::{clamp_bitrate, convertible, kind_icon};
             card = card.child(div().my(px(6.)).h(px(1.)).bg(rgb(0x41434f)));
             let voice = channel.is_voice();
             let mut tools: Vec<(String, String, Option<&'static str>)> = vec![
@@ -187,7 +187,7 @@ impl Shell {
                 }
             }
             for kind in convertible(&channel.kind) {
-                tools.push((format!("kind:{kind}"), crate::i18n::tv("channelMenu.makeKind", &[("kind", &with_article(kind_label(kind)))]), Some(kind_icon(kind))));
+                tools.push((format!("kind:{kind}"), t(&format!("channelMenu.makeKind.{kind}")), Some(kind_icon(kind))));
             }
             tools.push(("delete".into(), t("channelMenu.delete"), None));
             for (n, (tool, label, glyph)) in tools.into_iter().enumerate() {

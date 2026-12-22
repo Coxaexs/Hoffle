@@ -133,11 +133,11 @@ impl Shell {
         if kind == "system-pin" {
             text.push_str(" pinned ");
             let start = text.len();
-            text.push_str("a\u{00a0}message");
+            text.push_str("a message");
             bold.push(start..text.len());
             text.push_str(" to this channel. See all ");
             let start = text.len();
-            text.push_str("pinned\u{00a0}messages");
+            text.push_str("pinned messages");
             bold.push(start..text.len());
             // The link is an inline-block button: the line may break right after it.
             text.push('\u{200b}');
@@ -180,17 +180,22 @@ impl Shell {
                 }
                 runs
             };
-            let end_x = window
+            let shaped = window
                 .text_system()
                 .shape_text(SharedString::from(head.to_string()), px(14.), &runs, Some(width), None)
                 .ok()
-                .and_then(|lines| lines.into_iter().next())
-                .and_then(|line| line.position_for_index(head.len(), px(19.25)))
-                .map(|p| f32::from(p.x))
-                .unwrap_or(0.);
+                .and_then(|lines| lines.into_iter().next());
+            let at = |i: usize| shaped.as_ref().and_then(|line| line.position_for_index(i, px(19.25)));
+            // The link is one box on the web: when it would be cut in two, all of it goes down.
+            let link = bold.last().map_or(0, |r| r.start);
+            let split = link > 0 && at(link).zip(at(head.len())).is_some_and(|(a, b)| a.y != b.y);
+            let end_x = if split { f32::from(measure("pinned messages", 14.)) * 1.04 } else { at(head.len()).map_or(0., |p| f32::from(p.x)) };
             let tail = f32::from(measure(".", 14.)) + 8. + time_width;
             let replacement = if end_x + tail > f32::from(width) { "\n" } else { "" };
             text.replace_range(cut..cut + '\u{200b}'.len_utf8(), replacement);
+            if split {
+                text.replace_range(link - 1..link, "\n");
+            }
         }
         // Invisible underscores, not spaces: a line may not let spaces hang past its edge.
         let glyph = f32::from(measure("_", 14.)).max(1.);

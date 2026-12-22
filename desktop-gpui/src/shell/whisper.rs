@@ -294,14 +294,22 @@ impl Shell {
             n => format!("{} and {}", names[..n - 1].join(", "), names[n - 1]),
         };
         let more = if w.latched.is_empty() { "" } else { " Tap more ears to add people." };
+        // One wrapping run of text, the names in bold.
+        let text = format!("Whispering to {list}: nobody else hears you.{more}");
+        let start = "Whispering to ".len();
+        let bold = gpui::HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() };
+        let words = gpui::StyledText::new(text).with_highlights(vec![(start..start + list.len(), bold)]);
         Some(
             div()
                 .flex_none()
+                .w_full()
                 .flex()
                 .justify_center()
+                .px(px(8.))
                 .mt(px(8.))
                 .child(
                     div()
+                        .max_w_full()
                         .flex()
                         .items_center()
                         .gap(px(8.))
@@ -315,10 +323,11 @@ impl Shell {
                         .line_height(px(19.5))
                         .shadow(vec![gpui::BoxShadow { color: rgba(0x0000004d).into(), offset: gpui::point(px(0.), px(2.)), blur_radius: px(10.), spread_radius: px(0.) }])
                         .child(ui::icon("ear", 15., Hsla::from(rgb(0xffffff))))
-                        .child(div().child("Whispering to ").child(div().font_weight(FontWeight::BOLD).child(list)).child(format!(": nobody else hears you.{more}")).flex().gap(px(0.)))
+                        .child(div().flex_1().min_w_0().child(words))
                         .child(
                             div()
                                 .id("whisper-stop")
+                                .flex_none()
                                 .px(px(10.))
                                 .py(px(4.))
                                 .rounded_full()

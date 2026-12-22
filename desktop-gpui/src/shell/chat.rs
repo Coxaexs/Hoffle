@@ -604,7 +604,7 @@ impl Shell {
                 .map(|s| s.channels.iter().map(|c| (c.name.clone(), c.id.clone())).collect::<Vec<_>>())
                 .unwrap_or_default(),
         );
-        self.hook_mentions(cx);
+        self.hook_mentions(window, cx);
         let loading = self.channel_id.as_ref().is_some_and(|c| self.loading.contains(c) && !self.messages.contains_key(c));
         if loading {
             return div()

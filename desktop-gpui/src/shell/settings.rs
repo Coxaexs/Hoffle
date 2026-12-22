@@ -553,6 +553,20 @@ impl Shell {
         }
     }
 
+    /// Development: HOFFLE_DEV_SETTINGS_OPEN=more,connection,keybinds opens those foldouts.
+    pub(super) fn dev_settings_open(&mut self, list: &str) {
+        if let Some(s) = self.settings.as_mut() {
+            for name in list.split(',') {
+                match name {
+                    "more" => s.more_voice = true,
+                    "connection" => drop(s.open_details.insert("connection")),
+                    "keybinds" => drop(s.open_details.insert("keybinds")),
+                    _ => {}
+                }
+            }
+        }
+    }
+
     pub(super) fn dev_settings_scroll(&mut self, y: f32) {
         if let Some(s) = self.settings.as_ref() {
             s.scroll.set_offset(gpui::point(px(0.), px(-y)));
@@ -4115,7 +4129,7 @@ impl Shell {
                         Self::switch_box("mv-effect")
                             .items_center()
                             .justify_between()
-                            .child(div().flex().flex_col().gap(px(2.)).child(strong(&t("settings.voice.voiceEffect"))).child(small(format!("{}{}", t(&format!("settings.voice.effects.{}.hint", s.mic.voice_effect)), if s.mic.voice_effect != "none" { t("settings.voice.voiceEffectRoom").to_string() } else { String::new() }).into())))
+                            .child(div().flex_1().min_w_0().pr(px(12.)).flex().flex_col().gap(px(2.)).child(strong(&t("settings.voice.voiceEffect"))).child(small(format!("{}{}", t(&format!("settings.voice.effects.{}.hint", s.mic.voice_effect)), if s.mic.voice_effect != "none" { t("settings.voice.voiceEffectRoom").to_string() } else { String::new() }).into())))
                             .child(self.select_box(
                                 "effect",
                                 s.mic.voice_effect.clone(),

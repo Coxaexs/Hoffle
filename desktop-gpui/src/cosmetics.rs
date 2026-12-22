@@ -24,6 +24,35 @@ pub fn decorate(avatar: AnyElement, frame: &str, size: f32) -> AnyElement {
     decorate_grey(avatar, frame, size, false)
 }
 
+/// Ring and glow colour, glow alpha and blur, and the corner the ring squares the avatar to.
+type RingLook = ((u8, u8, u8), (u8, u8, u8), f32, f32, Option<f32>);
+
+fn ring_look(frame: &str) -> RingLook {
+    match frame {
+        "neon" => ((0x06, 0xb6, 0xd4), (0x06, 0xb6, 0xd4), 1., 14., None),
+        "rainbow" => ((0xff, 0x00, 0x7f), (0xff, 0x00, 0x80), 0.6, 15., None),
+        "cyber" => ((0x00, 0xff, 0x66), (0x00, 0xff, 0x66), 0.7, 16., Some(8.)),
+        "gold" => ((0xf5, 0x9e, 0x0b), (0xf5, 0x9e, 0x0b), 0.6, 18., None),
+        "sakura" => ((0xf4, 0x72, 0xb6), (0xf4, 0x72, 0xb6), 0.6, 16., None),
+        _ => ((0x38, 0xbd, 0xf8), (0x38, 0xbd, 0xf8), 0.5, 14., Some(18.)),
+    }
+}
+
+fn rgba((r, g, b): (u8, u8, u8), a: f32) -> gpui::Hsla {
+    gpui::Rgba { r: r as f32 / 255., g: g as f32 / 255., b: b as f32 / 255., a }.into()
+}
+
+/// The ring again, without its glow: the web's ring is `z-index: 1`, so it lies over a presence dot.
+/// Goes after the dot, in the same box as the avatar.
+pub fn ring_over(frame: &str, size: f32) -> Option<AnyElement> {
+    if !RINGS.contains(&frame) {
+        return None;
+    }
+    let (ring, .., corner) = ring_look(frame);
+    let corner = corner.map_or(size / 2., |r| r.min(size / 2.));
+    Some(div().absolute().left(px(-3.)).top(px(-3.)).size(px(size + 6.)).rounded(px(corner + 3.)).border_3().border_color(rgba(ring, 1.)).into_any_element())
+}
+
 /// The same, greyed out (an offline member's avatar).
 pub fn decorate_grey(avatar: AnyElement, frame: &str, size: f32, grey: bool) -> AnyElement {
     if frame.is_empty() || frame == "none" {
@@ -32,18 +61,12 @@ pub fn decorate_grey(avatar: AnyElement, frame: &str, size: f32, grey: bool) -> 
     // Rings are plain CSS on the web (globals.css "Avatar Frames & Auras"): a 3px ring plus a glow,
     // drawn here at the middle of the animated ones; cyber and diamond also square the avatar's corners.
     if RINGS.contains(&frame) {
-        let (ring, glow, glow_a, blur, corner): ((u8, u8, u8), (u8, u8, u8), f32, f32, Option<f32>) = match frame {
-            "neon" => ((0x06, 0xb6, 0xd4), (0x06, 0xb6, 0xd4), 1., 14., None),
-            "rainbow" => ((0xff, 0x00, 0x7f), (0xff, 0x00, 0x80), 0.6, 15., None),
-            "cyber" => ((0x00, 0xff, 0x66), (0x00, 0xff, 0x66), 0.7, 16., Some(8.)),
-            "gold" => ((0xf5, 0x9e, 0x0b), (0xf5, 0x9e, 0x0b), 0.6, 18., None),
-            "sakura" => ((0xf4, 0x72, 0xb6), (0xf4, 0x72, 0xb6), 0.6, 16., None),
-            _ => ((0x38, 0xbd, 0xf8), (0x38, 0xbd, 0xf8), 0.5, 14., Some(18.)),
-        };
-        let c = |(r, g, b): (u8, u8, u8), a: f32| gpui::Hsla::from(gpui::Rgba { r: r as f32 / 255., g: g as f32 / 255., b: b as f32 / 255., a });
+        let (ring, glow, glow_a, blur, corner) = ring_look(frame);
+        let c = rgba;
         let corner = corner.map_or(size / 2., |r| r.min(size / 2.));
-        // CSS blurs with half the radius as its sigma; gpui takes the radius as the sigma.
-        let glow_shadow = vec![gpui::BoxShadow { color: c(glow, glow_a), offset: gpui::point(px(0.), px(0.)), blur_radius: px(blur / 2.), spread_radius: px(1.5) }];
+        // CSS blurs with half the radius as its sigma; gpui takes the radius as the sigma. The CSS glow
+        // starts at the avatar's own edge: this box is 3px larger, so it pulls the shadow back in.
+        let glow_shadow = vec![gpui::BoxShadow { color: c(glow, glow_a), offset: gpui::point(px(0.), px(0.)), blur_radius: px(blur / 2.), spread_radius: px(-3.) }];
         // gpui's shadow spread keeps the corner radius, so the ring is a 3px border on a box 3px larger all round.
         let ring_box = div().absolute().left(px(-3.)).top(px(-3.)).size(px(size + 6.)).rounded(px(corner + 3.)).border_3().border_color(c(ring, 1.)).shadow(glow_shadow);
         return div()

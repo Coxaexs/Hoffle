@@ -117,7 +117,7 @@ impl Shell {
     fn render_member(&self, member: &Member, online: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let style = self.name_style(&member.id);
         // Styled names in the list come out at 8px for a 0.92 font (an 8.7px base), as on the web.
-        let name = crate::names::styled_name(member.name(), style.as_ref(), if style.is_some() { 8.7 } else { 11. }, if online { FontWeight::BOLD } else { FontWeight::MEDIUM }, if online { Theme::ink().into() } else { Theme::muted().into() }, window, cx);
+        let name = crate::names::styled_name(member.name(), style.as_ref(), if style.is_some() { 8.7 } else { 11. }, if online { FontWeight::BOLD } else { FontWeight::MEDIUM }, self.role_color(member).unwrap_or_else(|| if online { Theme::ink().into() } else { Theme::muted().into() }), window, cx);
         let size = if online { 34. } else { 28. };
         let picture = member.picture().map(|p| self.client.absolute(p));
         let status = self.presence_of(&member.id);
@@ -135,13 +135,14 @@ impl Shell {
             .flex_none()
             .when(!online, |d| d.opacity(0.45))
             .child(crate::cosmetics::decorate_grey(
-                if online { ui::avatar(picture, &member.avatar, &member.color, member.name(), size) } else { ui::grey_avatar(picture, &member.avatar, &member.color, member.name(), size) },
+                if online { ui::avatar_with(picture, &member.avatar, &member.color, member.name(), size, 11., FontWeight::EXTRA_BOLD, Theme::ink().into()) } else { ui::grey_avatar(picture, &member.avatar, &member.color, member.name(), size) },
                 &member.avatar_frame,
                 size,
                 !online,
             ))
             .when(online, |d| {
                 d.child(div().absolute().right(px(-2.)).bottom(px(-2.)).child(ui::presence_dot(&status, 17., Theme::panel())))
+                    .children(crate::cosmetics::ring_over(&member.avatar_frame, size))
             });
         // `.member.has-nameplate`: the plate behind the row, 6px side padding, names in white.
         let height = if online { 47. } else { 34. };
@@ -275,7 +276,7 @@ fn group_label(text: String) -> impl IntoElement {
         .line_height(px(15.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(Theme::muted())
-        .child(crate::theme::label(text))
+        .map(|d| if crate::theme::active_theme() == "cyberpunk" { d.child(text) } else { d.child(crate::theme::label(text)) })
 }
 
 impl gpui::Render for Shell {
@@ -347,6 +348,8 @@ impl gpui::Render for Shell {
         self.dice_tick(window, cx);
         self.battlemap_tick(window, cx);
         self.watch_tick(window, cx);
+        self.dev_conn_stream(cx);
+        self.dev_hide_video(cx);
         self.activities_tick(cx);
         self.living_room_tick(cx);
         self.pdf_tick(window, cx);
@@ -598,6 +601,12 @@ impl gpui::Render for Shell {
             if let Ok(n) = n.parse::<usize>() {
                 self.dev_settings_page(n, cx);
             }
+            if let Ok(list) = std::env::var("HOFFLE_DEV_SETTINGS_OPEN") {
+                self.dev_settings_open(&list);
+            }
+            if let Ok(what) = std::env::var("HOFFLE_DEV_VOICE_LAB") {
+                self.voice_lab_dev(&what, cx);
+            }
             // HOFFLE_DEV_SETTINGS_SCROLL=<px>: the page scrolled that far.
             if let Some(y) = std::env::var("HOFFLE_DEV_SETTINGS_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()) {
                 self.dev_settings_scroll(y);
@@ -709,6 +718,10 @@ impl gpui::Render for Shell {
                     self.open_notify_menu(super::notify_menu::NotifyTarget::Channel(id.to_string()), at, cx);
                 }
             }
+        }
+        // Server settings covers the message list, so HOFFLE_DEV_CLICKS starts here too.
+        if std::env::var_os("HOFFLE_DEV_SERVER_SETTINGS").is_some() {
+            super::profile_card::dev_clicks(window, cx);
         }
         // Development: HOFFLE_DEV_SERVER_SETTINGS=<tab> opens server settings on that tab.
         if let Ok(tab) = std::env::var("HOFFLE_DEV_SERVER_SETTINGS")

@@ -29,6 +29,19 @@ pub(super) struct ConnModal {
 }
 
 impl Shell {
+    /// Development: HOFFLE_DEV_CONN_STREAM=1 opens the focused share's card, as its latency pill does.
+    pub(super) fn dev_conn_stream(&mut self, cx: &mut Context<Self>) {
+        if std::env::var_os("HOFFLE_DEV_CONN_STREAM").is_none() || self.extras.conn.open || self.call.is_none() {
+            return;
+        }
+        let Some(key) = self.stage.as_ref().and_then(|s| s.focused.clone()).filter(|k| k.1) else { return };
+        let m = &mut self.extras.conn;
+        m.below = true;
+        m.stream = key.0.rsplit('|').next().map(str::to_string);
+        m.stream_tab = true;
+        self.conn_modal_toggle(cx);
+    }
+
     pub(super) fn conn_modal_toggle(&mut self, cx: &mut Context<Self>) {
         let m = &mut self.extras.conn;
         m.open = !m.open;

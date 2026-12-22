@@ -84,6 +84,48 @@ window.addEventListener("unhandledrejection", (e) =>
   post({ t: "error", message: `unhandled: ${text([e.reason])}`.slice(0, 1000) }),
 );
 window.addEventListener("error", (e) => post({ t: "error", message: `window error: ${e.message}`.slice(0, 1000) }));
+// pdf.js draws each page in chunks, and queues every chunk on requestAnimationFrame. In the app
+// WKWebView that callback does not come in this view, so the
+// page stayed on its loading shimmer. Each callback also gets a timer; whichever runs first wins.
+{
+  const nativeRaf = window.requestAnimationFrame.bind(window);
+  (window as any).__nativeRaf = nativeRaf; // TEMP PROBE: kept for the probe below
+  window.requestAnimationFrame = (callback: FrameRequestCallback) => {
+    let done = false;
+    const once = (time: number) => {
+      if (done) return;
+      done = true;
+      callback(time);
+    };
+    const id = nativeRaf(once);
+    window.setTimeout(() => once(performance.now()), 16);
+    return id;
+  };
+}
+// TEMP PROBE (remove after the PDF diagnosis): does a real rAF fire in this view at all?
+{
+  const started = performance.now();
+  (window as any).__nativeRaf(() => post({ t: "error", message: `probe raf fired after ${Math.round(performance.now() - started)} ms` }));
+}
+// TEMP PROBE (remove after the PDF diagnosis): count 2D canvas calls, report once a second.
+{
+  const counts: Record<string, number> = {};
+  const bump = (name: string) => (counts[name] = (counts[name] || 0) + 1);
+  const proto = CanvasRenderingContext2D.prototype as any;
+  for (const m of ["fill", "stroke", "fillRect", "drawImage", "putImageData", "setTransform", "clip"]) {
+    const original = proto[m];
+    proto[m] = function (...args: unknown[]) {
+      bump(m);
+      return original.apply(this, args);
+    };
+  }
+  const getContext = HTMLCanvasElement.prototype.getContext as any;
+  (HTMLCanvasElement.prototype as any).getContext = function (...args: unknown[]) {
+    bump("getContext:" + String(args[0]));
+    return getContext.apply(this, args);
+  };
+  setInterval(() => post({ t: "error", message: "probe ctx " + JSON.stringify(counts) }), 1000);
+}
 (window as any).__open = (url: string, name: string) => open({ url, name });
 // A web view does not save <a download> links: the file goes to the app, which asks where. Both
 // the links you click (Download original) and the ones the viewer clicks itself (the filled copy).

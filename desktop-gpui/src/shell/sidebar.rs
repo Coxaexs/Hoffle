@@ -119,7 +119,7 @@ impl Shell {
         // `.server-banner-header`: inside the list (it scrolls away with the channels), 120px tall, the
         // picture covering it; Customize → Show → Banner switches it off.
         if let Some(url) = server.banner_url.as_deref().filter(|u| !u.is_empty() && !self.layout_hides("banner") && crate::theme::retro_skin() != Some("winamp")) {
-            nav = nav.child(div().flex_none().w_full().h(px(120.)).mt(px(6.)).mb(px(-4.)).rounded(px(14.)).overflow_hidden().child(gpui::img(self.client.absolute(url)).size_full().object_fit(gpui::ObjectFit::Cover)));
+            nav = nav.child(div().flex_none().w_full().h(px(120.)).mt(px(6.)).mb(px(-4.)).rounded(px(14.)).overflow_hidden().child(gpui::img(self.client.absolute(url)).size_full().rounded(px(14.)).object_fit(gpui::ObjectFit::Cover)));
         }
         nav = nav
             // Measured: the label's text box is 109–127 and the events chip starts at 134.
@@ -586,10 +586,6 @@ impl Shell {
         let row = match crate::theme::retro_skin() {
             Some("teamspeak") => row.h(px(20.)).px(px(4.)).mx(px(0.)).rounded(px(0.)).gap(px(5.)).font_family("Tahoma").text_size(px(11.)).line_height(px(18.)).font_weight(FontWeight::NORMAL).text_color(gpui::black()),
             Some("msn") => row.h(px(22.)).px(px(6.)).mx(px(0.)).rounded(px(2.)).gap(px(6.)).font_family("Tahoma").text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::NORMAL).text_color(if crate::theme::msn_dark() { rgb(0xe6eefc) } else { rgb(0x000000) }),
-            Some("winamp") => {
-                let track = WA_TRACK.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 2;
-                row.h(px(19.)).px(px(8.)).mx(px(0.)).rounded(px(0.)).gap(px(5.)).text_size(px(12.)).line_height(px(18.)).font_weight(FontWeight::NORMAL).text_color(rgb(0x00e800)).child(div().absolute().left(px(8.)).child(format!("{track}."))).pl(px(24.))
-            }
             _ => row,
         };
         let row = self.arrangeable(row, channel, cx);
@@ -852,7 +848,8 @@ impl Shell {
                             .right(px(-1.))
                             .bottom(px(-1.))
                             .child(div().size(px(10.)).rounded_full().bg(dot_color).border_2().border_color(rgb(0x16131f))),
-                    ),
+                    )
+                    .children(crate::cosmetics::ring_over(if self.me.disabled_modules.iter().any(|m| m == "cosmetics") { "" } else { self.me.avatar_frame.as_str() }, 32.)),
             )
             .child(
                 div()

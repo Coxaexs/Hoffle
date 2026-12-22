@@ -49,6 +49,11 @@ impl Shell {
                 cx.background_executor().timer(std::time::Duration::from_secs(6)).await;
                 this.update(cx, |this, _| {
                     if let Some(view) = &this.pdf.view {
+                        // TEMP DEV PROBE (remove after the PDF diagnosis): what the viewer has painted.
+                        view.eval_with(
+                            r#"(() => { const cs=[...document.querySelectorAll('canvas')].map(x=>x.width+'x'+x.height+' '+x.getBoundingClientRect().width+'x'+x.getBoundingClientRect().height); let nw=-1; const cv=document.querySelector('canvas'); if(cv&&cv.width>0){ try{ const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; nw=0; for(let i=0;i<d.length;i+=4*31){ if(d[i]<250||d[i+1]<250||d[i+2]<250) nw++; } }catch(e){ nw='err '+e; } } const res=performance.getEntriesByType('resource').map(e=>e.name).filter(n=>/pdf|font|cmap|worker/i.test(n)).map(n=>n.replace(location.origin,'')); return JSON.stringify({canvases:cs, loading:document.querySelectorAll('.pdfv-page-loading').length, nonWhite:nw, worker: typeof Worker, res: res.slice(0,30), body: document.body.innerText.slice(0,160)}); })()"#,
+                            |s| crate::trace(format!("pdf probe: {s}")),
+                        );
                         view.snapshot(&path);
                     }
                 })

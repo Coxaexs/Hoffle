@@ -73,6 +73,15 @@ fn clock(seconds: f32) -> String {
 }
 
 impl Shell {
+    /// Development: HOFFLE_DEV_VOICE_LAB=record|measure starts that once the voice settings are open.
+    pub(super) fn voice_lab_dev(&mut self, what: &str, cx: &mut Context<Self>) {
+        match what {
+            "record" => self.record_sample_toggle(cx),
+            "measure" => self.measure_start(cx),
+            _ => {}
+        }
+    }
+
     /// The settings page closed: nothing keeps listening or playing.
     pub(super) fn voice_lab_stop(&mut self) {
         let lab = &mut self.extras.lab;
@@ -142,8 +151,9 @@ impl Shell {
 
     fn finish_sample(&mut self, cx: &mut Context<Self>) {
         let Some(mic) = self.extras.lab.recorder.take() else { return };
-        let (samples, rate) = mic.finish_recording();
+        let (mut samples, rate) = mic.finish_recording();
         drop(mic);
+        test_tone(&mut samples, rate);
         if samples.is_empty() {
             self.extras.lab.error = t("settings.voice.recordError").to_string();
             return cx.notify();
@@ -247,7 +257,7 @@ impl Shell {
                 .items_center()
                 .gap(px(10.))
                 .child(button("mv-record", rgb(if recording { 0xda373c } else { 0x4e5058 }).into()).child(label).on_click(cx.listener(|this, _, _, cx| this.record_sample_toggle(cx))))
-                .child(Self::hint(hint).flex_1()),
+                .child(Self::hint(hint).flex_1().min_w_0()),
         );
         if recording {
             out = out.child(div().h(px(4.)).rounded_full().bg(rgba(0xffffff1a)).overflow_hidden().child(div().h_full().w(gpui::relative(lab.elapsed / SECONDS)).bg(rgb(0xe14d4d))));
@@ -331,7 +341,11 @@ impl Shell {
                     break;
                 }
             }
-            let Ok(Some((samples, rate))) = this.update(cx, |this, _| this.extras.lab.measurer.take().map(|m| m.finish_recording())) else { return };
+            let Ok(Some((samples, rate))) = this.update(cx, |this, _| this.extras.lab.measurer.take().map(|m| {
+                let (mut samples, rate) = m.finish_recording();
+                test_tone(&mut samples, rate);
+                (samples, rate)
+            })) else { return };
             let (pitch, bright, voiced) = cx.background_executor().spawn(async move { crate::mic_chain::measure_voice(&samples, rate) }).await;
             this.update(cx, |this, cx| {
                 crate::trace(format!("measure voice: pitch {pitch} Hz, brightness {bright} Hz, voiced {voiced:.2}"));
@@ -394,7 +408,7 @@ impl Shell {
                         "race",
                         mic.character_race.clone(),
                         options,
-                        150.,
+                        130.,
                         std::rc::Rc::new(|this, v, cx| {
                             this.change_mic(
                                 |m| {
@@ -419,13 +433,8 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .px(px(12.))
-                            .py(px(8.))
-                            .rounded(px(10.))
-                            .bg(Theme::paper())
-                            .border_1()
-                            .border_color(Theme::line())
-                            .text_size(px(13.5))
+                            .py(px(4.))
+                            .text_size(px(16.))
                             .text_color(Theme::ink())
                             .cursor_pointer()
                             .when(lab.measured_share.is_some(), |d| d.opacity(0.6))
@@ -433,7 +442,7 @@ impl Shell {
                             .child(button_label)
                             .on_click(cx.listener(|this, _, _, cx| this.measure_start(cx))),
                     )
-                    .child(Self::hint(small_hint).flex_1()),
+                    .child(Self::hint(small_hint).flex_1().min_w_0()),
             );
         if !lab.measure_error.is_empty() {
             out = out.child(div().text_size(px(13.)).text_color(rgb(0xe5484d)).child(lab.measure_error.clone()));
@@ -516,6 +525,18 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| this.check_relay(cx))),
             ),
         )
+    }
+}
+
+/// HOFFLE_DEV_MIC_TONE (tests): what the microphone heard is thrown away for a made-up 150 Hz voice, so
+/// recording and measuring can be tried without any real sound.
+fn test_tone(samples: &mut [f32], rate: u32) {
+    if std::env::var_os("HOFFLE_DEV_MIC_TONE").is_none() {
+        return;
+    }
+    for (i, s) in samples.iter_mut().enumerate() {
+        let t = i as f32 * std::f32::consts::TAU / rate as f32;
+        *s = ((150. * t).sin() + 0.5 * (300. * t).sin() + 0.3 * (450. * t).sin()) * 0.2;
     }
 }
 

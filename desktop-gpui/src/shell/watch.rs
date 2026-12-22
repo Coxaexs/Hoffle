@@ -445,6 +445,29 @@ impl Shell {
         .detach();
     }
 
+    /// Development: HOFFLE_DEV_HIDE=1 hides the first incoming screen share once, as its button does.
+    pub(super) fn dev_hide_video(&mut self, cx: &mut Context<Self>) {
+        static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if std::env::var_os("HOFFLE_DEV_HIDE").is_none() || DONE.load(std::sync::atomic::Ordering::Relaxed) || self.stage.is_none() {
+            return;
+        }
+        let Some(key) = self.videos.keys().find(|k| k.1).cloned() else { return };
+        // "Go Ahead" first, so there is something to hide.
+        self.tuned_screens.insert(key.0.clone());
+        self.send_watching();
+        self.voice.send(crate::voice::VoiceCmd::Watch(key.0.clone(), true));
+        if std::env::var("HOFFLE_DEV_HIDE").as_deref() == Ok("tune") {
+            DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
+        DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs(4)).await;
+            this.update(cx, |this, cx| this.hide_video(key, true, cx)).ok();
+        })
+        .detach();
+    }
+
     /// Development: HOFFLE_DEV_WATCH_HOVER=1 opens the card on the call room's film row.
     fn dev_watch_hover(&mut self) {
         if std::env::var_os("HOFFLE_DEV_WATCH_HOVER").is_some()

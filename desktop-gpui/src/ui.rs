@@ -180,7 +180,8 @@ fn grey_letter_avatar(glyph: &str, color: &str, name: &str, size: f32) -> AnyEle
         .flex_none()
         .rounded_full()
         .bg(grey(bg))
-        .text_color(grey(on_color(bg)))
+        // `.member-avatar` is ink on every colour (only offline members are greyed).
+        .text_color(grey(Theme::ink().into()))
         .flex()
         .items_center()
         .justify_center()

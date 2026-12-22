@@ -590,10 +590,11 @@ pub fn text_rules() -> TextRules {
             title_font: Some("Rajdhani"),
             title_color: Some(rgb(0xfcee0a)),
         },
-        "zombie" => TextRules { label_upper: true, label_font: Some("Special Elite"), label_color: Some(rgb(0xb8c79c)), title_font: Some("Creepster"), title_color: Some(rgb(0x9ad53b)), ..plain },
+        "zombie" => TextRules { label_upper: false, label_font: Some("Special Elite"), label_color: Some(rgb(0xb8c79c)), title_font: Some("Creepster"), title_color: Some(rgb(0x9ad53b)), ..plain },
         "vampire" => TextRules { label_color: Some(rgb(0xe0566b)), title_font: Some("Pirata One"), title_color: Some(rgb(0xf3e7e7)), ..plain },
         "dark-academia" => TextRules { label_color: Some(rgb(0xb8975a)), title_font: Some("Cormorant Garamond"), title_color: Some(rgb(0xf1e3c2)), ..plain },
         "linen" | "linen-dark" => TextRules { title_font: Some(".SystemUIFont"), ..plain },
+        "teamspeak" => TextRules { title_font: Some("Tahoma"), title_color: Some(rgb(0x000000)), ..plain },
         "winamp" => TextRules { title_font: Some("Arial"), ..plain },
         "minecraft" => TextRules { label_color: Some(rgb(0xe0e0e0)), title_font: Some("Pixelify Sans"), title_color: Some(rgb(0xffff55)), ..plain },
         _ => plain,
@@ -660,6 +661,7 @@ pub fn title_size(server: bool) -> Option<f32> {
         ("dark-academia", true) => Some(26.),
         ("linen" | "linen-dark", _) => Some(15.),
         ("winamp", true) => Some(12.),
+        ("teamspeak", true) => Some(11.),
         ("dark-academia", false) => Some(28.),
         ("minecraft", true) => Some(21.),
         _ => None,
@@ -681,7 +683,7 @@ pub fn style_title(d: gpui::Div, text: String, server: bool) -> gpui::Div {
         "minecraft" | "dark-academia" => Some(gpui::FontWeight::SEMIBOLD),
         "zombie" | "vampire" | "matrix" => Some(gpui::FontWeight::NORMAL),
         "linen" | "linen-dark" => Some(gpui::FontWeight::MEDIUM),
-        "winamp" => Some(gpui::FontWeight::BOLD),
+        "winamp" | "teamspeak" => Some(gpui::FontWeight::BOLD),
         _ => None,
     };
     let d = d
@@ -732,9 +734,8 @@ pub fn panel_bg<D: gpui::Styled + gpui::ParentElement>(d: D, area: &str, fallbac
         ("sunset", "rail") => d.bg(grad(0x120d22, 0x2c1830)),
         ("sunset", "side" | "members") => d.bg(grad(0x1d1634, 0x2d1d3a)),
         ("sunset", "chat") => d.bg(grad(0x221a3b, 0x33203c)),
-        ("minecraft", _) => {
+        ("minecraft", "side" | "members" | "chat") => {
             let (tile, alpha, scale, w, h) = match area {
-                "rail" => ("cobble", 0.42, 2, 64., 1600.),
                 "side" | "members" => ("planks", 0.25, 2, 260., 1600.),
                 _ => ("deepslate", 0.5, 1, 2400., 1500.),
             };
@@ -861,4 +862,15 @@ pub fn lightsaber() -> gpui::Div {
         .bg(rgb(0xeaf6ff))
         .shadow(vec![glow(0xeaf6ff, 1., 2.), glow(0x39a7ff, 1., 6.), glow(0x39a7ff, 0.7, 14.)]);
     gpui::div().absolute().top_0().left_0().size_full().child(grip).child(blade)
+}
+
+/// minecraft.css `.space-mark`: square tiles in a 2px black ring, the open one in a white ring too.
+pub fn square_tiles() -> bool {
+    active_theme() == "minecraft"
+}
+
+pub fn tile_ring(active: bool) -> Vec<gpui::BoxShadow> {
+    let ring = |color: gpui::Hsla, spread: f32| gpui::BoxShadow { color, offset: gpui::point(gpui::px(0.), gpui::px(0.)), blur_radius: gpui::px(0.), spread_radius: gpui::px(spread) };
+    let black = ring(gpui::black(), 2.);
+    if active { vec![ring(gpui::white(), 5.), black] } else { vec![black] }
 }

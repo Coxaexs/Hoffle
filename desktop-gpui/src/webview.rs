@@ -588,7 +588,6 @@ tag.onload=function(){{
   var src=window.RufflePlayer.newest&&window.RufflePlayer.newest(); if(!src){{done("noplayer");return;}}
   var p=src.createPlayer(); p.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%"; document.body.appendChild(p);
   p.addEventListener("loadedmetadata",function(){{ var m=p.ruffle().metadata; var secs=m&&m.frameRate>0?m.numFrames/m.frameRate:8; say("meta "+secs); setTimeout(done,(Math.min(Math.max(secs,2),18))*1000+400); }});
-  /*DBG*/setInterval(function(){{ say("state "+p.ruffle().readyState+" vis="+document.visibilityState+" "+performance.getEntriesByType("resource").map(function(e){{return e.name.split("/").pop().slice(-12)+":"+Math.round(e.duration)}}).join(",")) }},5000);
   p.ruffle().load({{url:swf,volume:muted?0:1}}).catch(function(e){{done("load "+e)}});
 }};
 tag.onerror=function(){{done("script")}}; document.head.appendChild(tag);

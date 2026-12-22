@@ -1455,7 +1455,7 @@ impl Shell {
         *WINK.lock().unwrap() = Some((emoji, Instant::now()));
         *WINK_REQ.lock().unwrap() = Some(id);
         cx.spawn(async move |this, cx| {
-            for _ in 0..1600 {
+            for _ in 0..400 {
                 cx.background_executor().timer(Duration::from_millis(50)).await;
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     break;
@@ -1486,11 +1486,6 @@ impl Shell {
             let got = view.messages();
             // HOFFLE_DEV_MSN_WINK_SHOT=<png>: the view's own picture 1.5 s into the movie (the window
             // snapshot has no web views).
-            if std::env::var_os("HOFFLE_DEV_MSN_WINK").is_some() {
-                for m in &got {
-                    eprintln!("wink: {m}");
-                }
-            }
             if got.iter().any(|m| m.starts_with("meta"))
                 && let Ok(path) = std::env::var("HOFFLE_DEV_MSN_WINK_SHOT")
             {
@@ -1500,7 +1495,7 @@ impl Shell {
                 })
                 .detach();
             }
-            let over = got.iter().any(|m| m.starts_with("done")) || at.elapsed() > Duration::from_secs(if std::env::var_os("HOFFLE_DEV_MSN_WINK").is_some() { 80 } else { 20 });
+            let over = got.iter().any(|m| m.starts_with("done")) || at.elapsed() > Duration::from_secs(20);
             if over {
                 *slot = None;
                 return false;

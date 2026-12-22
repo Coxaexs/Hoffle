@@ -78,7 +78,8 @@ impl Shell {
     }
 
     /// What message text needs for `@` mentions: the server's roles, and what a click on a name does.
-    pub(super) fn hook_mentions(&self, cx: &mut Context<Self>) {
+    pub(super) fn hook_mentions(&self, window: &Window, cx: &mut Context<Self>) {
+        dev_clicks(window, cx);
         crate::markdown::set_roles(self.server().map(|s| {
             s.roles.iter().map(|r| {
                 let color = css_color(&r.color).map(|c| u32::from(gpui::Rgba::from(c)) >> 8);
@@ -94,6 +95,9 @@ impl Shell {
     /// openProfileByHandle: someone in one of your servers, else their public profile by exact name
     /// (a mention in a DM, say).
     pub(super) fn open_profile_by_handle(&mut self, handle: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if std::env::var_os("HOFFLE_DEV_CLICKS").is_some() {
+            eprintln!("dev: profile of @{handle}");
+        }
         let lower = handle.to_lowercase();
         let here = (!self.home).then(|| self.server_id.as_ref().and_then(|s| self.members.get(s))).flatten();
         let known = here.into_iter().chain(self.members.values()).flatten().find(|m| m.username.to_lowercase() == lower).cloned();
@@ -1280,6 +1284,105 @@ impl Member {
     pub fn display_name_or_name(&self) -> String {
         if self.display_name.is_empty() { self.username.clone() } else { self.display_name.clone() }
     }
+}
+
+/// Development: HOFFLE_DEV_CLICKS="<secs>:<x>:<y>:<move|click|shift>;..." hands this window's view
+/// its own mouse events (window points, seconds after the first message list), so clicks can be
+/// tested without touching the Mac's pointer. Also down|drag|up (a drag in steps), and
+/// type=<text> or enter for the focused field (x and y are ignored).
+#[allow(unexpected_cfgs)]
+pub(super) fn dev_clicks(window: &Window, cx: &mut Context<Shell>) {
+    use cocoa::base::id;
+    use cocoa::foundation::{NSPoint, NSRect};
+    use objc::{class, msg_send, sel, sel_impl};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let Ok(spec) = std::env::var("HOFFLE_DEV_CLICKS") else { return };
+    if DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else { return };
+    let view = handle.ns_view.as_ptr() as id;
+    window
+        .spawn(cx, async move |cx| {
+            let mut waited = 0.;
+            for step in spec.split(';') {
+                let parts: Vec<&str> = step.split(':').collect();
+                let [at, x, y, mode] = parts.as_slice() else { continue };
+                let (Ok(at), Ok(x), Ok(y)) = (at.parse::<f32>(), x.parse::<f64>(), y.parse::<f64>()) else { continue };
+                cx.background_executor().timer(std::time::Duration::from_secs_f32((at - waited).max(0.))).await;
+                waited = at;
+                // NSEventType: 1 left down, 2 left up, 5 moved. Outside any update: the view's
+                // handlers borrow the app themselves.
+                let send = |kind: u64| unsafe {
+                    let frame: NSRect = msg_send![view, frame];
+                    let ns_window: id = msg_send![view, window];
+                    let number: i64 = msg_send![ns_window, windowNumber];
+                    let location = NSPoint::new(x, frame.size.height - y);
+                    let flags: u64 = if *mode == "shift" { 1 << 17 } else { 0 };
+                    let event: id = msg_send![class!(NSEvent), mouseEventWithType: kind location: location modifierFlags: flags timestamp: 0f64 windowNumber: number context: cocoa::base::nil eventNumber: 0i64 clickCount: 1i64 pressure: 1f32];
+                    match kind {
+                        1 => {
+                            let _: () = msg_send![view, mouseDown: event];
+                        }
+                        2 => {
+                            let _: () = msg_send![view, mouseUp: event];
+                        }
+                        6 => {
+                            let _: () = msg_send![view, mouseDragged: event];
+                        }
+                        _ => {
+                            let _: () = msg_send![view, mouseMoved: event];
+                        }
+                    }
+                };
+                if let Some(text) = mode.strip_prefix("type=") {
+                    for c in text.chars() {
+                        let key = gpui::Keystroke { modifiers: Default::default(), key: c.to_lowercase().to_string(), key_char: Some(c.to_string()) };
+                        cx.update(|window, cx| window.dispatch_keystroke(key, cx)).ok();
+                    }
+                    continue;
+                }
+                if *mode == "enter" {
+                    if let Ok(key) = gpui::Keystroke::parse("enter") {
+                        cx.update(|window, cx| window.dispatch_keystroke(key, cx)).ok();
+                    }
+                    continue;
+                }
+                if matches!(*mode, "down" | "drag" | "up") {
+                    if *mode == "down" {
+                        send(5);
+                        cx.update(|window, _| window.refresh()).ok();
+                        cx.background_executor().timer(std::time::Duration::from_millis(300)).await;
+                    }
+                    send(match *mode { "down" => 1, "drag" => 6, _ => 2 });
+                    cx.update(|window, _| window.refresh()).ok();
+                    continue;
+                }
+                // A covered window draws nothing new: come to the front first.
+                cx.update(|window, cx| {
+                    cx.activate(true);
+                    window.activate_window();
+                })
+                .ok();
+                cx.background_executor().timer(std::time::Duration::from_millis(300)).await;
+                eprintln!("dev click {step}");
+                send(5);
+                cx.update(|window, _| window.refresh()).ok();
+                if *mode != "move" {
+                    // A frame in between, so what appears on hover is there to be pressed.
+                    cx.background_executor().timer(std::time::Duration::from_millis(300)).await;
+                    send(1);
+                    // on_click hears the release only once a frame has been drawn since the press.
+                    cx.update(|window, _| window.refresh()).ok();
+                    cx.background_executor().timer(std::time::Duration::from_millis(200)).await;
+                    send(2);
+                    cx.update(|window, _| window.refresh()).ok();
+                }
+            }
+        })
+        .detach();
 }
 
 /// toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }).

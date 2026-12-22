@@ -23,7 +23,7 @@ pub(super) struct ToolbarSpec {
 }
 
 pub(super) const TOOLBARS: [ToolbarSpec; 3] = [
-    ToolbarSpec { id: "header", items: &["invite", "secondScreen", "search", "mentions", "pins", "saved", "achievements", "members", "help"], hidden: &["invite"], locked: &[] },
+    ToolbarSpec { id: "header", items: &["invite", "secondScreen", "search", "mentions", "pins", "saved", "achievements", "members", "help"], hidden: &["invite", "secondScreen", "saved", "achievements", "help"], locked: &[] },
     ToolbarSpec { id: "composer", items: &["emoji", "gif", "format", "poll", "games", "commands"], hidden: &["format", "poll", "games", "commands"], locked: &[] },
     ToolbarSpec {
         id: "call",
