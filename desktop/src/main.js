@@ -19,6 +19,7 @@ const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const { startUpdater, downloadPage } = require("./updater");
 const { createOverlay } = require("./overlay");
+const macTouches = require("./mac-touches");
 
 /** Global hotkey that toggles your mic even when Hoffle isn't focused. */
 const MUTE_HOTKEY = "CommandOrControl+Shift+M";
@@ -202,6 +203,7 @@ function updateMenuItem() {
 function refreshTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...macTouches.trayItems(),
     {
       label: "Open Hoffle",
       click: () => {
@@ -214,12 +216,13 @@ function refreshTrayMenu() {
         }
       },
     },
-    {
+    // On a Mac in a call, the lines above already say and toggle it.
+    ...(macTouches.trayItems().length ? [] : [{
       label: "Toggle Mute",
       click: () => {
         mainWindow?.webContents.send("hotkey", "toggle-mute");
       },
-    },
+    }]),
     ...(overlay && overlay.menuLabel() ? [{ label: overlay.menuLabel(), click: () => overlay.show() }] : []),
     { type: "separator" },
     ...updateMenuItem(),
@@ -688,6 +691,7 @@ function keycodeFor(keys, code) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  macTouches.early(app);
   app.on("second-instance", () => {
     const target = mainWindow || splashWindow;
     if (!target || target.isDestroyed()) return;
@@ -701,6 +705,16 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === "darwin") require("./spotify-mac").start(systemPreferences);
     configureSession();
     buildMenu();
+    // Before any window: it watches them being made.
+    macTouches.setup({
+      app,
+      ipcMain,
+      mainWindow: () => mainWindow,
+      showMain: showMainWindow,
+      tray: () => tray,
+      refreshTrayMenu,
+      appUrl: () => APP_URL,
+    });
     ipcMain.on("splash:skip", () => finishSplash({ skipped: true }));
     if (app.isPackaged) {
       createSplashWindow();
@@ -758,9 +772,11 @@ if (!app.requestSingleInstanceLock()) {
       if (!mainWindow || event.sender !== mainWindow.webContents) return false;
       return require("./activity-scan").queueGameJoin(String(game || ""), data);
     });
-    ipcMain.on("desktop-notification", (_event, { title, body }) => {
+    ipcMain.on("desktop-notification", (event, { title, body, channelId }) => {
       // In a game the overlay pops it up instead, where it can be seen.
       if (overlay?.toast({ title, body })) return;
+      // On a Mac a message can be answered from its notification.
+      if (event.sender === mainWindow?.webContents && macTouches.notify({ title, body, channelId })) return;
       if (Notification.isSupported()) {
         const iconPath = path.join(__dirname, "../build/icon.png");
         const notification = new Notification({

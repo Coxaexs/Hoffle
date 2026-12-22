@@ -1,6 +1,6 @@
 {
   "name": "huddle-desktop",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "private": true,
   "description": "Hoffle desktop app (Electron shell around chat.hoffle.online)",
   "author": "coxaexs",
@@ -65,12 +65,39 @@
         "NSMicrophoneUsageDescription": "Hoffle uses your microphone for voice chat.",
         "NSScreenCaptureUsageDescription": "Hoffle needs screen recording to share your screen.",
         "NSAudioCaptureUsageDescription": "Hoffle captures the audio of the apps you share, so it goes out with your screen share.",
-        "NSAppleEventsUsageDescription": "Hoffle asks Spotify what you are playing to show it on your profile, and plays songs in Spotify when you listen along with a friend."
+        "NSAppleEventsUsageDescription": "Hoffle asks Spotify what you are playing to show it on your profile, and plays songs in Spotify when you listen along with a friend.",
+        "NSCameraUseContinuityCameraDeviceType": true,
+        "NSUserNotificationAlertStyle": "alert",
+        "NSUserActivityTypes": [
+          "online.deeppixel.huddle.view"
+        ],
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLName": "online.deeppixel.huddle",
+            "CFBundleURLSchemes": [
+              "hoffle-desktop"
+            ]
+          }
+        ],
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "File to send",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "None",
+            "LSItemContentTypes": [
+              "public.data"
+            ]
+          }
+        ]
       },
       "extraResources": [
         {
           "from": "native/bin/hoffle-app-audio",
           "to": "hoffle-app-audio"
+        },
+        {
+          "from": "native/bin/hoffle-mac.node",
+          "to": "hoffle-mac.node"
         }
       ]
     },

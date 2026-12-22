@@ -100,9 +100,32 @@ contextBridge.exposeInMainWorld("huddle", {
       return () => ipcRenderer.removeListener("overlay:action", listener);
     },
   },
-  /** Trigger native OS push notification */
-  notify: (title, body) =>
-    ipcRenderer.send("desktop-notification", { title, body }),
+  /** Trigger native OS push notification; channelId lets a Mac one be answered. */
+  notify: (title, body, channelId) =>
+    ipcRenderer.send("desktop-notification", { title, body, channelId }),
+  /** The Mac touches (mac-touches.js); undefined elsewhere. */
+  mac: process.platform !== "darwin" ? undefined : {
+    /** 0 generic, 1 alignment, 2 level change. */
+    haptic: (pattern) => ipcRenderer.send("mac:haptic", pattern),
+    /** { inCall, muted, deafened, dms: [{ id, name }], labels } */
+    setState: (state) => ipcRenderer.send("mac:state", state),
+    bounce: () => ipcRenderer.send("mac:bounce"),
+    /** { title, artist, duration, position, paused } or null. */
+    nowPlaying: (info) => ipcRenderer.send("mac:now-playing", info),
+    handoff: (url) => ipcRenderer.send("mac:handoff", url),
+    quickLook: (url) => ipcRenderer.send("mac:quick-look", url),
+    /** { text?, url?, file? } */
+    share: (item) => ipcRenderer.send("mac:share", item),
+    /** The system accent colour, "#rrggbb". */
+    accent: () => ipcRenderer.invoke("mac:accent"),
+    /** Events from the shell; those that arrived before now come first. Returns the unsubscribe. */
+    onEvent: (callback) => {
+      const listener = (_event, event) => callback(event);
+      ipcRenderer.on("mac:event", listener);
+      void ipcRenderer.invoke("mac:ready").then((waiting) => waiting.forEach(callback));
+      return () => ipcRenderer.removeListener("mac:event", listener);
+    },
+  },
 });
 
 ipcRenderer.on("hotkey", (_event, action) => {

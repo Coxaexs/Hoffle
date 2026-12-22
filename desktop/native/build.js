@@ -6,6 +6,8 @@
 //                              .tools/zig when present, otherwise zig on PATH.
 //   node native/build.js mac   hoffle-app-audio from app-audio-mac.m, a
 //                              universal (arm64 + x86_64) binary. Needs a Mac.
+//                              Also hoffle-mac.node from mac-touch.m (haptics,
+//                              Now Playing), against this Node's Node-API headers.
 //
 // Plain Node rather than a shell script: `npm run` uses cmd.exe on Windows,
 // where `bash` can resolve to the WSL launcher instead of Git Bash.
@@ -28,6 +30,19 @@ if (target === "mac") {
       path.join(dir, "app-audio-mac.m"),
       "-framework", "Foundation", "-framework", "CoreAudio", "-framework", "CoreGraphics",
       "-o", out,
+    ],
+    { stdio: "inherit" },
+  );
+  // The addon the app loads itself (src/mac-touches.js).
+  execFileSync(
+    "clang",
+    [
+      "-arch", "arm64", "-arch", "x86_64", "-mmacosx-version-min=12.0", "-O2", "-fobjc-arc",
+      "-shared", "-undefined", "dynamic_lookup",
+      "-I" + path.join(process.execPath, "..", "..", "include", "node"),
+      path.join(dir, "mac-touch.m"),
+      "-framework", "AppKit", "-framework", "MediaPlayer",
+      "-o", path.join(bin, "hoffle-mac.node"),
     ],
     { stdio: "inherit" },
   );
