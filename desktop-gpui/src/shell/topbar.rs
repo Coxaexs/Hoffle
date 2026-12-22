@@ -1,5 +1,5 @@
 //! The window's top bar, as the desktop app draws it (components/chat/shell/app-topbar.tsx and its
-//! `.app-topbar` CSS): a strip across the top of the window, 52px tall. The traffic lights sit at its
+//! `.app-topbar` CSS): a strip across the top of the window, 32px tall. The traffic lights sit at its
 //! left, then back and forward through the places the window has shown. The current space is centred:
 //! the server's icon and name, Friends, or Direct Messages. Inbox and Help are at the right.
 
@@ -12,7 +12,7 @@ use crate::theme::{Theme, css_color};
 use crate::ui;
 
 /// The bar's height, and the room the traffic lights take at its left (the web's `padding-left: 78px`).
-const HEIGHT: f32 = 52.;
+const HEIGHT: f32 = 32.;
 const TRAFFIC_LIGHTS: f32 = 78.;
 
 /// One place the window has shown: the friends and DM home, or a server, with its channel.
@@ -164,11 +164,11 @@ impl Shell {
                     None if !server.icon.trim().is_empty() => server.icon.clone().into_any_element(),
                     None => monogram(&server.name).into_any_element(),
                 });
-            Some(div().flex().items_center().gap(px(7.)).child(face).child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(white()).truncate().child(server.name.clone())).into_any_element())
+            Some(div().flex().items_center().gap(px(7.)).child(face).child(div().truncate().child(server.name.clone())).into_any_element())
         } else if in_friends {
-            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("users", 15., white())).child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(white()).child(t("sidebar.friends"))).into_any_element())
+            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("users", 15., Theme::ink())).child(div().child(t("sidebar.friends"))).into_any_element())
         } else if in_dm_chat {
-            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("message-circle", 15., white())).child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(white()).child(t("sidebar.directMessages"))).into_any_element())
+            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("message-circle", 15., Theme::ink())).child(div().child(t("sidebar.directMessages"))).into_any_element())
         } else {
             None
         };
@@ -225,7 +225,17 @@ impl Shell {
         let left = drag(div().id("topbar-left").flex_1().min_w_0().h_full().flex().items_center().gap(px(2.)).pl(px(TRAFFIC_LIGHTS)).pr(px(10.)))
             .child(nav_button("topbar-back", "arrow-left", back, -1))
             .child(nav_button("topbar-forward", "arrow-right", forward, 1));
-        let centre = drag(div().id("topbar-title").flex_none().max_w(px(520.)).h_full().flex().items_center().justify_center()).children(title);
+        // Centred on the window itself, whatever the two sides take. No listeners, so clicks fall through.
+        let centre = div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(12.5))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(Theme::ink())
+            .children(title.map(|title| div().max_w(gpui::relative(0.5)).overflow_hidden().child(title)));
         let right = div()
             .id("topbar-actions")
             .flex_1()
@@ -251,8 +261,8 @@ impl Shell {
             .border_b_1()
             .border_color(Theme::line())
             .text_color(Theme::ink())
-            .child(left)
             .child(centre)
+            .child(left)
             .child(right)
             .into_any_element()
     }
