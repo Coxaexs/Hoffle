@@ -592,6 +592,9 @@ pub struct Shell {
     stage: Option<stage::Stage>,
     /// Pins, saved, mentions and search.
     panels: side_panels::Panels,
+    /// The message whose hover toolbar the pointer is on: it sticks out above its message, so
+    /// the message's own hover does not cover it.
+    bar_hover: Option<String>,
     /// The window's top bar: the places visited, for back and forward (topbar.rs).
     topbar: topbar::TopBar,
     /// The profile card that is open.
@@ -909,6 +912,7 @@ impl Shell {
             profile: None,
             profile_seq: 0,
             panels: Default::default(),
+            bar_hover: None,
             topbar: Default::default(),
             stage: None,
             pending_files: Vec::new(),

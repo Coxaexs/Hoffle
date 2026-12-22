@@ -152,6 +152,24 @@ impl Shell {
             }))
     }
 
+    /// The heading's and the search box's widths in the 48px row, as redesign.css shares them out:
+    /// the buttons keep their size, and when space runs short the heading (cut with "…") and the
+    /// search box (148 down to 28) give way, so nothing slides over anything else. `room` is what
+    /// the two and the buttons have together, `buttons` the width of the buttons alone.
+    fn header_split(&self, window: &gpui::Window, cx: &gpui::App, room: f32, buttons: f32, row: f32) -> (f32, f32) {
+        let focused = gpui::Focusable::focus_handle(&self.header_search, cx).is_focused(window);
+        let search = if focused { 220. } else { 148. };
+        let others = buttons + 3. + search;
+        let over = 120. + others - room;
+        if over <= 0. {
+            return (room - others, search);
+        }
+        // Flex shrink 4 on a 120px basis against 1 on the actions.
+        let heading = (120. - over * 480. / (480. + others)).max((row * 0.18).min(80.));
+        let search = (room - heading - buttons - 3.).clamp(28., search);
+        ((room - buttons - 3. - search).max(0.), search)
+    }
+
     fn render_header(&self, window: &gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         if let Some(dm) = self.channel_id.as_ref().and_then(|c| self.dm(c)) {
             return self.render_dm_header(dm.clone(), window, cx).into_any_element();
@@ -227,9 +245,24 @@ impl Shell {
         let fixed = if dock { 34. + 3. } else { 0. } + if simple { 0. } else { 148. + 3. } + if more_moved { 34. + 3. } else { 0. };
         let count = tools.len() as f32;
         let natural = fixed + count * 34. + (count - 1.).max(0.) * 3.;
-        let button_w = if count > 0. { (34. - (natural - room).max(0.) / count).clamp(18., 34.) } else { 34. };
+        let mut button_w = if count > 0. { (34. - (natural - room).max(0.) / count).clamp(18., 34.) } else { 34. };
+        // The retro skins and Simple keep their own rows.
+        let split = (!simple && crate::theme::retro_skin().is_none()).then(|| {
+            let items = count + if dock { 1. } else { 0. } + if more_moved { 1. } else { 0. };
+            // The stage's view switcher and chat button come first in a voice room.
+            let stage = if staged.is_some() { 240. } else { 0. };
+            let buttons = items * 34. + (items - 1.).max(0.) * 3. + stage;
+            button_w = 34.;
+            self.header_split(window, cx, content - 20. - 22., buttons, content)
+        });
+        let (mut name, mut topic) = (name, topic);
+        if let Some((heading, _)) = split {
+            name = if heading < 18. { String::new() } else { ui::fit_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16., px(heading)) };
+            let left = heading - f32::from(ui::text_width_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16.)) - 14.;
+            topic = if topic.is_empty() || left < 24. { String::new() } else { ui::fit(window, &topic, FontWeight(450.), 13., px(left)) };
+        }
 
-        let mut right = div().flex_1().min_w_0().flex().items_center().justify_end().gap(px(3.)).children(self.render_stage_controls(cx));
+        let mut right = div().flex_1().min_w_0().flex().items_center().justify_end().gap(px(3.)).when(split.is_some(), |d| d.flex_none()).children(self.render_stage_controls(cx));
         right = right.children(self.render_widget_area("header", window, cx));
         if dock {
             right = right.child(self.render_tabletop_dock_button(cx));
@@ -265,7 +298,7 @@ impl Shell {
         if simple {
             right = right.child(self.render_header_more(cx));
         } else {
-            right = right.child(self.render_header_search(window, cx));
+            right = right.child(self.render_header_search(split.map(|s| s.1), window, cx));
             if more_moved {
                 right = right.child(self.render_header_more(cx));
             }
@@ -298,6 +331,7 @@ impl Shell {
                 div()
                     .relative()
                     .flex_none()
+                    .when(split.is_some(), |d| d.flex_1().min_w_0().overflow_hidden())
                     .flex()
                     .items_center()
                     .gap(px(14.))
@@ -327,7 +361,7 @@ impl Shell {
 
     /// `.header-search-box`: 148×28 (220 while typing), the box's own placeholder names the server; a
     /// search icon, or × to clear and close once there is a query or the panel is open.
-    fn render_header_search(&self, window: &gpui::Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_header_search(&self, width: Option<f32>, window: &gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         let focused = gpui::Focusable::focus_handle(&self.header_search, cx).is_focused(window);
         let busy = !self.header_search.read(cx).text().is_empty() || self.panels.search.is_some();
         let ink: gpui::Hsla = Theme::ink().into();
@@ -335,7 +369,8 @@ impl Shell {
         div()
             .id("header-search")
             .flex_none()
-            .w(px(if focused { 220. } else { 148. }))
+            .w(px(width.unwrap_or(if focused { 220. } else { 148. })))
+            .overflow_hidden()
             .h(px(28.))
             .pl(px(10.))
             .pr(px(8.))
@@ -456,8 +491,21 @@ impl Shell {
             floors.push(px(18.));
         }
         let inside = ui::css_shrink(&wants, &floors, room - px(148.) - px(3. * (items - 1) as f32) - px(if more_moved { 34. } else { 0. }));
-        let tool_w = *inside.last().unwrap_or(&px(34.));
+        let mut tool_w = *inside.last().unwrap_or(&px(34.));
         let calls_w = if has_calls { inside[0] } else { px(0.) };
+        let split = crate::theme::retro_skin().is_none().then(|| {
+            let others = items - 1;
+            let buttons = f32::from(if has_calls { calls_natural } else { px(0.) }) + (tool_count + usize::from(more_moved)) as f32 * 34. + others.saturating_sub(1) as f32 * 3.;
+            tool_w = px(34.);
+            self.header_split(window, cx, f32::from(content) - 22. - 22., buttons, f32::from(content))
+        });
+        let (mut name, mut subtitle) = (name, subtitle);
+        if let Some((heading, _)) = split {
+            let heading = heading - f32::from(self.e2ee_badge_width(window, &dm.channel_id));
+            name = if heading < 18. { String::new() } else { ui::fit_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16., px(heading)) };
+            let left = heading - if name.is_empty() { 0. } else { f32::from(ui::text_width_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16.)) + 14. };
+            subtitle = if subtitle.is_empty() || left < 24. { String::new() } else { ui::fit(window, &subtitle, FontWeight(450.), 13., px(left)) };
+        }
         let widths: Vec<gpui::Pixels> = std::iter::once(px(0.)).chain(natural.iter().copied()).collect();
         let call_button = |id: &'static str, glyph: &'static str, label: String, width: gpui::Pixels| {
             if label.is_empty() {
@@ -513,7 +561,7 @@ impl Shell {
                         .child(div().flex_none().w(px(text_w + 1.5)).text_center().when(over <= 0., |d| d.whitespace_nowrap()).child(label))
                 })
         };
-        let mut right = div().flex_1().min_w_0().flex().items_center().justify_end().gap(px(3.));
+        let mut right = div().flex_1().min_w_0().flex().items_center().justify_end().gap(px(3.)).when(split.is_some(), |d| d.flex_none());
         right = right.when(!mine, |right| right.child({
 
                 let (pinned, pin_channel) = (dm.pinned, dm.channel_id.clone());
@@ -574,7 +622,7 @@ impl Shell {
                 _ => {}
             })));
         }
-        right = right.child(self.render_header_search(window, cx));
+        right = right.child(self.render_header_search(split.map(|s| s.1), window, cx));
         if more_moved {
             right = right.child(self.render_header_more(cx));
         }
@@ -600,6 +648,7 @@ impl Shell {
             .child(
                 div()
                     .flex_none()
+                    .when(split.is_some(), |d| d.flex_1().min_w_0().overflow_hidden())
                     .flex()
                     .items_center()
                     .gap(px(14.))
@@ -1153,7 +1202,7 @@ impl Shell {
             .flex()
             .gap(px(13.))
             .hover(|s| s.bg(Theme::card()))
-            .when(forced, |d| d.bg(Theme::card()))
+            .when(forced || self.bar_hover.as_deref() == Some(message.id.as_str()), |d| d.bg(Theme::card()))
             // `.jump-flash`: a blue edge and a fading blue wash after a jump.
             .when_some(self.flash_color(&message.id), |d, wash| d.bg(wash).border_l(px(3.)).border_color(crate::theme::skin_rgb(0x5865f2)))
             .when(mentions_me, |d| d.bg(crate::theme::skin_rgba(0xa78bfa14)).border_l_2().border_color(Theme::lavender()))
@@ -1259,7 +1308,20 @@ impl Shell {
                 .when(quick, |d| d.hover(|s| s.bg(crate::theme::skin_rgba(0xffffff14))))
                 .when(!quick, |d| d.hover(|s| s.bg(crate::theme::skin_rgba(0x5865f233)).text_color(crate::theme::skin_rgb(0xc9cdfb))))
         };
+        let held = self.bar_hover.as_deref() == Some(message.id.as_str());
+        let held_id = message.id.clone();
         let mut bar = div()
+            .id(SharedString::from(format!("actions-{}", message.id)))
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                if *over {
+                    this.bar_hover = Some(held_id.clone());
+                } else if this.bar_hover.as_deref() == Some(held_id.as_str()) {
+                    this.bar_hover = None;
+                }
+                cx.notify();
+            }))
+            // Over the message above, that one must not light up and take the toolbar away.
+            .when(held, |d| d.occlude())
             .absolute()
             .top(px(-25.))
             .right(px(24.))
@@ -1273,7 +1335,7 @@ impl Shell {
             .border_color(crate::theme::skin_rgba(0xa78bfa33))
             .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.35), offset: gpui::point(px(0.), px(4.)), blur_radius: px(16.), spread_radius: px(0.) }])
             // `.reaction-picker-active` keeps it up while its picker is open.
-            .when(!forced && !picking, |d| d.invisible())
+            .when(!forced && !picking && !held, |d| d.invisible())
             .group_hover(group.clone(), |s| s.visible());
         for emoji in quick {
             let (id, e) = (message.id.clone(), emoji.clone());
@@ -1907,6 +1969,7 @@ impl Shell {
 pub(super) fn header_button(name: &'static str, title: &'static str, active: bool) -> gpui::Stateful<gpui::Div> {
     div()
         .id(name)
+        .flex_none()
         .size(px(34.))
         .rounded(px(10.))
         .flex()

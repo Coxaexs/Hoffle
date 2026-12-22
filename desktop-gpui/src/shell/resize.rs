@@ -4,7 +4,7 @@
 
 use std::sync::{LazyLock, Mutex};
 
-use gpui::{Context, CursorStyle, DragMoveEvent, Empty, MouseButton, SharedString, deferred, div, prelude::*, px};
+use gpui::{Context, CursorStyle, DragMoveEvent, Empty, MouseButton, SharedString, div, prelude::*, px};
 
 use super::Shell;
 use crate::theme::Theme;
@@ -75,7 +75,7 @@ pub(super) fn thread() -> f32 {
     width(Panel::Thread)
 }
 
-/// Wraps a panel with the 6px handle straddling one of its edges. `on_left` says which edge: the
+/// Wraps a panel with the 6px handle just inside one of its edges. `on_left` says which edge: the
 /// panel grows as the pointer moves away from it.
 pub(super) fn resizable(panel: Panel, on_left: bool, content: impl IntoElement) -> gpui::Div {
     let id = SharedString::from(format!("resize-{}", panel.spec().0));
@@ -85,8 +85,8 @@ pub(super) fn resizable(panel: Panel, on_left: bool, content: impl IntoElement) 
         .top_0()
         .bottom_0()
         .w(px(6.))
-        .when(on_left, |d| d.left(px(-3.)))
-        .when(!on_left, |d| d.right(px(-3.)))
+        .when(on_left, |d| d.left_0())
+        .when(!on_left, |d| d.right_0())
         .cursor(CursorStyle::ResizeLeftRight)
         .occlude()
         .hover(|s| s.bg(Theme::lavender()))
@@ -96,8 +96,8 @@ pub(super) fn resizable(panel: Panel, on_left: bool, content: impl IntoElement) 
             cx.stop_propagation();
         })
         .on_drag(DraggedEdge(panel), |_, _, _, cx| cx.new(|_| Empty));
-    // Deferred: painted over the neighbouring panel, which would otherwise cover half of it.
-    div().relative().h_full().flex_none().flex().child(content).child(deferred(handle))
+    // Drawn in the panel's own turn, so that anything opened over the window also covers it.
+    div().relative().h_full().flex_none().flex().child(content).child(handle)
 }
 
 impl Shell {
@@ -111,6 +111,14 @@ impl Shell {
             Panel::Thread => false,
         };
         let (_, _, min, max) = panel.spec();
+        // The conversation keeps the web grid's 320px: a panel stops growing there.
+        let shown = [
+            (Panel::Side, true),
+            (Panel::Members, self.members_open && self.stage.is_none() && (!self.home || self.channel_id.is_some())),
+            (Panel::Thread, self.thread.is_some()),
+        ];
+        let others: f32 = shown.iter().filter(|(p, shown)| *shown && *p != panel).map(|(p, _)| width(*p)).sum();
+        let max = max.min(f32::from(window.viewport_size().width) - 60. - 320. - others).max(min);
         let changed = {
             let mut w = widths();
             let moved = f32::from(event.event.position.x) - w.grab.0;

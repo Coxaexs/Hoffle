@@ -12,7 +12,26 @@ mod mac {
     use std::sync::Mutex;
 
     #[link(name = "AVFAudio", kind = "framework")]
-    unsafe extern "C" {}
+    unsafe extern "C" {
+        static AVAudioApplicationInputMuteStateChangeNotification: id;
+    }
+
+    /// macOS only counts an app as opted in to the stem press while it watches this notification.
+    /// With the handler alone every press is refused ("isOptedIn: 0, hasHandler: 1" in the system
+    /// log) and the "can't control the microphone" banner shows. Once, for the app's lifetime.
+    unsafe fn opt_in(app: id) {
+        static OPTED: std::sync::Once = std::sync::Once::new();
+        OPTED.call_once(|| {
+            let Some(center) = Class::get("NSNotificationCenter") else { return };
+            // The handler does the muting; there is nothing left to do when the state changes.
+            let block = block::ConcreteBlock::new(|_: id| {}).copy();
+            unsafe {
+                let center: id = msg_send![center, defaultCenter];
+                let token: id = msg_send![center, addObserverForName: AVAudioApplicationInputMuteStateChangeNotification object: app queue: nil usingBlock: &*block];
+                let _: id = msg_send![token, retain];
+            }
+        });
+    }
 
     /// The mute state we last told macOS; None while no call holds the handler.
     static TOLD: Mutex<Option<bool>> = Mutex::new(None);
@@ -38,6 +57,8 @@ mod mac {
             *told() = muted;
             unsafe {
                 if previous.is_none() {
+                    // Before the handler: the order macOS wants.
+                    opt_in(app);
                     let handler = block::ConcreteBlock::new(|wanted: BOOL| -> BOOL {
                         let wanted = wanted != NO;
                         let gesture = {
