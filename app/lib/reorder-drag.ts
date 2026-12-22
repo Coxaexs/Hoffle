@@ -3,6 +3,7 @@
  * the pointer, an insertion line, autoscroll at the edges and Escape to cancel.
  * Mouse and pen only, so a finger still scrolls the list.
  */
+import { hapticSent, hapticSnap } from "./mac-shell";
 
 const THRESHOLD = 5;
 const EDGE = 44;
@@ -49,6 +50,8 @@ export function startReorder<T>(start: Start, options: () => ReorderOptions<T> |
   let line: HTMLElement | null = null;
   let into: Element | null = null;
   let value: { value: T } | null = null;
+  // Where the drop would land, for one trackpad tick per new place (Mac app).
+  let place: string | undefined;
   let frame = 0;
   const grab = { x: 0, y: 0 };
   const origin = { x: 0, y: 0 };
@@ -67,6 +70,12 @@ export function startReorder<T>(start: Start, options: () => ReorderOptions<T> |
     const inside = x >= box.left - 24 && x <= box.right + 24 && y >= box.top - 40 && y <= box.bottom + 40;
     const plan = inside ? active.plan(x, y) : null;
     value = plan ? { value: plan.value } : null;
+    if (plan) {
+      // The line's height on screen moves with scrolling; the place does not.
+      const next = JSON.stringify(plan.value, (key, field: unknown) => (key === "lineY" ? undefined : field));
+      if (place !== undefined && next !== place) hapticSnap();
+      place = next;
+    }
     mark(plan?.into ?? null);
     line.hidden = !plan?.line;
     if (plan?.line) {
@@ -142,7 +151,10 @@ export function startReorder<T>(start: Start, options: () => ReorderOptions<T> |
     window.addEventListener("pointerup", () => setTimeout(() => window.removeEventListener("click", swallow, true)), { once: true });
     if (commit) {
       setTimeout(() => window.removeEventListener("click", swallow, true));
-      if (value) done.drop(value.value);
+      if (value) {
+        hapticSent();
+        done.drop(value.value);
+      }
     }
   }
 
