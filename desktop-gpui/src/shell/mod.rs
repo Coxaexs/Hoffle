@@ -1530,6 +1530,10 @@ impl Shell {
 
     fn open_channel(&mut self, id: String, cx: &mut Context<Self>) {
         if self.channel_id.as_deref() == Some(&id) {
+            // Picking the channel behind a voice stage brings it back to the front.
+            if self.stage.take().is_some() {
+                cx.notify();
+            }
             return;
         }
         self.thread = None;

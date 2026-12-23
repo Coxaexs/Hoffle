@@ -44,6 +44,7 @@ impl Shell {
         let mut changed = false;
         for raw in messages {
             let Ok(m) = serde_json::from_str::<Value>(&raw) else { continue };
+            crate::trace(format!("battlemap page {}", raw.chars().take(200).collect::<String>()));
             let id = m["id"].as_u64().unwrap_or(0);
             let text = |k: &str| m[k].as_str().unwrap_or("").to_string();
             match m["t"].as_str().unwrap_or("") {

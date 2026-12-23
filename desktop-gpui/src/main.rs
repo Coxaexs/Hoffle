@@ -304,7 +304,7 @@ fn main() {
                 // A quiet test run sits on top without being the active app (a covered window draws
                 // nothing new) and lets the mouse through to whatever the person at the Mac is using.
                 #[cfg(target_os = "macos")]
-                if quiet {
+                if quiet && std::env::var_os("GPUI_SNAPSHOT").is_none() {
                     use objc::{msg_send, runtime::{Object, YES}, sel, sel_impl};
                     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
                     if let Ok(handle) = HasWindowHandle::window_handle(window)

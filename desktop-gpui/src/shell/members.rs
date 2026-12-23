@@ -1176,7 +1176,8 @@ impl gpui::Render for Shell {
         // 2nd Screen's auto-follow: the other screen keeps up with the channel and call here.
         self.second_screen_follow(cx);
         // The header box's placeholder names the server (or the DM) it searches.
-        let search_in = tv("chatExtra.searchIn", &[("name", &if self.home { self.channel_id.as_ref().and_then(|c| self.dm(c)).map(|d| d.group.as_ref().map(|g| g.name.clone()).unwrap_or_else(|| d.user.display_name.clone())).unwrap_or_default() } else { self.server().map(|s| s.name.clone()).unwrap_or_default() })]);
+        let dm_name = self.channel_id.as_ref().and_then(|c| self.dm(c)).map(|d| d.group.as_ref().map(|g| g.name.clone()).unwrap_or_else(|| d.user.name().to_string()));
+        let search_in = tv("chatExtra.searchIn", &[("name", &dm_name.unwrap_or_else(|| if self.home { String::new() } else { self.server().map(|s| s.name.clone()).unwrap_or_default() }))]);
         if self.header_search.read(cx).placeholder() != search_in {
             self.header_search.update(cx, |input, cx| input.set_placeholder(search_in, cx));
         }

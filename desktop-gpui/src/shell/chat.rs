@@ -102,6 +102,7 @@ impl Shell {
             .when(crate::theme::linen(), |d| d.rounded(px(12.)).border_b_1())
             .when(crate::theme::doodle(), |d| crate::theme::doodle_card(d, crate::theme::WOBBLE_CARD_2))
             .overflow_hidden()
+            .child(card_probe())
             .child(self.render_header(window, cx))
             .children(self.channel_id.clone().filter(|_| self.home).and_then(|c| self.render_dm_call_panel(&c, cx)))
             .children(self.render_search(window, cx))
@@ -152,22 +153,32 @@ impl Shell {
             }))
     }
 
-    /// The heading's and the search box's widths in the 48px row, as redesign.css shares them out:
-    /// the buttons keep their size, and when space runs short the heading (cut with "…") and the
-    /// search box (148 down to 28) give way, so nothing slides over anything else. `room` is what
-    /// the two and the buttons have together, `buttons` the width of the buttons alone.
-    fn header_split(&self, window: &gpui::Window, cx: &gpui::App, room: f32, buttons: f32, row: f32) -> (f32, f32) {
+    /// The header row's inner width: the card less its 16px and 12px padding.
+    fn header_content(&self, window: &gpui::Window) -> f32 {
+        let card = CARD_W.get();
+        let card = if card > 0. { card } else { f32::from(self.chat_panel_width(window)) - 2. };
+        card - 16. - 12.
+    }
+
+    /// Shares out the 48px row in the web's order: the heading keeps its width while the tool
+    /// buttons give way (34px down to their 18px icons), then the heading is cut with "…" (the
+    /// topic first). The web lets the buttons slide over the name below that; here the search box
+    /// narrows instead (to 32px) and only then is the name cut. `room` is what the heading and the
+    /// actions have together, `fixed` the actions that keep their size (gaps included), `tools`
+    /// how many buttons give way. Returns (button width, the heading's room, the search box).
+    fn header_split(&self, window: &gpui::Window, cx: &gpui::App, room: f32, heading: f32, name: f32, fixed: f32, tools: usize) -> (f32, f32, f32) {
         let focused = gpui::Focusable::focus_handle(&self.header_search, cx).is_focused(window);
-        let search = if focused { 220. } else { 148. };
-        let others = buttons + 3. + search;
-        let over = 120. + others - room;
-        if over <= 0. {
-            return (room - others, search);
+        let mut search: f32 = if focused { 220. } else { 148. };
+        let count = tools as f32;
+        let over = (heading + fixed + search + count * 34. - room).max(0.);
+        let button = if tools == 0 { 34. } else { (34. - over / count).clamp(18., 34.) };
+        let mut left = room - fixed - count * button - search;
+        if left < name {
+            // 32px still shows the magnifier whole.
+            search = (search - (name - left)).max(32.);
+            left = room - fixed - count * button - search;
         }
-        // Flex shrink 4 on a 120px basis against 1 on the actions.
-        let heading = (120. - over * 480. / (480. + others)).max((row * 0.18).min(80.));
-        let search = (room - heading - buttons - 3.).clamp(28., search);
-        ((room - buttons - 3. - search).max(0.), search)
+        (button, left.max(0.), search)
     }
 
     fn render_header(&self, window: &gpui::Window, cx: &mut Context<Self>) -> AnyElement {
@@ -240,42 +251,39 @@ impl Shell {
                 + 14.
                 + f32::from(ui::text_width(window, topic, FontWeight(450.), 13.))
         };
-        let content = f32::from(self.chat_panel_width(window)) - 2. - 16. - 12. - frame_inset();
+        let content = self.header_content(window);
         let room = (content - 20. - 11. - heading_w(&name, &topic) - 11.).max(0.);
         let fixed = if dock { 34. + 3. } else { 0. } + if simple { 0. } else { 148. + 3. } + if more_moved { 34. + 3. } else { 0. };
         let count = tools.len() as f32;
         let natural = fixed + count * 34. + (count - 1.).max(0.) * 3.;
         let mut button_w = if count > 0. { (34. - (natural - room).max(0.) / count).clamp(18., 34.) } else { 34. };
-        // The retro skins and Simple keep their own rows.
-        let split = (!simple && crate::theme::retro_skin().is_none()).then(|| {
-            let items = count + if dock { 1. } else { 0. } + if more_moved { 1. } else { 0. };
-            // The stage's view switcher and chat button come first in a voice room.
-            let stage = if staged.is_some() { 240. } else { 0. };
-            let buttons = items * 34. + (items - 1.).max(0.) * 3. + stage;
-            button_w = 34.;
-            self.header_split(window, cx, content - 20. - 22., buttons, content)
-        });
+        // The retro skins and Simple keep their own rows. The name and topic are cut with "…" as
+        // the theme draws them: its title face and size, its uppercase rules.
+        let mut search_w = None;
         let (mut name, mut topic) = (name, topic);
-        if let Some((heading, _)) = split {
-            // Cut with "…" as the theme draws them (its title face and size, uppercase rules), so
-            // the name keeps its room and the topic takes what is left (`.channel-heading span`).
-            let rules = crate::theme::text_rules();
-            let face = rules.title_font.unwrap_or(DISPLAY_FONT);
-            let size = crate::theme::title_size(false).unwrap_or(16.);
-            // `style_title` pads doodle's highlighter 4px a side.
-            let pad = if crate::theme::doodle() { 8. } else { 0. };
-            if rules.title_upper {
+        if !simple && crate::theme::retro_skin().is_none() {
+            if crate::theme::text_rules().title_upper {
                 name = crate::i18n::Upper::upper(&name);
             }
-            name = if heading < 18. { String::new() } else { ui::fit_in(window, face, &name, FontWeight::SEMIBOLD, size, px(heading - pad)) };
-            let left = heading - f32::from(ui::text_width_in(window, face, &name, FontWeight::SEMIBOLD, size)) - pad - 14.;
             let (up, font, _) = crate::theme::topic_rules();
             if up {
                 topic = crate::i18n::Upper::upper(&topic);
             }
             let font = font.unwrap_or_else(crate::theme::ui_font);
+            let name_w = header_name_width(window, &name);
+            let topic_w = if topic.is_empty() { 0. } else { 14. + f32::from(ui::text_width_in(window, font, &topic, FontWeight(450.), 13.)) };
+            let others = usize::from(dock) + usize::from(more_moved);
+            // The stage's view switcher and chat button come first in a voice room.
+            let stage = if staged.is_some() { 240. } else { 0. };
+            let fixed = others as f32 * 34. + (count + others as f32) * 3. + stage;
+            let (button, left, search) = self.header_split(window, cx, content - 20. - 22., name_w + topic_w, name_w, fixed, tools.len());
+            button_w = button;
+            search_w = Some(search);
+            name = fit_header_name(window, &name, left);
+            let left = left - header_name_width(window, &name) - 14.;
             topic = if topic.is_empty() || left < 24. { String::new() } else { ui::fit_in(window, font, &topic, FontWeight(450.), 13., px(left)) };
         }
+        let split = search_w;
 
         // Shared out by header_split, the actions are as wide as their buttons (`flex_1` would leave
         // them a zero basis, and they would spill left over the topic).
@@ -315,7 +323,7 @@ impl Shell {
         if simple {
             right = right.child(self.render_header_more(cx));
         } else {
-            right = right.child(self.render_header_search(split.map(|s| s.1), window, cx));
+            right = right.child(self.render_header_search(split, window, cx));
             if more_moved {
                 right = right.child(self.render_header_more(cx));
             }
@@ -460,13 +468,13 @@ impl Shell {
         let measure = |text: &str, weight: FontWeight| ui::text_width(window, text, weight, 13.);
         let chrome = 2. + 26. + 15. + 6.;
         let name = if mine { String::new() } else { dm.user.name().to_string() };
-        let name_natural = if name.is_empty() { px(0.) } else { ui::text_width_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16.) };
+        let name_natural = if name.is_empty() { px(0.) } else { px(header_name_width(window, &name)) };
         let topic_w = ui::text_width(window, &subtitle, FontWeight(450.), 13.);
         let natural: Vec<gpui::Pixels> = labels.iter().map(|label| if label.is_empty() { px(34.) } else { measure(label, FontWeight::BOLD) + px(chrome) }).collect();
         let gaps = px(2. * labels.len().saturating_sub(1) as f32);
         let calls_natural = natural.iter().fold(px(0.), |a, b| a + *b) + gaps;
         let heading = name_natural + px(if name.is_empty() || subtitle.is_empty() { 0. } else { 14. }) + topic_w + self.e2ee_badge_width(window, &dm.channel_id);
-        let content = self.chat_panel_width(window) - px(2.) - px(16.) - px(12.) - px(frame_inset());
+        let content = px(self.header_content(window));
         let room = (content - px(22.) - px(11.) - heading - px(11.)).max(px(0.));
         // 2nd Screen, Mentions, Pins, Saved, Achievements (module on), the member list (not in your
         // notes), Help; those Customize → Buttons hides sit in the ⋯ menu.
@@ -510,17 +518,39 @@ impl Shell {
         let inside = ui::css_shrink(&wants, &floors, room - px(148.) - px(3. * (items - 1) as f32) - px(if more_moved { 34. } else { 0. }));
         let mut tool_w = *inside.last().unwrap_or(&px(34.));
         let calls_w = if has_calls { inside[0] } else { px(0.) };
-        let split = crate::theme::retro_skin().is_none().then(|| {
-            let others = items - 1;
-            let buttons = f32::from(if has_calls { calls_natural } else { px(0.) }) + (tool_count + usize::from(more_moved)) as f32 * 34. + others.saturating_sub(1) as f32 * 3.;
-            tool_w = px(34.);
-            self.header_split(window, cx, f32::from(content) - 22. - 22., buttons, f32::from(content))
-        });
         let (mut name, mut subtitle) = (name, subtitle);
-        if let Some((heading, _)) = split {
-            let heading = heading - f32::from(self.e2ee_badge_width(window, &dm.channel_id));
-            name = if heading < 18. { String::new() } else { ui::fit_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16., px(heading)) };
-            let left = heading - if name.is_empty() { 0. } else { f32::from(ui::text_width_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16.)) + 14. };
+        let mut split = None;
+        let mut show_badge = true;
+        // The icon-only call buttons' width.
+        let mut call_w: f32 = 34.;
+        if crate::theme::retro_skin().is_none() {
+            let mut badge = f32::from(self.e2ee_badge_width(window, &dm.channel_id));
+            let calls = f32::from(if has_calls { calls_natural } else { px(0.) });
+            // The call buttons and ⋯ keep their size; 3px between every item.
+            let fixed = calls + if more_moved { 34. } else { 0. } + (items - 1) as f32 * 3.;
+            let room = f32::from(content) - 22. - 22.;
+            let mut heading = f32::from(heading) + if badge > 0. { 14. } else { 0. };
+            // The name comes before the encryption badge: with both the buttons and the search box
+            // as small as they go and still no room for the two, the badge goes.
+            if badge > 0. && room - fixed - tool_count as f32 * 18. - 32. < f32::from(name_natural) + 14. + badge {
+                heading -= badge + 14.;
+                badge = 0.;
+                show_badge = false;
+            }
+            let name_w = f32::from(name_natural) + if badge > 0. { 14. + badge } else { 0. };
+            let (button, left, search) = self.header_split(window, cx, room, heading, name_w, fixed, tool_count);
+            tool_w = px(button);
+            split = Some(search);
+            let mut left = left - if badge > 0. { 14. + badge } else { 0. };
+            // The web never cuts the name: before cutting it, the call icons close up too.
+            if has_calls && labels.iter().all(|l| l.is_empty()) && left < f32::from(name_natural) {
+                let each = labels.len() as f32;
+                let cut = ((f32::from(name_natural) - left) / each).ceil().min(12.);
+                call_w = 34. - cut;
+                left += cut * each;
+            }
+            name = fit_header_name(window, &name, left);
+            let left = left - if name.is_empty() { 0. } else { header_name_width(window, &name) + 14. };
             subtitle = if subtitle.is_empty() || left < 24. { String::new() } else { ui::fit(window, &subtitle, FontWeight(450.), 13., px(left)) };
         }
         let widths: Vec<gpui::Pixels> = std::iter::once(px(0.)).chain(natural.iter().copied()).collect();
@@ -533,7 +563,8 @@ impl Shell {
                     .id(id)
                     .group(id)
                     .flex_none()
-                    .size(px(34.))
+                    .w(px(call_w))
+                    .h(px(34.))
                     .rounded(px(10.))
                     .flex()
                     .items_center()
@@ -639,7 +670,7 @@ impl Shell {
                 _ => {}
             })));
         }
-        right = right.child(self.render_header_search(split.map(|s| s.1), window, cx));
+        right = right.child(self.render_header_search(split, window, cx));
         if more_moved {
             right = right.child(self.render_header_more(cx));
         }
@@ -670,10 +701,11 @@ impl Shell {
                     .items_center()
                     .gap(px(14.))
                     .when(!name.is_empty(), |d| {
-                        d.child(div().flex_none().whitespace_nowrap().font_family(DISPLAY_FONT).text_size(px(16.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).child(name.clone()))
+                        // `.channel-heading strong`: the same title rules as a channel's name.
+                        d.child(crate::theme::style_title(div().flex_none().whitespace_nowrap().font_family(DISPLAY_FONT).text_size(px(16.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()), name.clone(), false))
                     })
                     .when(!subtitle.is_empty(), |d| d.child(div().flex_none().whitespace_nowrap().text_size(px(13.)).line_height(px(17.33)).font_weight(FontWeight(450.)).text_color(Theme::quiet()).child(subtitle.clone())))
-                    .children(self.render_e2ee_badge(&dm.channel_id, cx).map(|b| div().ml(px(if subtitle.is_empty() { -6. } else { 0. })).child(b))),
+                    .children(self.render_e2ee_badge(&dm.channel_id, cx).filter(|_| show_badge).map(|b| div().ml(px(if subtitle.is_empty() { -6. } else { 0. })).child(b))),
             )
             .child(right)
     }
@@ -1983,16 +2015,50 @@ impl Shell {
     }
 }
 
-/// What the theme's floating cards take from the header row beyond `chat_panel_width`: the chat
-/// card's padding and outline, and the wider card beside it (measured on 1180px shots).
-fn frame_inset() -> f32 {
-    if crate::theme::doodle() {
-        41.
-    } else if crate::theme::linen() {
-        31.
-    } else {
-        0.
+thread_local! {
+    /// The chat card's inner width as last laid out (0 before the first frame).
+    static CARD_W: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
+}
+
+/// Lies over the card and notes its width, whatever the theme pads it with and whatever sits
+/// beside it; a change draws once more so the header shares out the new room.
+fn card_probe() -> impl IntoElement {
+    gpui::canvas(
+        |bounds, window, cx| {
+            let width = f32::from(bounds.size.width);
+            if (CARD_W.get() - width).abs() > 0.5 {
+                CARD_W.set(width);
+                window.defer(cx, |window, _| window.refresh());
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+/// A header name's width as `style_title` draws it (doodle pads its highlighter 4px a side).
+fn header_name_width(window: &gpui::Window, name: &str) -> f32 {
+    let face = crate::theme::text_rules().title_font.unwrap_or(DISPLAY_FONT);
+    let size = crate::theme::title_size(false).unwrap_or(16.);
+    let pad = if crate::theme::doodle() { 8. } else { 0. };
+    f32::from(ui::text_width_in(window, face, name, FontWeight::SEMIBOLD, size)) + pad
+}
+
+/// The name cut with "…" to `room`, gone when there is no room for a letter or two.
+fn fit_header_name(window: &gpui::Window, name: &str, room: f32) -> String {
+    if name.is_empty() || header_name_width(window, name) <= room + 0.5 {
+        return name.to_string();
     }
+    if room < 18. {
+        return String::new();
+    }
+    let face = crate::theme::text_rules().title_font.unwrap_or(DISPLAY_FONT);
+    let size = crate::theme::title_size(false).unwrap_or(16.);
+    let pad = if crate::theme::doodle() { 8. } else { 0. };
+    ui::fit_in(window, face, name, FontWeight::SEMIBOLD, size, px(room - pad))
 }
 
 pub(super) fn header_button(name: &'static str, title: &'static str, active: bool) -> gpui::Stateful<gpui::Div> {
