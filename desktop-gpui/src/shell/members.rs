@@ -1400,9 +1400,6 @@ impl gpui::Render for Shell {
                     cx.stop_propagation();
                     return;
                 }
-                if std::env::var_os("HOFFLE_DEV_KEYS").is_some() {
-                    crate::trace(format!("key {:?}: call {}, settings {}, typing {}, set to {:?}", k.key, this.call.is_some(), this.settings.is_some(), this.typing_in_box(window, cx), super::settings::load_mic().whisper_key));
-                }
                 // The whisper key in a call, in front: held to whisper to the seat picked last.
                 if this.call.is_some() && !event.is_held && this.settings.is_none() && !super::settings::load_mic().whisper_key.is_empty() && k.key == super::settings::load_mic().whisper_key && !k.modifiers.control && !k.modifiers.platform && !k.modifiers.alt && !this.typing_in_box(window, cx) {
                     this.whisper_key(true, cx);

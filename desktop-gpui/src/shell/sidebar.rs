@@ -724,33 +724,38 @@ impl Shell {
             })
             .child({
                 // StyledName for everyone but you ("You" is plain), then " (speaking)"; a long one ends in
-                // an ellipsis so the timer stays readable. The padding leaves room for a name's glow.
+                // an ellipsis so the timer stays readable. The string is cut here: gpui's own truncation
+                // panics when the text is measured twice and a cut lands inside a letter like "ş".
                 let style = if me { None } else { self.name_style(&person.id) };
-                let mut shown = if me { crate::i18n::t("chat.overlay.you") } else { person.name().to_string() };
-                let mut suffix = speaking.then(|| t("chat.renderer.speakingSuffix").to_string());
-                if style.is_none() {
-                    // Plain text is its own shrinking item: wrapped or padded, gpui clips it without the "…".
-                    shown.push_str(&suffix.take().unwrap_or_default());
-                    div().min_w_0().truncate().child(shown).into_any_element()
+                let shown = if me { crate::i18n::t("chat.overlay.you") } else { person.name().to_string() };
+                let suffix = speaking.then(|| t("chat.renderer.speakingSuffix").to_string());
+                // What the row (the sidebar less 60px) leaves beside the avatar, timer, icons and gaps.
+                let icons = [person.bot, speaking && !person.bot, person.deafened && !person.bot, person.muted && !person.deafened && !person.bot && !speaking].into_iter().filter(|on| *on).count() as f32;
+                let live = if person.screen_stream_id.is_some() { 38. } else { 0. };
+                let timer = ui::text_width(window, &duration(elapsed), FontWeight::SEMIBOLD, 11.);
+                let room = px(super::resize::side() - 60. - 28. - 24. - 22. * icons - live) - timer;
+                if let Some(style) = style {
+                    // Their own font and effect: cut at the box's edge.
+                    div()
+                        .min_w_0()
+                        .flex()
+                        .items_center()
+                        .child(
+                            div()
+                                .min_w_0()
+                                .px(px(4.))
+                                .mx(px(-4.))
+                                .py(px(6.))
+                                .my(px(-6.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .child(crate::names::styled_name(&shown, Some(&style), 12., FontWeight::SEMIBOLD, if speaking { Theme::ink().into() } else { Theme::quiet().into() }, window, cx)),
+                        )
+                        .children(suffix.map(|s| div().flex_none().child(s)))
+                        .into_any_element()
                 } else {
-                div()
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .child(
-                        div()
-                            .min_w_0()
-                            .px(px(4.))
-                            .mx(px(-4.))
-                            .py(px(6.))
-                            .my(px(-6.))
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(crate::names::styled_name(&shown, style.as_ref(), 12., FontWeight::SEMIBOLD, if speaking { Theme::ink().into() } else { Theme::quiet().into() }, window, cx)),
-                    )
-                    .children(suffix.map(|s| div().flex_none().child(s)))
-                    .into_any_element()
+                    let text = format!("{shown}{}", suffix.unwrap_or_default());
+                    div().flex_none().whitespace_nowrap().child(ui::fit(window, &text, FontWeight::SEMIBOLD, 12., room)).into_any_element()
                 }
             })
             .child(
