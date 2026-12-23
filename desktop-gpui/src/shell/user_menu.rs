@@ -127,6 +127,11 @@ impl Shell {
         self.apply_spatial_gains(&mut gains);
         self.apply_table_gains(&mut gains);
         self.voice.send(crate::voice::VoiceCmd::Volumes(gains));
+        // Left/right: the Living Room's seats, else the spatial table's.
+        let mut pans = std::collections::HashMap::new();
+        self.living_room_pans(&mut pans);
+        self.apply_table_pans(&mut pans);
+        self.voice.send(crate::voice::VoiceCmd::Pans(pans));
     }
 
     /// saveVoicePref: changed here at once, then saved to the account.

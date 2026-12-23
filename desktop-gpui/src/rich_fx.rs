@@ -64,6 +64,44 @@ pub fn now() -> f32 {
     START.get_or_init(Instant::now).elapsed().as_secs_f32()
 }
 
+/// macOS "Reduce motion" (System Settings → Accessibility → Display), the web's
+/// `prefers-reduced-motion: reduce`: the rainbow, sparkle, blink and letters stand still. Asked at
+/// most every 2 seconds.
+pub fn reduce_motion() -> bool {
+    thread_local! {
+        static CACHE: std::cell::Cell<Option<(Instant, bool)>> = const { std::cell::Cell::new(None) };
+    }
+    CACHE.with(|c| {
+        if let Some((at, v)) = c.get()
+            && at.elapsed() < Duration::from_secs(2)
+        {
+            return v;
+        }
+        let v = ask_reduce_motion();
+        c.set(Some((Instant::now(), v)));
+        v
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn ask_reduce_motion() -> bool {
+    use objc::{class, msg_send, sel, sel_impl};
+    // SAFETY: a plain getter on the shared NSWorkspace.
+    unsafe {
+        let workspace: *mut objc::runtime::Object = msg_send![class!(NSWorkspace), sharedWorkspace];
+        if workspace.is_null() {
+            return false;
+        }
+        let v: objc::runtime::BOOL = msg_send![workspace, accessibilityDisplayShouldReduceMotion];
+        v != objc::runtime::NO
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn ask_reduce_motion() -> bool {
+    false
+}
+
 /// What changes a letter's size or place: `[size=…]`, sup/sub, a small capital, a sparkle star,
 /// `[wide]`.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -322,12 +360,15 @@ fn alternate(t: f32, period: f32) -> f32 {
 
 /// `.fx-rainbow`: the 200%-wide gradient slides one width every 3s.
 pub fn rainbow_phase(t: f32) -> f32 {
+    if reduce_motion() {
+        return 0.;
+    }
     (t / 3.).rem_euclid(1.)
 }
 
 /// `.fx-blink`: steps(1) to opacity 0 for the second half of 1.1s.
 pub fn blink_on(t: f32) -> bool {
-    (t / 1.1).rem_euclid(1.) < 0.5
+    reduce_motion() || (t / 1.1).rem_euclid(1.) < 0.5
 }
 
 /// A letter's offset (x and y in px) and scale at time `t`, for wave / bounce / shake letter `i`.
@@ -387,6 +428,9 @@ impl Ticks {
     }
 
     pub fn add(&mut self, f: Fx) {
+        if reduce_motion() {
+            return;
+        }
         match f {
             Fx::Wave | Fx::Bounce | Fx::Sparkle | Fx::Rainbow => self.smooth = true,
             Fx::Shake => self.shake = true,
@@ -395,15 +439,16 @@ impl Ticks {
         }
     }
 
-    /// Seconds until something visibly changes: 30 frames a second for smooth motion, the shake's
-    /// 87ms stops (staggered 45ms), the next blink.
+    /// Seconds until something visibly changes: 20 frames a second for smooth motion (each frame
+    /// renders the whole window, so this is kept low), the shake's 87ms stops (staggered 45ms, taken
+    /// every 50ms), the next blink.
     fn due(&self, t: f32) -> f32 {
         let mut d = f32::MAX;
         if self.smooth {
-            d = d.min(1. / 30.);
+            d = d.min(1. / 20.);
         }
         if self.shake {
-            d = d.min(0.045);
+            d = d.min(0.05);
         }
         if self.blink {
             let p = (t / 1.1).rem_euclid(1.) * 1.1;
@@ -422,7 +467,11 @@ pub fn painter(layout: TextLayout, letters: Vec<Letter>, ticks: Ticks) -> impl I
             if !letters.is_empty() {
                 paint_letters(&layout, &letters, t, window, cx);
             }
-            if ticks.any() && window.content_mask().bounds.intersects(&bounds) {
+            // Only while on screen, and while the window is the active one (a covered or hidden
+            // window draws no frames, so it stops by itself). HOFFLE_DEV_FX_ALWAYS keeps it going
+            // in a window without focus (tests measuring the cost).
+            let active = window.is_window_active() || std::env::var_os("HOFFLE_DEV_FX_ALWAYS").is_some();
+            if ticks.any() && active && window.content_mask().bounds.intersects(&bounds) {
                 schedule(window, cx, ticks.due(t));
             }
         },
@@ -442,7 +491,8 @@ fn paint_letters(layout: &TextLayout, letters: &[Letter], t: f32, window: &mut W
     let mut shaped = Vec::with_capacity(letters.len());
     for l in letters {
         let Some(pos) = layout.position_for_index(l.ix) else { continue };
-        let (dx, dy, scale) = l.motion.map_or((0., 0., 1.), |(kind, i)| motion(kind, i, t, sizef));
+        let still = reduce_motion();
+        let (dx, dy, scale) = l.motion.filter(|_| !still).map_or((0., 0., 1.), |(kind, i)| motion(kind, i, t, sizef));
         let run = TextRun { len: l.text.len(), background_color: None, underline: None, strikethrough: None, ..l.run.clone() };
         let mut origin = point(pos.x + px(dx), pos.y + px(dy));
         let (fsize, line) = if scale != 1. {
@@ -479,9 +529,9 @@ fn paint_letters(layout: &TextLayout, letters: &[Letter], t: f32, window: &mut W
         };
         if l.glow {
             // 0 0 4px currentColor, 0 0 10px 70%, 0 0 18px 45%, drawn as rings of copies.
-            halo(color, &[(1.2, 0.30), (2.6, 0.14), (4.5, 0.06)], window, cx);
+            halo(color, &[(1.5, 0.11), (3.0, 0.06), (5.0, 0.03)], window, cx);
         }
-        if l.sparkle {
+        if l.sparkle && !reduce_motion() {
             // fx-sparkle 1.6s ease-in-out alternate up to 0 0 6px #ffd76a, 0 0 12px 60%.
             let k = ease_in_out(alternate(t, 1.6));
             if k > 0.02 {

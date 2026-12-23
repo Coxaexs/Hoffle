@@ -27,6 +27,10 @@ pub enum VoiceCmd {
     /// Playback gain per person, by user id (1.0 as sent, 0–2 in the menu, a little over 1 for Speak
     /// Important), through libwebrtc's per-track volume (vendor/).
     Volumes(std::collections::HashMap<String, f64>),
+    /// Left/right place of each person's voice, by user id (-1 left … 1 right; the web's
+    /// StereoPannerNode pan): the Living Room's seats and the spatial table. Anyone left out plays
+    /// as it came.
+    Pans(std::collections::HashMap<String, f32>),
     /// Gain of one person's screen-share sound, by LiveKit identity (the floating preview's slider).
     StreamVolume(String, f64),
     /// Settings → Voice & Video: devices and libwebrtc's processing, now and for later calls.
@@ -231,6 +235,7 @@ struct Session {
     deafened: bool,
     muted_for: std::collections::HashSet<String>,
     volumes: std::collections::HashMap<String, f64>,
+    pans: std::collections::HashMap<String, f32>,
     stream_volumes: std::collections::HashMap<String, f64>,
     /// Screen-share sound muted for this app, by identity.
     streams_muted: std::collections::HashSet<String>,
@@ -328,6 +333,11 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
         };
         tokio::select! {
             _ = rate_tick.tick() => {
+                // Tests: HOFFLE_DEV_PAN_PROBE=1 logs the playout mix's channels and left / right levels.
+                if session.is_some() && std::env::var_os("HOFFLE_DEV_PAN_PROBE").is_some() {
+                    let (ch, l, r) = mix_probe();
+                    log_err(format!("pan probe: {ch} ch, left {l:.0}, right {r:.0}"));
+                }
                 match session.as_ref() {
                     Some(s) => {
                         let now = crate::mic_test::call_rates(prefs.input.as_deref(), prefs.output.as_deref());
@@ -355,6 +365,7 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                 let Some(command) = command else { break };
                 match command {
                     VoiceCmd::Join { url, token, bitrate, muted, deafened } => {
+                        clear_pans();
                         // A whisper running across a change of server stays a whisper: the new room gets
                         // the restriction before the microphone opens.
                         let mut whisper = None;
@@ -381,6 +392,7 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                         }
                     }
                     VoiceCmd::Leave(done) => {
+                        clear_pans();
                         if let Some(mut old) = session.take() {
                             stop_shares(&mut old).await;
                             let _ = old.room.close().await;
@@ -486,6 +498,12 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                             set_volumes(s);
                         }
                     }
+                    VoiceCmd::Pans(map) => {
+                        if let Some(s) = session.as_mut() {
+                            s.pans = map;
+                            set_pans(s);
+                        }
+                    }
                     VoiceCmd::StreamVolume(identity, volume) => {
                         if let Some(s) = session.as_mut() {
                             s.stream_volumes.insert(identity, volume);
@@ -529,6 +547,7 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                         }
                         if let Some(s) = session.as_ref() {
                             set_volumes(s);
+                            set_pans(s);
                         }
                         // Someone new while deafened (or muted for this app) stays unheard too.
                         if session.as_ref().is_some_and(|s| s.deafened || s.muted_for.contains(user_of(participant.identity().as_str()))) {
@@ -604,7 +623,7 @@ async fn join(url: &str, token: &str, bitrate: u64, muted: bool, deafened: bool,
     if std::env::var_os("HOFFLE_DEV_VOICE_LOG").is_some() {
         log_err(format!("joined: asked muted={muted}, track muted={}, enabled={}", mic.is_muted(), mic.rtc_track().enabled()));
     }
-    let session = Session { room, mic, deafened, muted_for: Default::default(), volumes: Default::default(), stream_volumes: Default::default(), streams_muted: Default::default(), whisper: None, screens: Default::default(), camera: None, screen: None, say: None, audio, events: room_events };
+    let session = Session { room, mic, deafened, muted_for: Default::default(), volumes: Default::default(), pans: Default::default(), stream_volumes: Default::default(), streams_muted: Default::default(), whisper: None, screens: Default::default(), camera: None, screen: None, say: None, audio, events: room_events };
     if deafened {
         set_hearing(&session);
     }
@@ -629,6 +648,74 @@ fn set_volumes(s: &Session) {
             if std::env::var_os("HOFFLE_DEV_VOICE_LOG").is_some() {
                 log_err(format!("volume {gain:.2} on {identity} ({:?})", publication.source()));
             }
+        }
+    }
+}
+
+unsafe extern "C" {
+    // vendor/webrtc-sys/src/pan_mixer.cpp
+    fn hoffle_set_pan(ssrc: u32, pan: f32);
+    fn hoffle_clear_pans();
+    fn hoffle_mix_probe(left: *mut f32, right: *mut f32) -> i32;
+}
+
+/// Each remote voice's SSRC, by track sid (what the pan mixer knows a voice by).
+static SSRCS: std::sync::Mutex<Option<std::collections::HashMap<String, u32>>> = std::sync::Mutex::new(None);
+
+fn clear_pans() {
+    // SAFETY: plain call; the C++ side locks its own table.
+    unsafe { hoffle_clear_pans() };
+    *SSRCS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// The playout mix's channel count and its left / right levels (tests: HOFFLE_DEV_PAN_PROBE).
+pub fn mix_probe() -> (i32, f32, f32) {
+    let (mut l, mut r) = (0f32, 0f32);
+    // SAFETY: two valid out-pointers.
+    let ch = unsafe { hoffle_mix_probe(&mut l, &mut r) };
+    (ch, l, r)
+}
+
+/// Pans each person's voice (their microphone and /say track; not screen-share sound, which plays
+/// as it came, as on the web) through vendor/webrtc-sys's pan mixer, which knows a voice by its
+/// SSRC: read once from the track's receiver stats, retrying while no packet has arrived yet.
+fn set_pans(s: &Session) {
+    for participant in s.room.remote_participants().values() {
+        let pan = s.pans.get(user_of(participant.identity().as_str())).copied();
+        for publication in participant.track_publications().values() {
+            if publication.kind() != TrackKind::Audio || publication.source() == TrackSource::ScreenshareAudio {
+                continue;
+            }
+            let Some(RemoteTrack::Audio(track)) = publication.track() else { continue };
+            let sid = track.sid().to_string();
+            let known = SSRCS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&sid).copied());
+            let apply = move |ssrc: u32| {
+                // SAFETY: plain call; NaN clears.
+                unsafe { hoffle_set_pan(ssrc, pan.unwrap_or(f32::NAN)) };
+                if std::env::var_os("HOFFLE_DEV_VOICE_LOG").is_some() {
+                    log_err(format!("pan {pan:?} on ssrc {ssrc}"));
+                }
+            };
+            if let Some(ssrc) = known {
+                apply(ssrc);
+                continue;
+            }
+            tokio::spawn(async move {
+                for _ in 0..40 {
+                    if let Ok(stats) = track.get_stats().await {
+                        let ssrc = stats.iter().find_map(|st| match st {
+                            livekit::webrtc::stats::RtcStats::InboundRtp(rtp) if rtp.stream.ssrc != 0 => Some(rtp.stream.ssrc),
+                            _ => None,
+                        });
+                        if let Some(ssrc) = ssrc {
+                            SSRCS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Default::default).insert(sid, ssrc);
+                            apply(ssrc);
+                            return;
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+            });
         }
     }
 }

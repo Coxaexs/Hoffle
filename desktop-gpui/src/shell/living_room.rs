@@ -6,7 +6,8 @@
 //!
 //! As on the web, the armchair in the call bar opens it (kept on this computer like the web's
 //! `huddle-living-room-open`), for voice rooms (not Stage channels) while the Living Room module is on.
-//! Voices are placed where people sit by loudness (apply_spatial_gains); there is no left/right pan.
+//! Voices are placed where people sit: by loudness (apply_spatial_gains) and left/right
+//! (living_room_pans, HeardFrom.pan, through vendor/webrtc-sys's pan mixer).
 
 use gpui::{AnyElement, Context, Window, div, prelude::*};
 use serde_json::{Value, json};
@@ -27,10 +28,10 @@ pub(super) struct LivingRoom {
     /// What was last told to the page, and where its box was.
     sent: Option<String>,
     rect: Option<String>,
-    /// Gain each connection is heard at from where you sit (HeardFrom.attenuation, by connection id),
-    /// None while the room is closed or its spatial voices are off. `tv` is the music bot's.
-    heard: Option<std::collections::HashMap<String, f64>>,
-    tv: Option<f64>,
+    /// How each connection is heard from where you sit (HeardFrom.attenuation and .pan, by connection
+    /// id), None while the room is closed or its spatial voices are off. `tv` is the music bot's.
+    heard: Option<std::collections::HashMap<String, (f64, f64)>>,
+    tv: Option<(f64, f64)>,
 }
 
 fn open_path() -> Option<std::path::PathBuf> {
@@ -130,8 +131,9 @@ impl Shell {
                         self.living_room.venue = venue;
                         changed = true;
                     }
-                    let heard = m["heard"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v["attenuation"].as_f64()?))).collect::<std::collections::HashMap<_, _>>());
-                    let tv = m["tv"]["attenuation"].as_f64();
+                    let heard_from = |v: &Value| Some((v["attenuation"].as_f64()?, v["pan"].as_f64().unwrap_or(0.)));
+                    let heard = m["heard"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), heard_from(v)?))).collect::<std::collections::HashMap<_, _>>());
+                    let tv = heard_from(&m["tv"]);
                     if heard != self.living_room.heard || tv != self.living_room.tv {
                         self.living_room.heard = heard;
                         self.living_room.tv = tv;
@@ -170,17 +172,33 @@ impl Shell {
 
     /// Spatial voices: scales each person's playback gain by how the room hears them from where you
     /// sit (the web's HeardFrom.attenuation: distance, which way they face, the nook's wall); the
-    /// music bot by the TV's. The pan has no native counterpart (libwebrtc plays a track mono-gain
-    /// only), so voices are placed by loudness, not by side.
+    /// music bot by the TV's. The side they are on is living_room_pans.
     pub(super) fn apply_spatial_gains(&self, gains: &mut std::collections::HashMap<String, f64>) {
         let Some(people) = self.call.as_ref().and_then(|c| self.rooms.get(&c.channel_id)) else { return };
         if !self.living_room_showing() {
             return;
         }
         for p in people.iter().filter(|p| p.id != self.me.id) {
-            let scale = if p.bot { self.living_room.tv } else { self.living_room.heard.as_ref().and_then(|h| h.get(&p.connection_id).copied()) };
-            if let Some(scale) = scale {
+            if let Some((scale, _)) = self.heard_from(p) {
                 *gains.entry(p.id.clone()).or_insert(1.0) *= scale.clamp(0., 1.);
+            }
+        }
+    }
+
+    fn heard_from(&self, p: &crate::model::VoiceParticipant) -> Option<(f64, f64)> {
+        if p.bot { self.living_room.tv } else { self.living_room.heard.as_ref().and_then(|h| h.get(&p.connection_id).copied()) }
+    }
+
+    /// remote-voice-audio.tsx: in the room each voice comes from its side (HeardFrom.pan, ±0.65), the
+    /// music from the TV's; a Speak Important voice is centred.
+    pub(super) fn living_room_pans(&self, pans: &mut std::collections::HashMap<String, f32>) {
+        let Some(people) = self.call.as_ref().and_then(|c| self.rooms.get(&c.channel_id)) else { return };
+        if !self.living_room_showing() {
+            return;
+        }
+        for p in people.iter().filter(|p| p.id != self.me.id) {
+            if let Some((_, pan)) = self.heard_from(p) {
+                pans.insert(p.id.clone(), if p.important && !p.bot { 0. } else { pan.clamp(-1., 1.) as f32 });
             }
         }
     }

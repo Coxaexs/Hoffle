@@ -36,6 +36,7 @@
 #include "api/audio/audio_device.h"
 #include "api/audio_options.h"
 #include "livekit/adm_proxy.h"
+#include "livekit/pan_mixer.h"
 #include "livekit/audio_track.h"
 #include "livekit/peer_connection.h"
 #include "livekit/rtc_error.h"
@@ -195,6 +196,9 @@ PeerConnectionFactory::PeerConnectionFactory(
   dependencies.audio_encoder_factory = webrtc::CreateBuiltinAudioEncoderFactory();
   dependencies.audio_decoder_factory = webrtc::CreateBuiltinAudioDecoderFactory();
   dependencies.audio_processing_builder = std::make_unique<webrtc::BuiltinAudioProcessingBuilder>();
+
+  // Hoffle: each remote voice can be panned left or right (src/pan_mixer.cpp).
+  dependencies.audio_mixer = livekit_ffi::CreatePanMixer();
 
   webrtc::EnableMedia(dependencies);
   peer_factory_ =

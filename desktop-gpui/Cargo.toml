@@ -29,7 +29,7 @@ raw-window-handle = "0.6"
 base64 = "0.22"
 # DM end-to-end encryption (src/e2ee.rs): the same WebCrypto primitives as the web.
 aes-gcm = "0.10"
-p256 = { version = "0.13", features = ["ecdh"] }
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
 hkdf = "0.12"
 sha2 = "0.10"
 pbkdf2 = { version = "0.12", features = ["hmac"] }

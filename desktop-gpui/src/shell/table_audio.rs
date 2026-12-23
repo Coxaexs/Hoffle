@@ -1,8 +1,8 @@
 //! Spatial audio (components/table-audio-menu.tsx, `.table-*` in globals.css; lib/spatial-audio.ts):
 //! the call bar's table button opens a map of where each voice sits. Closer is louder.
 //!
-//! libwebrtc plays each track at one gain with no pan, so the distance is heard and the direction is
-//! not. The web's "Listening on" and head tracking choices only steer the pan and are left out.
+//! Each voice is heard from its direction (a stereo pan through vendor/webrtc-sys's pan mixer, as the
+//! web's StereoPannerNode; not HRTF) and its distance (the volume). The web's "Listening on" and head tracking choices only steer the pan and are left out.
 
 use crate::theme::{skin_rgb as rgb, skin_rgba as rgba};
 use std::collections::{HashMap, HashSet};
@@ -158,6 +158,23 @@ impl Shell {
             if let Some(p) = people.iter().find(|p| p.connection_id == connection && !p.important) {
                 *gains.entry(p.id.clone()).or_insert(1.0) *= gain;
             }
+        }
+    }
+
+    /// personalTableLayout's pan: MAX_TABLE_PAN (0.65) × the seat's direction from you, an
+    /// important voice centred.
+    pub(super) fn apply_table_pans(&self, pans: &mut HashMap<String, f32>) {
+        if !self.table_audio.on || self.living_room_showing() {
+            return;
+        }
+        let Some(people) = self.call.as_ref().and_then(|c| self.rooms.get(&c.channel_id)) else { return };
+        let ta = &self.table_audio;
+        for (connection, at, _) in layout(&ta.order, &ta.host, &ta.moved, ta.me) {
+            let Some(p) = people.iter().find(|p| p.connection_id == connection) else { continue };
+            let (dx, dy) = (at.0 - ta.me.0, at.1 - ta.me.1);
+            let distance = dx.hypot(dy);
+            let sin = if distance > 0.001 { dx / distance } else { 0. };
+            pans.insert(p.id.clone(), if p.important { 0. } else { (0.65 * sin) as f32 });
         }
     }
 
