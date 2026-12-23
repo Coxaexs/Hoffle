@@ -507,7 +507,7 @@ pub(super) fn paint_flow_edge(bounds: gpui::Bounds<gpui::Pixels>, stops: &[(Rgba
             window.paint_path(path, color);
         }
     }
-    window.request_animation_frame();
+    crate::shell::animation_frame(window);
 }
 
 /// The host overlays that follow the pointer: `.pst-glare` (tilt cards, while pointed at) and
@@ -547,7 +547,7 @@ pub(super) fn paint_sheen(bounds: gpui::Bounds<gpui::Pixels>, foil: bool, glare:
                 }
             }
             if !over {
-                window.request_animation_frame();
+                crate::shell::animation_frame(window);
             }
         }
         if over && (glare || foil) {

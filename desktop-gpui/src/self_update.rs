@@ -35,7 +35,7 @@ const MAX_SIZE: u64 = 600 * 1024 * 1024;
 /// `04…`): `openssl ec -in gpui-update.pem -pubout -conv_form uncompressed -outform DER | tail -c 65 | xxd -p -c 200`.
 /// While it is None an update is checked against the manifest's SHA-256 only (as mac-updater.js
 /// checks latest-mac.yml's SHA-512); once set, every update must carry a valid signature.
-const SIGNING_KEY: Option<&str> = None;
+const SIGNING_KEY: Option<&str> = Some("045419766f40af08cae2a9b2cd42bcb31e6469f2e9f09789d79af9484a7940df282918fa2db6f055895e3fce932e60871b41032a4430da68cd760d04ece53d947a");
 
 /// The updater's state, as updater.js reports it to the page.
 #[derive(Clone, Debug, PartialEq)]

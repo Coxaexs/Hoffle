@@ -113,11 +113,11 @@ impl Shell {
                     .children(self.render_notice(cx))
                     .child(self.render_composer(window, cx)),
                 None if crate::theme::retro_skin() == Some("msn") && self.channel_id.is_some() => d
-                    .child(div().relative().flex_1().min_h_0().flex().flex_col().mr(px(118.)).children(self.msn_background(f32::from(self.chat_panel_width(window)) - 120., f32::from(window.viewport_size().height) - 170., window)).child(self.render_messages(window, cx)))
+                    .child(div().relative().flex_1().min_h_0().flex().flex_col().mr(px(118.)).children(self.msn_background(f32::from(self.chat_panel_width(window)) - 120., f32::from(window.viewport_size().height) - 170., window)).child(self.message_list_view(window, cx)))
                     .children(self.render_notice(cx))
                     .child(self.render_composer(window, cx))
                     .children(self.msn_dp_column(cx)),
-                None => d.child(self.render_messages(window, cx))
+                None => d.child(self.message_list_view(window, cx))
                     .children(self.render_notice(cx))
                     .children(self.render_simple_tip(f32::from(self.chat_panel_width(window)) - 2., cx))
                     .child(self.render_composer(window, cx)),
@@ -710,7 +710,7 @@ impl Shell {
             .child(right)
     }
 
-    fn render_messages(&self, window: &gpui::Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_messages(&self, window: &gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         // emojiMap: the last opened server's custom emoji (the web keeps them while in DMs too).
         crate::markdown::set_emojis(
             self.server_id

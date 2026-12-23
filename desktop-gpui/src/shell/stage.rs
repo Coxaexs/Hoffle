@@ -1779,11 +1779,20 @@ impl Shell {
                                         .font_weight(FontWeight::MEDIUM)
                                         .text_color(green)
                                         .child(
-                                            div().size(px(7.)).flex_none().rounded_full().bg(green).with_animation(
-                                                "mini-voice-dot",
-                                                gpui::Animation::new(std::time::Duration::from_secs(2)).repeat(),
-                                                |d, t| d.opacity(0.5 + 0.5 * (1. - (2. * t - 1.).abs())),
-                                            ),
+                                            // Breathing every 2 s; drawn here (not with_animation) so its frames
+                                            // leave the message list alone (message_list::animation_frame).
+                                            gpui::canvas(
+                                                |_, _, _| {},
+                                                move |bounds, _, window, _| {
+                                                    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+                                                    let t = (START.get_or_init(std::time::Instant::now).elapsed().as_secs_f32() / 2.).fract();
+                                                    let alpha = 0.5 + 0.5 * (1. - (2. * t - 1.).abs());
+                                                    window.paint_quad(gpui::fill(bounds, gpui::Hsla::from(green).opacity(alpha)).corner_radii(px(3.5)));
+                                                    super::animation_frame(window);
+                                                },
+                                            )
+                                            .size(px(7.))
+                                            .flex_none(),
                                         )
                                         // 152px beside the dot, cut with "…" like the web's.
                                         .child(div().flex_1().min_w_0().whitespace_nowrap().overflow_hidden().child(ui::fit(window, &status, FontWeight::MEDIUM, 11.5, px(if simple { 188. } else { 147. })))),

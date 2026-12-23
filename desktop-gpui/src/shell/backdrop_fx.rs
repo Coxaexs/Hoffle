@@ -219,7 +219,7 @@ fn paint(kind: Kind, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) 
         }
     });
     // Keep drawing while shown.
-    window.request_animation_frame();
+    crate::shell::animation_frame(window);
 }
 
 /// doodle.css `--paper-grain`: a fixed speckle over the page, behind the cards. A still picture, tiled.

@@ -273,7 +273,8 @@ impl Shell {
         let active = self.slash_active(&text) || self.song_active(&text);
         self.slash_index = 0;
         self.composer.update(cx, |c, _| c.set_intercept(active));
-        cx.notify();
+        // The composer and its menus are below the message list.
+        self.notify_chrome(cx);
     }
 
     pub(super) fn slash_move(&mut self, by: i32, cx: &mut Context<Self>) {

@@ -79,7 +79,7 @@ pub fn voice_aura(avatar: AnyElement, style: Option<&Value>, fallback: &str, spe
                 if speaking {
                     static START: OnceLock<Instant> = OnceLock::new();
                     paint_ring(&ring, color, bounds, START.get_or_init(Instant::now).elapsed().as_secs_f32(), window);
-                    window.request_animation_frame();
+                    crate::shell::animation_frame(window);
                 }
             },
         )
@@ -93,7 +93,7 @@ pub fn voice_aura(avatar: AnyElement, style: Option<&Value>, fallback: &str, spe
             |_, _, _| {},
             move |bounds, _, window, _| {
                 paint_join(&kind, color, bounds, t, window);
-                window.request_animation_frame();
+                crate::shell::animation_frame(window);
             },
         )
         .absolute()

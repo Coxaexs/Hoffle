@@ -352,10 +352,10 @@ impl Shell {
                 self.unlocks.overflow = 0;
             }
             self.unlocks.shown = None;
-            window.request_animation_frame();
+            crate::shell::animation_frame(window);
             return None;
         }
-        window.request_animation_frame();
+        crate::shell::animation_frame(window);
         let out = gone.map(|g| (g / variant.leave()).clamp(0., 1.)).unwrap_or(0.);
         let more = self.unlocks.queue.len() - 1 + self.unlocks.overflow;
         let vw = f32::from(window.viewport_size().width);

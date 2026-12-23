@@ -4,6 +4,8 @@
 mod cards;
 mod strip;
 mod chat;
+mod message_list;
+pub(crate) use message_list::animation_frame;
 mod context_menu;
 mod emoji_picker;
 mod files;
@@ -609,6 +611,10 @@ pub struct Shell {
     connected: bool,
     status: Option<SharedString>,
     last_typing_sent: Option<Instant>,
+    /// The message list's own cached view and the Pulse that redraws the frame around it (message_list.rs).
+    message_list: Option<Entity<message_list::MessageList>>,
+    pulse: Option<Entity<message_list::Pulse>>,
+    list_fresh: std::rc::Rc<std::cell::Cell<bool>>,
     focus: FocusHandle,
     _tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
@@ -727,7 +733,7 @@ impl Shell {
                     }
                     let after: usize = this.typing.values().map(Vec::len).sum();
                     if before != after {
-                        cx.notify();
+                        this.notify_chrome(cx);
                     }
                     this.check_auto_idle(cx);
                     this.dm_call_tick(cx);
@@ -1015,6 +1021,9 @@ impl Shell {
             connected: false,
             status: Some("Loading your servers…".into()),
             last_typing_sent: None,
+            message_list: None,
+            pulse: None,
+            list_fresh: std::rc::Rc::new(std::cell::Cell::new(true)),
             focus: cx.focus_handle(),
             _tasks: vec![hub_task, typing_task, voice_task],
             _subs: {
@@ -1776,8 +1785,15 @@ impl Shell {
                 self.connected = false;
             }
             HubEvent::Event(value) => {
+                // Who is typing and where people stand in the living room show only around the list.
+                let t = value.get("t").and_then(Value::as_str).unwrap_or("");
+                let chrome = matches!(t, "typing" | "lounge" | "club-fx");
                 self.on_hub_event(value, cx);
                 self.rec_sync(cx);
+                if chrome {
+                    self.notify_chrome(cx);
+                    return;
+                }
             }
         }
         cx.notify();
@@ -2231,7 +2247,8 @@ impl Shell {
             if let Some(old) = old {
                 cx.drop_image(old, None);
             }
-            cx.notify();
+            // Pictures show around the message list (call panel, stage, picture in picture), never in it.
+            self.notify_chrome(cx);
             return;
         }
         if let VoiceEvent::Sharing { screen, on } = event {
@@ -2313,6 +2330,9 @@ impl Shell {
                 if let Some(call) = self.call.as_mut() {
                     call.speaking = ids;
                 }
+                // The speaking rings are all around the message list.
+                self.notify_chrome(cx);
+                return;
             }
             // Handled above.
             VoiceEvent::Video { .. } | VoiceEvent::ScreenOffered(_) | VoiceEvent::Sharing { .. } | VoiceEvent::ScreenAudio(_) | VoiceEvent::StreamPreview { .. } | VoiceEvent::Notice(_) => {}

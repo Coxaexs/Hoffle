@@ -319,7 +319,12 @@ impl gpui::Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_badge();
         self.topbar_track();
-        self.players_tick(window);
+        self.ensure_message_list(cx);
+        super::message_list::dev_count(0);
+        // The link players' rows are painted again only when the list draws again (message_list.rs).
+        if self.list_fresh.get() {
+            self.players_tick(window);
+        }
         self.speech_tick(window, cx);
         self.qa_tick(cx);
         self.welcome_tick(cx);
@@ -1586,6 +1591,7 @@ impl gpui::Render for Shell {
             .text_color(Theme::ink())
             .child(self.render_topbar(cx))
             .child(body)
+            .children(self.pulse_view())
     }
 }
 

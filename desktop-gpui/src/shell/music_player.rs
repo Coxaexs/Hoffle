@@ -3011,7 +3011,7 @@ impl Shell {
             // SungLine: the sung line word by word, each word filling with the ink as it is sung.
             let sung: Option<AnyElement> = (current == Some(n)).then_some(()).and(words.as_ref()).map(|words| {
                 if playing {
-                    window.request_animation_frame();
+                    crate::shell::animation_frame(window);
                 }
                 let seconds = position_ms / 1000.;
                 let mut row = div().flex().flex_wrap().gap_x(px(size * 0.26));
