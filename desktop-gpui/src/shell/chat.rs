@@ -240,7 +240,7 @@ impl Shell {
                 + 14.
                 + f32::from(ui::text_width(window, topic, FontWeight(450.), 13.))
         };
-        let content = f32::from(self.chat_panel_width(window)) - 2. - 16. - 12.;
+        let content = f32::from(self.chat_panel_width(window)) - 2. - 16. - 12. - frame_inset();
         let room = (content - 20. - 11. - heading_w(&name, &topic) - 11.).max(0.);
         let fixed = if dock { 34. + 3. } else { 0. } + if simple { 0. } else { 148. + 3. } + if more_moved { 34. + 3. } else { 0. };
         let count = tools.len() as f32;
@@ -466,7 +466,7 @@ impl Shell {
         let gaps = px(2. * labels.len().saturating_sub(1) as f32);
         let calls_natural = natural.iter().fold(px(0.), |a, b| a + *b) + gaps;
         let heading = name_natural + px(if name.is_empty() || subtitle.is_empty() { 0. } else { 14. }) + topic_w + self.e2ee_badge_width(window, &dm.channel_id);
-        let content = self.chat_panel_width(window) - px(2.) - px(16.) - px(12.);
+        let content = self.chat_panel_width(window) - px(2.) - px(16.) - px(12.) - px(frame_inset());
         let room = (content - px(22.) - px(11.) - heading - px(11.)).max(px(0.));
         // 2nd Screen, Mentions, Pins, Saved, Achievements (module on), the member list (not in your
         // notes), Help; those Customize → Buttons hides sit in the ⋯ menu.
@@ -1980,6 +1980,18 @@ impl Shell {
         }
         let server = self.server_id.as_ref()?;
         self.members.get(server)?.iter().find(|m| m.id == user_id)
+    }
+}
+
+/// What the theme's floating cards take from the header row beyond `chat_panel_width`: the chat
+/// card's padding and outline, and the wider card beside it (measured on 1180px shots).
+fn frame_inset() -> f32 {
+    if crate::theme::doodle() {
+        41.
+    } else if crate::theme::linen() {
+        31.
+    } else {
+        0.
     }
 }
 

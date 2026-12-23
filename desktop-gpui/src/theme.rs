@@ -1035,7 +1035,7 @@ fn inked(c: Rgba) -> Rgba {
         return if l > 0.8 { ink(c.a) } else if l < 0.15 { ink(if c.a > 0.55 { 0.35 } else { c.a * 0.22 }) } else { c };
     }
     let solid = |hex: u32| Rgba { a: c.a, ..gpui::rgb(hex) };
-    if hex_of(c) == 0x5a5275 { solid(0x9a93a8) } else if l < 0.2 { solid(0xfffdf7) } else if l < 0.45 { solid(0xe4ddcc) } else if l < 0.6 { solid(0x8b8199) } else if l < 0.85 { solid(0x5f5574) } else { solid(INK_LINE) }
+    if matches!(hex_of(c), 0x5a5275 | 0x5c6370) { solid(0x8b8199) } else if l < 0.2 { solid(0xfffdf7) } else if l < 0.45 { solid(0xe4ddcc) } else if l < 0.6 { solid(0x8b8199) } else if l < 0.85 { solid(0x5f5574) } else { solid(INK_LINE) }
 }
 
 /// Menus, dialogs and popovers as doodle.css draws them: paper, an ink outline, the marker shadow.

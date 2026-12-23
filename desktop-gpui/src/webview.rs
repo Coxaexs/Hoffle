@@ -69,6 +69,10 @@ mod mac {
                     msg_send![super(this, class!(WKWebView)), hitTest: point]
                 }
             }
+            // Quiet test runs are never the active app, and a first click there is otherwise swallowed.
+            extern "C" fn accepts_first_mouse(_: &Object, _: Sel, _: id) -> BOOL {
+                if std::env::var_os("HOFFLE_DEV_NO_FOCUS").is_some() { YES } else { NO }
+            }
             extern "C" fn accepts_first_responder(this: &Object, _: Sel) -> BOOL {
                 unsafe {
                     // Only a mouse press inside the region (NSEventType 1 left, 3 right, 25 other).
@@ -86,6 +90,7 @@ mod mac {
             }
             unsafe {
                 decl.add_method(sel!(hitTest:), hit_test as extern "C" fn(&Object, Sel, NSPoint) -> id);
+                decl.add_method(sel!(acceptsFirstMouse:), accepts_first_mouse as extern "C" fn(&Object, Sel, id) -> BOOL);
                 decl.add_method(sel!(acceptsFirstResponder), accepts_first_responder as extern "C" fn(&Object, Sel) -> BOOL);
             }
             decl.register();
