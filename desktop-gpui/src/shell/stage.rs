@@ -92,7 +92,10 @@ impl Shell {
     pub(super) fn render_stage_controls(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let stage = self.stage.as_ref()?;
         let mut switcher = div().flex().items_center().p(px(3.)).rounded(px(12.)).bg(Theme::paper());
-        for view in ["grid", "table", "map"] {
+        // chat-header.tsx: the map is offered with D&D on (yours and the server's), or while one is up.
+        let off = |modules: &[String]| modules.iter().any(|m| m == "dnd");
+        let dnd = !off(&self.me.disabled_modules) && !self.server().is_some_and(|s| off(&s.disabled_modules));
+        for view in ["grid", "table", "map"].into_iter().filter(|view| *view != "map" || dnd || self.battlemap.shown) {
             let active = stage.view == view;
             switcher = switcher.child(
                 div()
@@ -108,8 +111,8 @@ impl Shell {
                     .when(!active, |d| d.text_color(Theme::quiet()).hover(|s| s.text_color(Theme::ink())))
                     .child(t(&format!("header.view.{view}")))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        // stage-topbar.tsx: map brings the battlemap up when it is not showing.
-                        if view == "map" && !this.battlemap.shown {
+                        // stage-topbar.tsx: map brings the battlemap up, the other views put it away.
+                        if (view == "map") != this.battlemap.shown {
                             this.toggle_battlemap();
                         }
                         if let Some(stage) = this.stage.as_mut() {

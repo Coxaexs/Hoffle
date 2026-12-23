@@ -816,18 +816,8 @@ impl Shell {
         let mut effects = row();
         for (id, name) in crate::markdown::TEXT_EFFECTS.iter().filter(|(id, _)| *id != "sup" && *id != "sub") {
             let (open, close) = tag(id, None);
-            let label: AnyElement = if *id == "rainbow" {
-                let letters: Vec<char> = name.chars().collect();
-                let mut word = div().flex();
-                for (i, ch) in letters.iter().enumerate() {
-                    word = word.child(div().text_color(crate::rich::rainbow_color(i as f32 / (letters.len() - 1) as f32)).child(ch.to_string()));
-                }
-                word.into_any_element()
-            } else if *id == "caps" {
-                text(&name.upper())
-            } else {
-                text(name)
-            };
+            // `.fx fx-<id>` on the name, drawn by the message renderer.
+            let label = crate::rich::fx_label(&format!("fmt-fx-{id}"), &format!("[{id}]{name}[/{id}]"), 13., 13.);
             effects = effects.child(button(label, open, close));
         }
 

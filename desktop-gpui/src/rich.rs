@@ -48,11 +48,13 @@ pub fn message_body(
     wrap: Option<&Wrap>,
 ) -> AnyElement {
     let blocks = markdown::blocks(src);
+    // The paragraph's text size, for sized text (the chat's `--chat-font-size`).
+    let base = wrap.map_or(px(15.), |w| w.size);
     let mut col = div().w_full().flex().flex_col().gap(px(2.));
     for (n, block) in blocks.into_iter().enumerate() {
         let key = format!("{id}-{n}");
         let el: AnyElement = match block {
-            Block::Para(text) => line_wrapped(&key, &text, my_username, revealed, on_spoiler.clone(), wrap).into_any_element(),
+            Block::Para(text) => line_wrapped(&key, &text, my_username, revealed, on_spoiler.clone(), wrap, base, 1.55).into_any_element(),
             // `.message-heading`: 19 / 16 / 14px, bold, 1.3 lines, 4px above and 2px below.
             Block::Heading(level, text) => {
                 let size = match level {
@@ -67,7 +69,7 @@ pub fn message_body(
                     .line_height(px(size * 1.3))
                     .font_weight(FontWeight::BOLD)
                     .text_color(Theme::ink())
-                    .child(line(&key, &text, my_username, revealed, on_spoiler.clone()))
+                    .child(line(&key, &text, my_username, revealed, on_spoiler.clone(), size, 1.3))
                     .into_any_element()
             }
             // `.messages blockquote`: a 3px lavender edge, 10px in, the text a little faded.
@@ -79,14 +81,14 @@ pub fn message_body(
                 .border_color(Theme::lavender())
                 .text_color(Theme::ink())
                 .opacity(0.92)
-                .child(line(&key, &text, my_username, revealed, on_spoiler.clone()))
+                .child(line(&key, &text, my_username, revealed, on_spoiler.clone(), f32::from(base), 1.55))
                 .into_any_element(),
             // `.message-subtext`: 0.78em, muted, 1.35 lines.
             Block::Subtext(text) => div()
                 .text_size(px(12.48))
                 .line_height(px(16.85))
                 .text_color(Theme::muted())
-                .child(line(&key, &text, my_username, revealed, on_spoiler.clone()))
+                .child(line(&key, &text, my_username, revealed, on_spoiler.clone(), 12.48, 1.35))
                 .into_any_element(),
             Block::Code(code) => div()
                 .w_full()
@@ -107,10 +109,18 @@ pub fn message_body(
     col.into_any_element()
 }
 
-fn line(id: &str, src: &str, my_username: &str, revealed: bool, on_spoiler: Rc<dyn Fn(&mut App)>) -> impl IntoElement {
-    line_wrapped(id, src, my_username, revealed, on_spoiler, None)
+fn line(id: &str, src: &str, my_username: &str, revealed: bool, on_spoiler: Rc<dyn Fn(&mut App)>, base: f32, ratio: f32) -> impl IntoElement {
+    line_wrapped(id, src, my_username, revealed, on_spoiler, None, px(base), ratio)
 }
 
+/// One line of text with the Plus! effects drawn (the formatting menu's effect buttons use it).
+pub fn fx_label(id: &str, src: &str, size: f32, line_height: f32) -> AnyElement {
+    line_wrapped(id, src, "", true, Rc::new(|_| {}), None, px(size), line_height / size).into_any_element()
+}
+
+/// `base` is the paragraph's text size and `ratio` its line height over it; sized and raised text is
+/// laid out from them.
+#[allow(clippy::too_many_arguments)]
 fn line_wrapped(
     id: &str,
     src: &str,
@@ -118,50 +128,186 @@ fn line_wrapped(
     revealed: bool,
     on_spoiler: Rc<dyn Fn(&mut App)>,
     wrap: Option<&Wrap>,
+    base: Pixels,
+    ratio: f32,
 ) -> impl IntoElement {
-    let mut parsed = markdown::inline(src, my_username);
+    let (mut parsed, geo) = crate::rich_fx::prepare(markdown::inline(src, my_username));
     let on_channel = wrap.and_then(|w| w.on_channel.clone());
+    if !geo.is_empty() {
+        return segmented(id, parsed, &geo, revealed, on_spoiler, on_channel, base, ratio);
+    }
     if let Some(wrap) = wrap {
         pretty(&mut parsed.text, wrap);
     }
-    let runs = flatten(&parsed, revealed);
+    let (bits, letters, ticks) = flatten(&parsed, revealed, crate::rich_fx::now());
+    let runs = bits.into_iter().map(|(_, r)| r).collect();
     let Inline { text, links, spoilers, emojis, .. } = parsed;
     let styled = StyledText::new(SharedString::from(text)).with_runs(runs);
     // Custom emoji: their slots are in the text; the images are painted over them.
     let painter = (!emojis.is_empty()).then(|| emoji_painter(styled.layout().clone(), emojis));
-    let mut ranges: Vec<Range<usize>> = links.iter().map(|(r, _)| r.clone()).collect();
+    let fx = (ticks.any() || !letters.is_empty()).then(|| crate::rich_fx::painter(styled.layout().clone(), letters, ticks));
     let hidden = !revealed && !spoilers.is_empty();
-    if hidden {
-        ranges.extend(spoilers.iter().cloned());
-    }
-    if ranges.is_empty() {
-        return div().relative().w_full().child(styled).children(painter).into_any_element();
-    }
-    let urls: Vec<String> = links.into_iter().map(|(_, u)| u).collect();
     div()
         .relative()
         .w_full()
         .children(painter)
-        .child(
-            InteractiveText::new(SharedString::from(id.to_string()), styled).on_click(ranges, move |ix, window, cx| {
-                if let Some(url) = urls.get(ix) {
-                    if let Some(name) = url.strip_prefix("mention:") {
-                        if let Some(open) = ON_MENTION.with(|m| m.borrow().clone()) {
-                            open(name.to_string(), window, cx);
-                        }
-                        return;
-                    }
-                    match (url.strip_prefix("channel:"), &on_channel) {
-                        (Some(id), Some(open)) => open(id.to_string(), cx),
-                        (Some(_), None) => {}
-                        _ => cx.open_url(url),
-                    }
-                } else {
-                    on_spoiler(cx);
-                }
-            }),
-        )
+        .child(clickable(SharedString::from(id.to_string()), styled, links, if hidden { spoilers } else { Vec::new() }, on_spoiler, on_channel))
+        .children(fx)
         .into_any_element()
+}
+
+/// The text, with its links, mentions, channel chips and hidden spoilers taking clicks.
+fn clickable(
+    id: SharedString,
+    styled: StyledText,
+    links: Vec<(Range<usize>, String)>,
+    spoilers: Vec<Range<usize>>,
+    on_spoiler: Rc<dyn Fn(&mut App)>,
+    on_channel: Option<Rc<dyn Fn(String, &mut App)>>,
+) -> AnyElement {
+    let mut ranges: Vec<Range<usize>> = links.iter().map(|(r, _)| r.clone()).collect();
+    ranges.extend(spoilers);
+    if ranges.is_empty() {
+        return styled.into_any_element();
+    }
+    let urls: Vec<String> = links.into_iter().map(|(_, u)| u).collect();
+    InteractiveText::new(id, styled)
+        .on_click(ranges, move |ix, window, cx| {
+            if let Some(url) = urls.get(ix) {
+                if let Some(name) = url.strip_prefix("mention:") {
+                    if let Some(open) = ON_MENTION.with(|m| m.borrow().clone()) {
+                        open(name.to_string(), window, cx);
+                    }
+                    return;
+                }
+                match (url.strip_prefix("channel:"), &on_channel) {
+                    (Some(id), Some(open)) => open(id.to_string(), cx),
+                    (Some(_), None) => {}
+                    _ => cx.open_url(url),
+                }
+            } else {
+                on_spoiler(cx);
+            }
+        })
+        .into_any_element()
+}
+
+/// A paragraph with sized or raised text (`[size=…]`, sup/sub, small caps, wide letters, the
+/// sparkle's stars): laid out word by word, each run of same-sized letters its own text, sitting on
+/// one baseline. Words wrap as the browser wraps them; a word never breaks.
+#[allow(clippy::too_many_arguments)]
+fn segmented(
+    id: &str,
+    parsed: Inline,
+    geo: &[(Range<usize>, crate::rich_fx::Geo)],
+    revealed: bool,
+    on_spoiler: Rc<dyn Fn(&mut App)>,
+    on_channel: Option<Rc<dyn Fn(String, &mut App)>>,
+    base: Pixels,
+    ratio: f32,
+) -> AnyElement {
+    use crate::rich_fx::Place;
+    let (bits, letters, ticks) = flatten(&parsed, revealed, crate::rich_fx::now());
+    let text = &parsed.text;
+    let hidden = !revealed && !parsed.spoilers.is_empty();
+    // Pieces: (range, place, ends a word, a line break follows).
+    let mut pieces: Vec<(Range<usize>, Place, bool, bool)> = Vec::new();
+    let mut open: Option<(usize, Place)> = None;
+    for (b, ch) in text.char_indices() {
+        if ch == '\n' {
+            if let Some((s, p)) = open.take() {
+                pieces.push((s..b, p, true, false));
+            }
+            match pieces.last_mut() {
+                Some(last) => {
+                    last.2 = true;
+                    last.3 = true;
+                }
+                None => pieces.push((b..b, Place::PLAIN, true, true)),
+            }
+            continue;
+        }
+        let place = crate::rich_fx::place_at(geo, b);
+        if let Some((s, p)) = open
+            && (p != place || p.spacing > 0.)
+        {
+            pieces.push((s..b, p, false, false));
+            open = None;
+        }
+        if open.is_none() {
+            open = Some((b, place));
+        }
+        if ch.is_whitespace() {
+            let (s, p) = open.take().unwrap_or((b, place));
+            pieces.push((s..b + ch.len_utf8(), p, true, false));
+        }
+    }
+    if let Some((s, p)) = open.take() {
+        pieces.push((s..text.len(), p, true, false));
+    }
+
+    let (ascent, descent) = crate::fonts::bytes(crate::theme::ui_font()).map(|b| crate::fonts::vertical_metrics(&b)).unwrap_or((0.95, 0.25));
+    let base_f = f32::from(base);
+    let base_lh = base_f * ratio;
+    // How far the baseline sits above the bottom of a line box.
+    let above_bottom = |lh: f32, size: f32| (lh - (ascent + descent) * size) / 2. + descent * size;
+    let reference = above_bottom(base_lh, base_f);
+    let mut rows = div().w_full().flex().flex_wrap().items_end();
+    let mut word: Vec<AnyElement> = Vec::new();
+    let take_word = |word: &mut Vec<AnyElement>| div().flex().flex_none().items_end().min_h(px(base_lh)).children(std::mem::take(word));
+    for (n, (range, place, ends_word, breaks)) in pieces.into_iter().enumerate() {
+        if !range.is_empty() {
+            let size = base_f * place.scale;
+            // `.fx-size { line-height: 1.25 }`; smaller text keeps the paragraph's leading.
+            let lh = if place.scale > 1. { size * 1.25 } else { size * ratio };
+            let top = above_bottom(lh, size) - reference + place.shift * base_f;
+            let mut runs = Vec::new();
+            for (r, run) in &bits {
+                let (s, e) = (r.start.max(range.start), r.end.min(range.end));
+                if s < e {
+                    runs.push(TextRun { len: e - s, ..run.clone() });
+                }
+            }
+            let local = |r: &Range<usize>| -> Option<Range<usize>> {
+                let (s, e) = (r.start.max(range.start), r.end.min(range.end));
+                (s < e).then(|| s - range.start..e - range.start)
+            };
+            let styled = StyledText::new(SharedString::from(text[range.clone()].to_string())).with_runs(runs);
+            let mine: Vec<crate::rich_fx::Letter> = letters
+                .iter()
+                .filter(|l| range.contains(&l.ix))
+                .map(|l| crate::rich_fx::Letter { ix: l.ix - range.start, ..l.clone() })
+                .collect();
+            let emojis: Vec<(usize, String)> = parsed.emojis.iter().filter(|(at, _)| range.contains(at)).map(|(at, u)| (at - range.start, u.clone())).collect();
+            let links: Vec<(Range<usize>, String)> = parsed.links.iter().filter_map(|(r, u)| Some((local(r)?, u.clone()))).collect();
+            let spoilers: Vec<Range<usize>> = if hidden { parsed.spoilers.iter().filter_map(&local).collect() } else { Vec::new() };
+            let painter = (!emojis.is_empty()).then(|| emoji_painter(styled.layout().clone(), emojis));
+            let fx = (ticks.any() || !mine.is_empty()).then(|| crate::rich_fx::painter(styled.layout().clone(), mine, ticks));
+            word.push(
+                div()
+                    .relative()
+                    .flex_none()
+                    .top(px(top))
+                    .text_size(px(size))
+                    .line_height(px(lh))
+                    .when(place.spacing > 0., |d| d.mr(px(place.spacing * base_f)))
+                    .children(painter)
+                    .child(clickable(SharedString::from(format!("{id}-p{n}")), styled, links, spoilers, on_spoiler.clone(), on_channel.clone()))
+                    .children(fx)
+                    .into_any_element(),
+            );
+        }
+        if ends_word && !word.is_empty() {
+            rows = rows.child(take_word(&mut word));
+        }
+        if breaks {
+            rows = rows.child(div().w_full().h(px(0.)));
+        }
+    }
+    if !word.is_empty() {
+        rows = rows.child(take_word(&mut word));
+    }
+    rows.into_any_element()
 }
 
 /// `.custom-emoji`: 1.35em square, `object-fit: contain`, its bottom 0.3em under the baseline, drawn
@@ -228,14 +374,30 @@ pub(crate) fn pretty(text: &mut String, wrap: &Wrap) {
 }
 
 /// Spans can nest (**bold *and italic***); gpui wants runs that do not overlap, so split the text
-/// at every span edge and merge the styles that cover each piece.
-fn flatten(parsed: &Inline, revealed: bool) -> Vec<TextRun> {
+/// at every span edge and merge the styles that cover each piece. Letters that move or carry a halo
+/// come back as [`Letter`](crate::rich_fx::Letter)s (their own run is then see-through), with what
+/// kinds of change the line has. `t` is the effects' clock.
+fn flatten(parsed: &Inline, revealed: bool, t: f32) -> (Vec<(Range<usize>, TextRun)>, Vec<crate::rich_fx::Letter>, crate::rich_fx::Ticks) {
+    use crate::rich_fx::{Fx, Letter, Ticks};
+    let effect = |span: &Span| match span {
+        Span::Effect(n) => crate::rich_fx::fx(*n),
+        _ => None,
+    };
+    let drawn = |f: Fx| matches!(f, Fx::Glow | Fx::Shadow | Fx::Outline | Fx::Sparkle | Fx::Wave | Fx::Shake | Fx::Bounce);
     // Every span edge splits the text; each piece gets the styles of all spans covering it
     // (spans nest: **bold *and italic***), and the gaps get the plain message style.
     let mut edges: Vec<usize> = parsed.spans.iter().flat_map(|(r, _)| [r.start, r.end]).collect();
-    // Gradients and rainbows colour each letter on its own (background-clip: text, one frame of it).
+    let mut ticks = Ticks::default();
+    // Gradients and rainbows colour each letter on its own (background-clip: text), and moving or
+    // glowing letters are drawn one by one.
     for (range, span) in &parsed.spans {
-        if matches!(span, Span::Gradient(..)) || *span == Span::Effect(RAINBOW) {
+        let f = effect(span);
+        if let Some(f) = f
+            && !range.is_empty()
+        {
+            ticks.add(f);
+        }
+        if matches!(span, Span::Gradient(..)) || f.is_some_and(|f| f == Fx::Rainbow || drawn(f)) {
             edges.extend(parsed.text[range.clone()].char_indices().map(|(i, _)| range.start + i));
         }
     }
@@ -243,44 +405,71 @@ fn flatten(parsed: &Inline, revealed: bool) -> Vec<TextRun> {
     edges.push(parsed.text.len());
     edges.sort_unstable();
     edges.dedup();
+    let phase = crate::rich_fx::rainbow_phase(t);
     let mut runs = Vec::new();
+    let mut letters = Vec::new();
     for pair in edges.windows(2) {
         let (start, end) = (pair[0], pair[1]);
         if start >= end {
             continue;
         }
         let mut look = Look::default();
-        for (range, span) in &parsed.spans {
-            if range.start <= start && end <= range.end {
-                look.apply(*span, revealed);
-                // Where this letter sits along the gradient.
-                let t = || {
-                    let letters = parsed.text[range.clone()].chars().count().max(2) - 1;
-                    parsed.text[range.start..start].chars().count() as f32 / letters as f32
-                };
-                match span {
-                    Span::Gradient(from, to) => look.color = Some(lerp(*from, *to, t())),
-                    Span::Effect(RAINBOW) => look.color = Some(rainbow(t())),
-                    _ => {}
+        let mut letter = Letter { ix: start, text: SharedString::default(), run: look.run(0), motion: None, glow: false, shadow: false, outline: false, sparkle: false };
+        let mut drawn_here = false;
+        let mut blink_off = false;
+        // Outer spans first, so the innermost colour and motion win.
+        let mut covering: Vec<&(Range<usize>, Span)> = parsed.spans.iter().filter(|(r, _)| r.start <= start && end <= r.end).collect();
+        covering.sort_by_key(|(r, _)| std::cmp::Reverse(r.len()));
+        for (range, span) in covering {
+            look.apply(*span, revealed);
+            // Where this letter sits along the gradient.
+            let along = || {
+                let letters = parsed.text[range.clone()].chars().count().max(2) - 1;
+                parsed.text[range.start..start].chars().count() as f32 / letters as f32
+            };
+            if let Span::Gradient(from, to) = span {
+                look.color = Some(lerp(*from, *to, along()));
+            }
+            let Some(f) = effect(span) else { continue };
+            drawn_here |= drawn(f);
+            match f {
+                Fx::Rainbow => look.color = Some(rainbow_at((along() * 0.5 + phase).rem_euclid(1.))),
+                Fx::Blink => blink_off |= !crate::rich_fx::blink_on(t),
+                Fx::Outline => look.outline = true,
+                Fx::Glow => letter.glow = true,
+                Fx::Shadow => letter.shadow = true,
+                Fx::Sparkle => letter.sparkle = true,
+                Fx::Wave | Fx::Shake | Fx::Bounce => {
+                    let order = parsed.text[range.start..start].chars().filter(|c| !c.is_whitespace()).count() as u32;
+                    letter.motion = Some((f, order));
                 }
+                _ => {}
             }
         }
-        runs.push(look.run(end - start));
+        letter.outline = look.outline;
+        let mut run = look.run(end - start);
+        if blink_off {
+            // `.fx-blink` takes the whole span to opacity 0.
+            run.color = run.color.opacity(0.);
+            run.background_color = None;
+        }
+        let piece = &parsed.text[start..end];
+        if drawn_here && !piece.trim().is_empty() {
+            letter.text = SharedString::from(piece.to_string());
+            letter.run = run.clone();
+            letters.push(letter);
+            run.color = gpui::transparent_black();
+            run.underline = None;
+            run.strikethrough = None;
+        }
+        runs.push((start..end, run));
     }
-    runs
+    (runs, letters, ticks)
 }
-
-/// TEXT_EFFECTS' index of "rainbow".
-const RAINBOW: u8 = 0;
 
 /// A colour along `from` → `to` (the formatting menu's gradient previews too).
 pub fn lerp_color(from: u32, to: u32, t: f32) -> Hsla {
     lerp(from, to, t)
-}
-
-/// A colour along `.fx-rainbow`.
-pub fn rainbow_color(t: f32) -> Hsla {
-    rainbow(t)
 }
 
 fn lerp(from: u32, to: u32, t: f32) -> Hsla {
@@ -289,10 +478,11 @@ fn lerp(from: u32, to: u32, t: f32) -> Hsla {
     gpui::rgb(mix(16) << 16 | mix(8) << 8 | mix(0)).into()
 }
 
-/// `.fx-rainbow`'s stops (the first half of its 200%-wide gradient shows).
-fn rainbow(t: f32) -> Hsla {
+/// `.fx-rainbow`'s stops: its 200%-wide gradient shows half at a time and drifts.
+/// The colour at `u` (0..1) across the whole gradient (it repeats, so the drift wraps round).
+fn rainbow_at(u: f32) -> Hsla {
     const STOPS: [u32; 8] = [0xff4d4d, 0xff9f1a, 0xffe14d, 0x3ddc84, 0x3ea6ff, 0x8e5cff, 0xff4dd8, 0xff4d4d];
-    let pos = (t.clamp(0., 1.) * 0.5 * 7.).min(6.999);
+    let pos = (u.clamp(0., 1.) * 7.).min(6.999);
     let i = pos.floor() as usize;
     lerp(STOPS[i], STOPS[i + 1], pos - i as f32)
 }
@@ -312,6 +502,8 @@ struct Look {
     background: Option<Hsla>,
     underline: bool,
     strike: bool,
+    /// `.fx-outline`: weight 800.
+    outline: bool,
 }
 
 impl Look {
@@ -359,7 +551,7 @@ impl Look {
                 self.color = Some(gpui::rgb(0x1b1b1f).into());
             }
             Span::Font(n) => self.family = markdown::TEXT_FONTS.get(n as usize).map(|f| f.2),
-            // Per-letter colours are set in flatten(); sizes and moving effects stay plain text.
+            // Per-letter colours and the effects are set in flatten(); sizes in segmented().
             Span::Gradient(..) | Span::Size(_) | Span::Effect(_) => {}
             Span::Spoiler => {
                 if revealed {
@@ -374,7 +566,7 @@ impl Look {
 
     fn run(&self, len: usize) -> TextRun {
         let mut face = font(if self.mono { "Menlo" } else { self.family.unwrap_or(crate::theme::ui_font()) });
-        face.weight = self.weight.unwrap_or(FontWeight::NORMAL);
+        face.weight = if self.outline { FontWeight::EXTRA_BOLD } else { self.weight.unwrap_or(FontWeight::NORMAL) };
         if self.italic {
             face.style = FontStyle::Italic;
         }

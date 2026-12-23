@@ -25,6 +25,7 @@ mod model;
 mod names;
 mod realtime;
 mod rich;
+mod rich_fx;
 mod shell;
 mod sounds;
 mod textarea;
