@@ -1018,6 +1018,11 @@ pub fn skin_white() -> gpui::Hsla {
     if doodle() { gpui::rgb(INK_LINE).into() } else { gpui::white() }
 }
 
+fn hex_of(c: Rgba) -> u32 {
+    let part = |v: f32| (v * 255.).round() as u32;
+    part(c.r) << 16 | part(c.g) << 8 | part(c.b)
+}
+
 fn inked(c: Rgba) -> Rgba {
     let (hi, lo) = (c.r.max(c.g).max(c.b), c.r.min(c.g).min(c.b));
     if hi - lo >= 0.16 {
@@ -1030,7 +1035,7 @@ fn inked(c: Rgba) -> Rgba {
         return if l > 0.8 { ink(c.a) } else if l < 0.15 { ink(if c.a > 0.55 { 0.35 } else { c.a * 0.22 }) } else { c };
     }
     let solid = |hex: u32| Rgba { a: c.a, ..gpui::rgb(hex) };
-    if l < 0.2 { solid(0xfffdf7) } else if l < 0.45 { solid(0xe4ddcc) } else if l < 0.6 { solid(0x8b8199) } else if l < 0.85 { solid(0x5f5574) } else { solid(INK_LINE) }
+    if hex_of(c) == 0x5a5275 { solid(0x9a93a8) } else if l < 0.2 { solid(0xfffdf7) } else if l < 0.45 { solid(0xe4ddcc) } else if l < 0.6 { solid(0x8b8199) } else if l < 0.85 { solid(0x5f5574) } else { solid(INK_LINE) }
 }
 
 /// Menus, dialogs and popovers as doodle.css draws them: paper, an ink outline, the marker shadow.

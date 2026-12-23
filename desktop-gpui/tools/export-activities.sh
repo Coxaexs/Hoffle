@@ -4,7 +4,7 @@
 # Timer, Initiative, DeepPixel, Richup, Gesture Synth, Beatbox, Study Hall, bot apps), its styles
 # read at run time from the page the server serves, bundled with esbuild on the home server. The app shows it in a web view where the
 # web shows the panel (src/shell/activities.rs) and drives it through a small bridge:
-#   window.__init({ channelId, channelName, userId, userName, theme, clockOffset })
+#   window.__init({ channelId, channelName, userId, userName, theme, clockOffset, locale })
 #   window.__setActivity(activity | null)   (from GET /api/activities and hub "activity" events)
 #   window.__setOpen(open)
 #   window.__setTakeover(takeover, dark)   (a running activity fills the stage)
@@ -19,9 +19,10 @@ echo "web source: $("$here/fx-web-sync.sh")"
 ssh -o ClearAllForwardings=yes home 'mkdir -p ~/.cache/fx-bundle && cat > ~/.cache/fx-bundle/activities-entry.tsx <<"JS"
 import { createElement, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { I18nProvider } from "/home/coxaexs/.cache/fx-web-main/app/lib/i18n-context";
 import { RoomActivities } from "/home/coxaexs/.cache/fx-web-main/app/components/room-activities";
 
-type Init = { channelId: string; channelName: string; userId: string; userName: string; theme: string; clockOffset: number };
+type Init = { channelId: string; channelName: string; userId: string; userName: string; theme: string; clockOffset: number; locale: string };
 const post = (message: Record<string, unknown>) => {
   try {
     (window as any).webkit?.messageHandlers?.hoffle?.postMessage(JSON.stringify(message));
@@ -49,7 +50,9 @@ function Bridge() {
   api.open = setOpen;
   useEffect(() => post({ t: "ready" }), []);
   if (!init) return null;
-  return createElement(RoomActivities, {
+  // The language the app is in, where the provider looks for it (it reads once, when it mounts).
+  try { localStorage.setItem("hoffle_locale", init.locale); } catch { /* session only */ }
+  return createElement(I18nProvider, { key: init.locale }, createElement(RoomActivities, {
     channelId: init.channelId,
     channelName: init.channelName,
     userId: init.userId,
@@ -65,7 +68,7 @@ function Bridge() {
       post({ t: "open", open: next });
     },
     serverNow: () => Date.now() + (init.clockOffset || 0),
-  });
+  }));
 }
 
 // The deployed web stylesheet (Tailwind-built), read from the page the server serves now, so this

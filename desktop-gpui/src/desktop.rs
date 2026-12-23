@@ -244,7 +244,12 @@ mod mac {
         if code < 0 {
             return;
         }
-        // The first time the key is wanted, macOS asks for Input Monitoring (its own prompt).
+        ask_key_access();
+        ensure_key_monitor();
+    }
+
+    /// The first time a key to hold is wanted, macOS asks for Input Monitoring (its own prompt).
+    fn ask_key_access() {
         static ASKED: OnceLock<()> = OnceLock::new();
         ASKED.get_or_init(|| {
             if !ptt_access() {
@@ -254,7 +259,6 @@ mod mac {
                 }
             }
         });
-        ensure_key_monitor();
     }
 
     /// Listens for the whisper key system-wide the same way; None stops.
@@ -264,6 +268,7 @@ mod mac {
         WHISPER_CODE.store(code, Ordering::Relaxed);
         WHISPER_HELD.store(false, Ordering::Relaxed);
         if code >= 0 {
+            ask_key_access();
             ensure_key_monitor();
         }
     }

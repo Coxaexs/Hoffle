@@ -4025,7 +4025,7 @@ impl Shell {
                             })),
                     )
                 })
-                .when(s.mic.input_mode == "ptt" && !crate::desktop::ptt_access(), |d| d.child(Self::hint("To use this key while a game or another app is in front, allow Hoffle in System Settings → Privacy & Security → Input Monitoring, then reopen Hoffle.").mt(px(8.))))
+                .when((s.mic.input_mode == "ptt" || !s.mic.whisper_key.is_empty()) && !crate::desktop::ptt_access(), |d| d.child(Self::hint("To use this key while a game or another app is in front, allow Hoffle in System Settings → Privacy & Security → Input Monitoring, then reopen Hoffle.").mt(px(8.))))
                 .when(s.mic.input_mode == "always", |d| d.child(Self::hint(t("settings.voice.alwaysOnHint")).mt(px(8.))))
                 .into_any_element(),
         );

@@ -55,6 +55,7 @@ impl Shell {
                         "color": self.me.color,
                         "avatarUrl": self.me.avatar_url,
                         "theme": crate::theme::active_theme(),
+                        "locale": crate::i18n::locale(),
                     });
                     if let Some(view) = &self.battlemap.view {
                         view.eval(&format!("window.__init({init})"));

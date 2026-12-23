@@ -296,7 +296,7 @@ impl Shell {
     }
 
     /// `.whisper-banner`: who you are whispering to, with a way out.
-    pub(super) fn render_whisper_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn render_whisper_banner(&self, window: &gpui::Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let w = &self.extras.whisper;
         let ids = if !w.routed.is_empty() { &w.routed } else { &w.latched };
         if ids.is_empty() {
@@ -323,7 +323,8 @@ impl Shell {
                 .flex()
                 .justify_center()
                 .px(px(8.))
-                .mt(px(8.))
+                // The guest bar lies on top (z 900 on the web): the banner starts under it.
+                .mt(px(8. + self.guest_bar_clearance(window)))
                 .child(
                     div()
                         .max_w_full()

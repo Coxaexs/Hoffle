@@ -96,6 +96,7 @@ impl Shell {
                         "userId": self.me.id,
                         "userName": self.me.name(),
                         "theme": crate::theme::active_theme(),
+                        "locale": crate::i18n::locale(),
                         "clockOffset": self.hub_now() - chrono::Utc::now().timestamp_millis() as f64,
                     });
                     view.eval(&format!("window.__init({init})"));

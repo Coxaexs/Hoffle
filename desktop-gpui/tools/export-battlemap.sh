@@ -3,7 +3,7 @@
 # components/battlemap.tsx) for a voice room's stage, bundled with esbuild on the home server; its
 # styles are read at run time from the page the server serves (like activities.html). The app shows
 # it in a web view that covers the window, drawing only the board's box (src/shell/battlemap.rs):
-#   window.__init({ channelId, userId, displayName, color, avatarUrl, theme })
+#   window.__init({ channelId, userId, displayName, color, avatarUrl, theme, locale })
 #   window.__setRect(x, y, w, h)        (the stage column: the board sits at its top)
 #   window.__socket(channelId, payload) (hub "battlemap" events)
 #   window.__toggle()                   (the stage's map button / ⋯ Battlemap)
@@ -18,10 +18,11 @@ echo "web source: $("$here/fx-web-sync.sh")"
 ssh -o ClearAllForwardings=yes home 'mkdir -p ~/.cache/fx-bundle && cat > ~/.cache/fx-bundle/battlemap-entry.tsx <<"JS"
 import { createElement, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { I18nProvider } from "/home/coxaexs/.cache/fx-web-main/app/lib/i18n-context";
 import { useBattlemap } from "/home/coxaexs/.cache/fx-web-main/app/hooks/use-battlemap";
 import { BattlemapBoard } from "/home/coxaexs/.cache/fx-web-main/app/components/battlemap";
 
-type Init = { channelId: string; userId: string; displayName: string; color: string; avatarUrl: string | null; theme: string };
+type Init = { channelId: string; userId: string; displayName: string; color: string; avatarUrl: string | null; theme: string; locale: string };
 const post = (message: Record<string, unknown>) => {
   try {
     (window as any).webkit?.messageHandlers?.hoffle?.postMessage(JSON.stringify(message));
@@ -92,7 +93,9 @@ function Bridge() {
     return () => watcher.disconnect();
   }, [shown, map.gm]);
   if (!init || !map.battlemap || map.hidden) return null;
-  return createElement(
+  // The language the app is in, where the provider looks for it (it reads once, when it mounts).
+  try { localStorage.setItem("hoffle_locale", init.locale); } catch { /* session only */ }
+  return createElement(I18nProvider, { key: init.locale }, createElement(
     "div",
     { ref: box },
     createElement(BattlemapBoard, {
@@ -114,7 +117,7 @@ function Bridge() {
       onSetHpVisibility: (value: any) => void map.setHpVisibility(value),
       onApplyDamage: map.applyDamage,
     }),
-  );
+  ));
 }
 
 void fetch("/hangout/", { credentials: "include" })

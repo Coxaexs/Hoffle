@@ -46,7 +46,7 @@ impl Shell {
         }
         let name = self.channel_by_id(&channel_id).map(|c| c.name.clone()).unwrap_or_default();
         let composer = cx.new(|cx| {
-            TextArea::new(tv("voice.chat.placeholder", &[("channel", &name.to_string())]), cx).text(14., 21.).max_lines(6).placeholder_color(rgb(0x5a5275))
+            TextArea::new(tv("voice.chat.placeholder", &[("channel", &name.to_string())]), cx).text(14., 21.).max_lines(6).placeholder_color(if crate::theme::doodle() { gpui::rgb(0x9a93a8) } else { gpui::rgb(0x5a5275) })
         });
         let id = channel_id.clone();
         let sub = cx.subscribe_in(&composer, window, move |this, composer, event, _window, cx| match event {
@@ -330,7 +330,7 @@ impl Shell {
             .flex_col()
             .children(self.render_recording(window, cx))
             .children(bar_top)
-            .when(!in_room, |d| d.children(self.render_whisper_banner(cx)).children(self.render_important_banner(&stage.channel_id, cx)).children(self.render_battlemap(stage_total)).children(picker).child(tiles))
+            .when(!in_room, |d| d.children(self.render_whisper_banner(window, cx)).children(self.render_important_banner(&stage.channel_id, cx)).children(self.render_battlemap(stage_total)).children(picker).child(tiles))
             .children(living)
             .children(self.render_soundboard(stage_width, window, cx))
             .children(bar_bottom)
@@ -979,6 +979,14 @@ impl Shell {
         // The ear: hold to whisper to this person (whisper.rs).
         let ear = (!me && !person.bot && self.call.is_some()).then(|| self.whisper_ear(&person.connection_id, cx));
         let whispers_me = self.whispered_by(&person.connection_id);
+        // What the name pill leaves for the name inside the tile; a longer one ends in "…".
+        let timer = ui::text_width(window, &super::sidebar::duration(elapsed), FontWeight::SEMIBOLD, 11.);
+        let icon = if person.muted || person.deafened { 20. } else { 0. };
+        let room = (px(w - 20. - 22. - 8. - icon - if ear.is_some() { 42. } else { 0. } - if whispers_me { 130. } else { 0. }) - timer).max(px(40.));
+        let name = match &style {
+            Some(style) => crate::names::fit_styled(&name, style, 13., FontWeight::SEMIBOLD, room, window),
+            None => ui::fit(window, &name, FontWeight::SEMIBOLD, 13., room),
+        };
         let tile = div()
             .id(SharedString::from(format!("tile-{}", person.connection_id)))
             .on_mouse_down(gpui::MouseButton::Right, {

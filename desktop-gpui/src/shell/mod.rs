@@ -1017,7 +1017,19 @@ impl Shell {
             last_typing_sent: None,
             focus: cx.focus_handle(),
             _tasks: vec![hub_task, typing_task, voice_task],
-            _subs: { let mut subs = subs; subs.push(quit); subs.extend(friend_subs); subs },
+            _subs: {
+                let mut subs = subs;
+                subs.push(quit);
+                subs.extend(friend_subs);
+                // Without the permission the release is never heard once another app is in front, so a
+                // held whisper ends here (use-voice.ts ends it on the window's blur).
+                subs.push(cx.observe_window_activation(window, |this, window, cx| {
+                    if !window.is_window_active() && this.extras.whisper.is_held() && !crate::desktop::ptt_access() {
+                        this.whisper_key(false, cx);
+                    }
+                }));
+                subs
+            },
         };
         shell.load_servers(cx);
         shell.load_side_data(cx);

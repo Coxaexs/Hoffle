@@ -114,6 +114,8 @@ impl Shell {
             {
                 // The page dresses itself for the theme it is told (tools/theme-style.sh).
                 view.eval(&format!("document.documentElement.dataset.theme = {}", Value::from(crate::theme::active_theme())));
+                // And for its language, which the provider reads as the document opens.
+                view.eval(&format!("localStorage.setItem('hoffle_locale', {})", Value::from(crate::i18n::locale())));
                 view.eval(&format!("window.__open({}, {})", Value::from(url), Value::from(name)));
             }
         }

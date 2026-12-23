@@ -140,6 +140,21 @@ impl NameStyle {
     }
 }
 
+/// ui::fit() for a styled name: cut to `max_width` with "…", measured in the face and size
+/// styled_name() will draw it in.
+pub fn fit_styled(text: &str, style: &NameStyle, size: f32, weight: FontWeight, max_width: gpui::Pixels, window: &Window) -> String {
+    let (family, weight, size, tracking) = match style.font {
+        Some(f) => {
+            let family = f.family.unwrap();
+            (if fonts::is_ready(family) { family } else { crate::theme::ui_font() }, FontWeight(f.weight as f32), size * f.scale, f.tracking)
+        }
+        None => (crate::theme::ui_font(), weight, size, 0.),
+    };
+    // Only the painted effects apply letter-spacing (styled_name).
+    let spacing = if matches!(style.effect, None | Some("solid")) { 0. } else { tracking * size * text.chars().count() as f32 };
+    crate::ui::fit_in(window, family, text, weight, size, max_width - px(spacing))
+}
+
 /// A name in the face and colours its owner picked. `size` and `weight` are where it sits (author
 /// line, member list…); `color` is the text colour there.
 pub fn styled_name(

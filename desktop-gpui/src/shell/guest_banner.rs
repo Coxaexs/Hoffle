@@ -23,6 +23,8 @@ pub(crate) struct GuestBar {
     pub later: bool,
     /// The save card, while it is open.
     form: Option<Form>,
+    /// The bar's height as last painted.
+    height: std::rc::Rc<std::cell::Cell<f32>>,
 }
 
 struct Form {
@@ -51,6 +53,17 @@ impl Shell {
     fn guest_bar_wanted(&self) -> bool {
         // HOFFLE_DEV_GUEST=1: show the bar to any account, to shoot it.
         (self.me.is_guest || std::env::var_os("HOFFLE_DEV_GUEST").is_some()) && self.tutorial.is_none() && !self.prompts.guest.later
+    }
+
+    /// How far the top of the stage must move down to stay clear of the bar (the web floats the bar
+    /// over the page at top:58px, the header being 48px tall; at 640px or narrower it is at the
+    /// bottom instead).
+    pub(crate) fn guest_bar_clearance(&self, window: &Window) -> f32 {
+        if !self.guest_bar_wanted() || self.prompts.guest.form.is_some() || window.viewport_size().width <= px(640.) {
+            return 0.;
+        }
+        let height = self.prompts.guest.height.get();
+        58. - 48. + if height > 0. { height } else { 60. }
     }
 
     pub(super) fn guest_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -159,9 +172,13 @@ impl Shell {
                 }))
                 .child(ui::icon("x", 14., rgb(0x9d95bc)));
             let frame = self.guest_bar_frame.clone();
+            let height = self.prompts.guest.height.clone();
             let bar = div()
                 .relative()
-                .child(gpui::canvas(|_, _, _| {}, move |b, _, _, _| frame.set(Some((f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height))))).absolute().top_0().left_0().size_full())
+                .child(gpui::canvas(|_, _, _| {}, move |b, _, _, _| {
+                    height.set(f32::from(b.size.height));
+                    frame.set(Some((f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height))));
+                }).absolute().top_0().left_0().size_full())
                 .max_w(half)
                 .pl(px(16.))
                 .pr(px(10.))

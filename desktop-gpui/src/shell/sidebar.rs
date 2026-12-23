@@ -636,6 +636,7 @@ impl Shell {
                 .child(icon(channel.icon(), 16., crate::theme::skin_rgb(0x9a96a0)))
                 .child(div().flex_1().min_w_0().text_color(match crate::theme::retro_skin() {
                     Some("msn") => crate::theme::skin_rgb(if crate::theme::msn_dark() { 0xe6eefc } else { 0x000000 }),
+                    _ if crate::theme::doodle() => gpui::rgb(0x7d5ce6),
                     _ => crate::theme::skin_rgb(0xc4b5fd),
                 }).child(channel.name.clone()))
                 .child(voice_count(people.len()))
@@ -735,7 +736,10 @@ impl Shell {
                 let timer = ui::text_width(window, &duration(elapsed), FontWeight::SEMIBOLD, 11.);
                 let room = px(super::resize::side() - 60. - 28. - 24. - 22. * icons - live) - timer;
                 if let Some(style) = style {
-                    // Their own font and effect: cut at the box's edge.
+                    // Their own font and effect: cut with "…" too, leaving room for " (speaking)"; the
+                    // box still clips, and its padding leaves the glows their space.
+                    let beside = suffix.as_ref().map_or(px(0.), |s| ui::text_width(window, s, FontWeight::SEMIBOLD, 12.));
+                    let shown = crate::names::fit_styled(&shown, &style, 12., FontWeight::SEMIBOLD, room - beside, window);
                     div()
                         .min_w_0()
                         .flex()

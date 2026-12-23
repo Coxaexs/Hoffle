@@ -17,6 +17,7 @@ echo "web source: $("$here/fx-web-sync.sh")"
 ssh -o ClearAllForwardings=yes home 'mkdir -p ~/.cache/fx-bundle && cat > ~/.cache/fx-bundle/pdf-entry.tsx <<"JS"
 import { createElement, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { I18nProvider } from "/home/coxaexs/.cache/fx-web-main/app/lib/i18n-context";
 import { PdfViewer } from "/home/coxaexs/.cache/fx-web-main/app/components/pdf/viewer";
 
 const post = (message: Record<string, unknown>) => {
@@ -33,7 +34,7 @@ function Bridge() {
   open = setFile;
   useEffect(() => post({ t: "ready" }), []);
   if (!file) return null;
-  return createElement(PdfViewer, {
+  return createElement(I18nProvider, null, createElement(PdfViewer, {
     key: file.url,
     url: file.url,
     name: file.name,
@@ -47,7 +48,7 @@ function Bridge() {
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       post({ t: "copy", name: copy.name, data: btoa(binary) });
     },
-  });
+  }));
 }
 
 void fetch("/hangout/", { credentials: "include" })
