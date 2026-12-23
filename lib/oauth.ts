@@ -13,7 +13,13 @@ import {
 import { publicOrigin } from "./public-origin";
 import { ensureSchema } from "./schema";
 import { markServerRead } from "./servers";
-import { adoptStarterServer, getSignupSettings, signupAddressHash } from "./signup";
+import {
+  adoptStarterServer,
+  bootstrapCodeAccepted,
+  FIRST_ACCOUNT_GUARD,
+  getSignupSettings,
+  signupAddressHash,
+} from "./signup";
 import { bindings, type HuddleBindings } from "./storage";
 
 export type OAuthProvider = "google" | "discord";
@@ -486,6 +492,11 @@ export async function completeOAuthCallback(
   const isFirstUser = (total?.count ?? 0) === 0;
   const signupSettings = isFirstUser ? { open: true, serverId: null } : await getSignupSettings(db);
 
+  // The setup code guards the first account here too, not just password signup.
+  if (isFirstUser && !bootstrapCodeAccepted(stateRow.invite_code)) {
+    return { kind: "error", code: "invite_required" };
+  }
+
   let defaultServerId: string | null = null;
   let claimedInviteCode: string | null = null;
 
@@ -551,11 +562,12 @@ export async function completeOAuthCallback(
   };
 
   try {
-    await db
+    const inserted = await db
       .prepare(
         `INSERT INTO users
            (id, username, username_lower, display_name, password_hash, email, avatar, color, is_admin, can_invite, created_at, last_seen_at, signup_source, signup_ip_hash, ui_mode)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE ${FIRST_ACCOUNT_GUARD}`,
       )
       .bind(
         user.id,
@@ -573,8 +585,11 @@ export async function completeOAuthCallback(
         user.signup_source,
         addressHash,
         user.ui_mode,
+        isFirstUser ? 1 : 0,
       )
       .run();
+    // Someone else claimed the fresh install first, so this one needs an invite.
+    if (!inserted.meta.changes) return { kind: "error", code: "invite_required" };
 
     await db
       .prepare(

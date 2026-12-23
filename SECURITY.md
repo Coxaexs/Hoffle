@@ -16,6 +16,14 @@ We aim to acknowledge reports within **48 hours** and ship a fix as quickly as p
 
 ---
 
+## Thanks
+
+People who reported a vulnerability privately and helped fix it:
+
+- [**lawswit**](https://github.com/lawswit): two signups at the same moment on a fresh install could both become instance admin (December 2026).
+
+---
+
 ## Security Architecture Highlights
 
 - **End-to-End Encrypted DMs**: Direct messages (1-on-1, self, and group DMs) are encrypted client-side using WebCrypto (`ECDH P-256` ephemeral key agreement + `HKDF-SHA256` + `AES-256-GCM` with channel-bound AAD) before leaving the browser (`lib/e2ee.ts`, `app/lib/dm-e2ee-store.ts`). Private device keys stay in local IndexedDB; only public P-256 JWKs are stored on the server (`app/api/e2ee/keys/route.ts`).

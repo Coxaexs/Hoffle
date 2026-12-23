@@ -47,6 +47,21 @@ export async function setSignupSettings(
   ]);
 }
 
+/**
+ * WHERE clause for inserting a new account; bind 1 when the account is to be
+ * the instance's first (and so its admin), 0 otherwise. The user count is read
+ * long before the insert (a password hash sits in between), so several signups
+ * on a fresh install can all believe they are first. Checking again inside the
+ * INSERT is atomic: one of them gets the place, the others change no rows.
+ */
+export const FIRST_ACCOUNT_GUARD = "(? = 0 OR NOT EXISTS (SELECT 1 FROM users))";
+
+/** Whether `code` opens a fresh install: always when no BOOTSTRAP_CODE is set. */
+export function bootstrapCodeAccepted(code: string | null | undefined): boolean {
+  const expected = bindings().BOOTSTRAP_CODE?.trim().toUpperCase();
+  return !expected || (code || "").trim().toUpperCase() === expected;
+}
+
 /** Open-signup accounts one address may make per day, over and above the request rate limit. */
 export const OPEN_SIGNUPS_PER_ADDRESS_PER_DAY = 5;
 

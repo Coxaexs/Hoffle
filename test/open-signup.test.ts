@@ -15,6 +15,7 @@ import { consumeUploadQuota, RESTRICTED_DAILY_UPLOAD_BYTES } from "@/lib/upload-
 import { isRestrictedAccount } from "@/lib/trust";
 import { verifyTurnstile } from "@/lib/signup";
 import { currentUser } from "@/lib/auth";
+import { ensureSchema } from "@/lib/schema";
 
 /** D1 over a real in-memory SQLite, so the schema and SQL run for real. */
 function realDb(): D1Database {
@@ -68,8 +69,10 @@ function post(path: string, body: unknown, options: { ip?: string; cookie?: stri
 const get = (path: string, cookie?: string) =>
   new Request(`${BASE}${path}`, { headers: cookie ? { cookie } : {} });
 
+// One database for the file: ensureSchema migrates once per module.
+const db = realDb();
+
 describe("open signup and its guardrails", () => {
-  const db = realDb();
   let ownerCookie = "";
   let nextIp = 0;
   const freshIp = () => `10.9.${Math.floor(++nextIp / 250)}.${nextIp % 250}`;
@@ -221,6 +224,45 @@ describe("open signup and its guardrails", () => {
       const admin = (await currentUser(get("/x", ownerCookie)))!;
       expect(await consumeUploadQuota(db, admin, 5 * 1024 ** 3)).toBeNull();
     });
+  });
+});
+
+describe("claiming a fresh install", () => {
+  const claim = (username: string, ip: string, invite?: string) =>
+    signup(post("/auth/signup", { oldEnough: true, username, password: "long-enough-pw", invite }, { ip }));
+  const admins = async () =>
+    (await db.prepare("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 OR can_invite = 1").first<{ n: number }>())!.n;
+  const everyone = async () => (await db.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())!.n;
+
+  beforeEach(async () => {
+    setBindings({ DB: db, ADMIN_IDS: "" });
+    await ensureSchema(db);
+    for (const table of ["users", "sessions", "rate_limits", "invites", "meta", "server_members"]) {
+      await db.prepare(`DELETE FROM ${table}`).run();
+    }
+  });
+
+  it("makes one admin when several people sign up at the same moment", async () => {
+    const results = await Promise.all(["owner", "rival", "third", "fourth"].map((name, i) => claim(name, `10.20.0.${i + 1}`)));
+    expect(results.map((r) => r.status).sort()).toEqual([201, 403, 403, 403]);
+    expect(await admins()).toBe(1);
+    expect(await everyone()).toBe(1);
+    const lost = results.find((r) => r.status === 403)!;
+    expect(lost.headers.get("set-cookie")).toBeNull();
+    expect(((await lost.json()) as { error: string }).error).toMatch(/just set up/i);
+  });
+
+  it("asks the second person for an invite when they sign up one after the other", async () => {
+    expect((await claim("owner", "10.20.1.1")).status).toBe(201);
+    expect((await claim("rival", "10.20.1.2")).status).toBe(403);
+    expect(await admins()).toBe(1);
+  });
+
+  it("still makes one admin when everyone knows the setup code", async () => {
+    setBindings({ DB: db, ADMIN_IDS: "", BOOTSTRAP_CODE: "SETUP" });
+    const results = await Promise.all([claim("owner", "10.20.2.1", "setup"), claim("rival", "10.20.2.2", "setup")]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 403]);
+    expect(await admins()).toBe(1);
   });
 });
 
