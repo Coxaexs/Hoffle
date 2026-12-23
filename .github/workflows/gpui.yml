@@ -1,0 +1,82 @@
+name: Build the GPUI app
+
+# On a tag like `gpui-v0.2.0` (pushed on branch gpui-client): builds "Hoffle GPUI.app" for Apple
+# silicon and publishes a GitHub Release the installed apps update from (desktop-gpui/src/self_update.rs):
+#   Hoffle-GPUI-<version>-mac-arm64.zip   the bundle, zipped by ditto
+#   Hoffle-GPUI-<version>-mac-arm64.dmg   for a first install
+#   gpui-latest.json                      version, and each file's name, size, SHA-256 and signature
+# The Release is a pre-release and never "latest": hoffle.online and the Electron app use
+# releases/latest, which must stay the desktop-v* one.
+#
+# Signing the update (recommended): GPUI_UPDATE_KEY, a secret holding an EC P-256 private key in PEM
+# (`openssl ecparam -name prime256v1 -genkey -noout -out gpui-update.pem`). Its public half goes in
+# SIGNING_KEY in src/self_update.rs; from then on the app installs only signed updates. Without the
+# secret the manifest's signatures are empty and the app checks the SHA-256 alone.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "gpui-v*"
+
+permissions:
+  contents: write # to publish the Release
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop-gpui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-gpui
+      # The Shortcuts / Siri / widget extension (macext/) is built when xcodegen is there.
+      - run: brew install xcodegen
+      - name: Version from the tag
+        id: version
+        run: |
+          case "$GITHUB_REF_NAME" in
+            gpui-v*) v="${GITHUB_REF_NAME#gpui-v}" ;;
+            *) v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) ;;
+          esac
+          echo "$v" | grep -Eq '^[0-9]+(\.[0-9]+)*$' || { echo "bad version $v"; exit 1; }
+          # The app compares its own version (CARGO_PKG_VERSION) with the newest Release's.
+          sed -i '' "1,/^version = /s/^version = .*/version = \"$v\"/" Cargo.toml
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+      - run: scripts/bundle-macos.sh
+      - name: Package
+        env:
+          GPUI_UPDATE_KEY: ${{ secrets.GPUI_UPDATE_KEY }}
+        run: |
+          v=${{ steps.version.outputs.v }}
+          mkdir -p out
+          zip="Hoffle-GPUI-$v-mac-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "target/release/Hoffle GPUI.app" "out/$zip"
+          hdiutil create -volname "Hoffle GPUI" -srcfolder "target/release/Hoffle GPUI.app" -ov -format UDZO "out/Hoffle-GPUI-$v-mac-arm64.dmg"
+          sha=$(shasum -a 256 "out/$zip" | cut -d' ' -f1)
+          size=$(stat -f%z "out/$zip")
+          sig=""
+          if [ -n "$GPUI_UPDATE_KEY" ]; then
+            umask 077
+            printf '%s\n' "$GPUI_UPDATE_KEY" > "$RUNNER_TEMP/key.pem"
+            # ECDSA over the SHA-256's 32 bytes (self_update.rs verify()).
+            printf '%s' "$sha" | xxd -r -p > "$RUNNER_TEMP/digest.bin"
+            sig=$(openssl dgst -sha256 -sign "$RUNNER_TEMP/key.pem" "$RUNNER_TEMP/digest.bin" | base64 | tr -d '\n')
+            rm -f "$RUNNER_TEMP/key.pem"
+          fi
+          printf '{"version":"%s","files":[{"name":"%s","size":%s,"sha256":"%s","signature":"%s"}]}\n' "$v" "$zip" "$size" "$sha" "$sig" > out/gpui-latest.json
+          cat out/gpui-latest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hoffle-gpui-mac
+          path: desktop-gpui/out/*
+      - if: startsWith(github.ref, 'refs/tags/gpui-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          make_latest: false
+          name: Hoffle GPUI ${{ steps.version.outputs.v }}
+          files: desktop-gpui/out/*
