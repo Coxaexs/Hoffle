@@ -6,7 +6,9 @@ use smol::channel::{Receiver, Sender, unbounded};
 use std::sync::OnceLock;
 
 pub mod airpods;
+pub mod commands;
 pub mod dock;
+pub mod floaters;
 pub mod media;
 pub mod menubar;
 pub mod notify;
@@ -14,6 +16,7 @@ pub mod power;
 pub mod share;
 pub mod spotlight;
 pub mod system;
+pub mod touchid;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum MacEvent {

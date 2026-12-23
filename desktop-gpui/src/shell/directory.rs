@@ -62,8 +62,10 @@ impl Shell {
                 })
             })
             .collect();
-        if tab == DirTab::Create {
-            window.focus(&gpui::Focusable::focus_handle(&name, cx));
+        match tab {
+            DirTab::Invite => window.focus(&gpui::Focusable::focus_handle(&invite, cx)),
+            DirTab::Create => window.focus(&gpui::Focusable::focus_handle(&name, cx)),
+            DirTab::Discover => {}
         }
         self.directory = Some(Directory { tab, list: Vec::new(), loading: true, joining: None, busy: false, invite, name, desc, template: String::new(), public: false, _subs: subs });
         let client = self.client.clone();

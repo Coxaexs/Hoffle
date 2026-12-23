@@ -122,11 +122,12 @@ pub struct Access {
     pub system_accent: bool,
     pub handoff: bool,
     pub spotlight: bool,
+    pub touch_id: bool,
 }
 
 impl Default for Access {
     fn default() -> Self {
-        Self { chat_font_size: 16, underline_links: false, display_name_styles: true, name_motion: "hover".into(), motion: true, haptics: true, dock_bounce: true, media_keys: true, menu_bar: true, low_power: true, system_accent: false, handoff: true, spotlight: true }
+        Self { chat_font_size: 16, underline_links: false, display_name_styles: true, name_motion: "hover".into(), motion: true, haptics: true, dock_bounce: true, media_keys: true, menu_bar: true, low_power: true, system_accent: false, handoff: true, spotlight: true, touch_id: false }
     }
 }
 
@@ -2897,7 +2898,7 @@ impl Shell {
         let mut readability = readability;
         if cfg!(target_os = "macos") {
             type Flag = fn(&mut Access) -> &mut bool;
-            let rows: [(&str, &str, Flag); 8] = [
+            let rows: [(&str, &str, Flag); 9] = [
                 ("ac-haptics", "haptics", |a| &mut a.haptics),
                 ("ac-bounce", "dockBounce", |a| &mut a.dock_bounce),
                 ("ac-media", "mediaKeys", |a| &mut a.media_keys),
@@ -2906,6 +2907,7 @@ impl Shell {
                 ("ac-accent", "systemAccent", |a| &mut a.system_accent),
                 ("ac-handoff", "handoff", |a| &mut a.handoff),
                 ("ac-spotlight", "spotlight", |a| &mut a.spotlight),
+                ("ac-touchid", "touchId", |a| &mut a.touch_id),
             ];
             for (id, key, flag) in rows {
                 let on = *flag(&mut a.clone());
@@ -2915,6 +2917,9 @@ impl Shell {
                     t(&format!("accessibilitySettings.{key}Desc")),
                     Self::toggle(on).id(SharedString::from(format!("{id}-t"))).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
                         this.change_access(|a| *flag(a) = !on, cx);
+                        if !this.access.touch_id {
+                            this.touch_forget();
+                        }
                         crate::theme::set_low_power(this.access.low_power && crate::mac::power::low_power());
                         crate::haptics::switched(!on);
                     })).into_any_element(),

@@ -63,6 +63,7 @@ impl Shell {
         bind_dock_actions(cx);
         mac::notify::setup();
         mac::power::watch();
+        mac::commands::watch();
         crate::theme::set_low_power(self.access.low_power && mac::power::low_power());
         self.mac_replacements = mac::system::replacements();
         let events = mac::events();

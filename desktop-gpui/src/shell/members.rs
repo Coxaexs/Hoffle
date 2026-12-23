@@ -356,9 +356,10 @@ impl gpui::Render for Shell {
             })
             .detach();
         }
-        self.place_activities(window);
+        let banner = self.guest_bar_frame.take();
+        self.place_activities(window, banner);
         self.place_battlemap();
-        self.place_living_room(window);
+        self.place_living_room(window, banner);
         // HOFFLE_DEV_ROLL=<command>: run that slash command once the channel is open (a real roll).
         static DEV_ROLL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if let Ok(command) = std::env::var("HOFFLE_DEV_ROLL")

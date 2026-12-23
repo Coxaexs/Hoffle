@@ -395,7 +395,15 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                             log_err(format!("mic command: muted={muted} (in a call: {})", session.is_some()));
                         }
                         if let Some(s) = &session {
-                            if muted { s.mic.mute() } else { s.mic.unmute() }
+                            // Set the WebRTC track too: mute() and unmute() do nothing when LiveKit's flag
+                            // already matches, which says nothing about the track itself.
+                            if muted {
+                                s.mic.mute();
+                                hold_mute(&s.mic);
+                            } else {
+                                s.mic.unmute();
+                                s.mic.enable();
+                            }
                         }
                     }
                     VoiceCmd::Deafen(deafened) => {
@@ -537,7 +545,16 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                         let _ = events.send(VoiceEvent::Reconnecting).await;
                     }
                     RoomEvent::Reconnected => {
+                        if let Some(s) = &session {
+                            hold_mute(&s.mic);
+                        }
                         let _ = events.send(VoiceEvent::Connected).await;
+                    }
+                    // A full reconnect publishes the tracks afresh.
+                    RoomEvent::LocalTrackRepublished { .. } => {
+                        if let Some(s) = &session {
+                            hold_mute(&s.mic);
+                        }
                     }
                     RoomEvent::Disconnected { reason } => {
                         session = None;
@@ -547,6 +564,15 @@ async fn run(mut commands: mpsc::UnboundedReceiver<VoiceCmd>, events: Sender<Voi
                 }
             }
         }
+    }
+}
+
+/// LiveKit's publish_track ends by switching the WebRTC track on, muted or not, while still calling it
+/// muted (so muting again does nothing). Without this, joining muted or in push to talk, and every
+/// full reconnect, would send the microphone.
+fn hold_mute(mic: &LocalAudioTrack) {
+    if mic.is_muted() {
+        mic.rtc_track().set_enabled(false);
     }
 }
 
@@ -574,6 +600,7 @@ async fn join(url: &str, token: &str, bitrate: u64, muted: bool, deafened: bool,
     if let Err(err) = room.local_participant().publish_track(LocalTrack::Audio(mic.clone()), options).await {
         log_err(format!("microphone not published: {err}"));
     }
+    hold_mute(&mic);
     if std::env::var_os("HOFFLE_DEV_VOICE_LOG").is_some() {
         log_err(format!("joined: asked muted={muted}, track muted={}, enabled={}", mic.is_muted(), mic.rtc_track().enabled()));
     }

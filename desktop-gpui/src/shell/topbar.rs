@@ -164,11 +164,11 @@ impl Shell {
                     None if !server.icon.trim().is_empty() => server.icon.clone().into_any_element(),
                     None => monogram(&server.name).into_any_element(),
                 });
-            Some(div().flex().items_center().gap(px(7.)).child(face).child(div().truncate().child(server.name.clone())).into_any_element())
+            Some(div().flex().items_center().gap(px(7.)).child(face).child(div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).truncate().child(server.name.clone())).into_any_element())
         } else if in_friends {
-            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("users", 15., Theme::ink())).child(div().child(t("sidebar.friends"))).into_any_element())
+            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("users", 15., Theme::ink())).child(div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).child(t("sidebar.friends"))).into_any_element())
         } else if in_dm_chat {
-            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("message-circle", 15., Theme::ink())).child(div().child(t("sidebar.directMessages"))).into_any_element())
+            Some(div().flex().items_center().gap(px(7.)).child(ui::icon("message-circle", 15., Theme::ink())).child(div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::ink()).child(t("sidebar.directMessages"))).into_any_element())
         } else {
             None
         };

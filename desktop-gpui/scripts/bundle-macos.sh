@@ -48,8 +48,17 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+# Shortcuts, Siri and the widget (macext/): embedded when Xcode and xcodegen are here. It is signed
+# first, sandboxed; signing the app with --deep would drop that.
+if command -v xcodegen >/dev/null && xcodebuild -version >/dev/null 2>&1 && scripts/build-macext.sh online.hoffle.gpui >&2; then
+  mkdir -p "$app/Contents/PlugIns"
+  cp -R target/macext/HoffleIntents.appex "$app/Contents/PlugIns/"
+  codesign --force --sign - --entitlements macext/extension.entitlements "$app/Contents/PlugIns/HoffleIntents.appex"
+else
+  echo "warning: built without the Shortcuts extension (needs Xcode and xcodegen)" >&2
+fi
 # Ad-hoc signatures change with every build, and macOS ties privacy permissions
 # (microphone, camera, screen, speech, input monitoring) to the signature. An
 # explicit requirement on the bundle id keeps them across rebuilds.
-codesign --force --deep --sign - -r='designated => identifier "online.hoffle.gpui"' "$app"
+codesign --force --sign - -r='designated => identifier "online.hoffle.gpui"' "$app"
 echo "$app"

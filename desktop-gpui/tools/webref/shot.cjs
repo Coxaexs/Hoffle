@@ -10,6 +10,8 @@ const { chromium } = require(process.env.HOME + "/.cache/hoffle-guide/node_modul
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 760 }, deviceScaleFactor: 2, locale: "tr-TR" });
   await ctx.addCookies([{ name: "hoffle_session", value: token, url: "http://127.0.0.1:18756" }]);
   const page = await ctx.newPage();
+  // INIT=<js> runs before the page's own scripts, e.g. INIT='window.huddle={desktop:true,titlebarInset:true}' fakes the Electron shell.
+  if (process.env.INIT) await page.addInitScript(process.env.INIT);
   if (process.env.UI) {
     await page.route("**/api/auth/session", async (route) => {
       const res = await route.fetch(); const j = await res.json();

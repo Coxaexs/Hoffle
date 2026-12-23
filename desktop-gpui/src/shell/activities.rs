@@ -176,7 +176,7 @@ impl Shell {
     }
 
     /// After drawing: the web view made (it needs the window) and moved to where the panel was laid out.
-    pub(super) fn place_activities(&mut self, window: &mut Window) {
+    pub(super) fn place_activities(&mut self, window: &mut Window, banner: Option<(f32, f32, f32, f32)>) {
         let spot = self.activities_frame.take();
         let keep = self.activities.room.is_some() && (self.activities.open || self.activities.activity.is_some());
         if !keep {
@@ -201,9 +201,15 @@ impl Shell {
             let (ww, wh) = view.parent_size();
             view.set_frame(0., 0., ww, wh);
             view.set_region(x, y, w, h);
-            let rect = format!("{x}|{y}|{w}|{h}");
+            // The guest banner lies over the panel, as on the web: the view leaves a hole for it.
+            let hole = banner.unwrap_or_default();
+            view.set_hole(hole.0, hole.1, hole.2, hole.3);
+            let rect = format!("{x}|{y}|{w}|{h}|{}|{}|{}|{}", hole.0, hole.1, hole.2, hole.3);
             if self.activities.rect.as_deref() != Some(rect.as_str()) {
                 view.eval(&format!("window.__setRect && window.__setRect({x}, {y}, {w}, {h})"));
+                let clip = crate::webview::hole_clip((x, y, w, h), hole);
+                view.eval(&format!("document.getElementById('root') && (document.getElementById('root').style.clipPath = \"{clip}\")"));
+                crate::trace(format!("activities panel {x} {y} {w} {h}, banner hole {hole:?}, clip {clip}"));
                 self.activities.rect = Some(rect);
             }
             view.set_hidden(covered);

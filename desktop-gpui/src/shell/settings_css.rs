@@ -189,14 +189,8 @@ impl Shell {
                                         .line_height(px(16.5))
                                         .text_color(grey4)
                                         .child(t("settings.css.targetSelectors"))
-                                        .child(code(".sidebar"))
-                                        .child(",")
-                                        .child(code(".chat-panel"))
-                                        .child(",")
-                                        .child(code(".message"))
-                                        .child(",")
-                                        .child(code(".composer"))
-                                        .child(",")
+                                        // Each comma sticks to the selector before it.
+                                        .children([".sidebar", ".chat-panel", ".message", ".composer"].map(|name| div().flex().child(code(name)).child(",")))
                                         .child(code(".member-panel")),
                                 )
                                 .child(

@@ -253,6 +253,14 @@ impl Shell {
     }
 
     /// Save a backup (PIN or passphrase), or unlock one made on another device.
+    /// A kept code (Touch ID): typed into the field for you, then the usual way.
+    pub(super) fn e2ee_restore_with(&mut self, at: Where, secret: String, cx: &mut Context<Self>) {
+        if let Some(input) = self.e2ee_input(at) {
+            input.update(cx, |i, cx| i.set_text(secret, cx));
+            self.e2ee_save_or_restore(at, cx);
+        }
+    }
+
     fn e2ee_save_or_restore(&mut self, at: Where, cx: &mut Context<Self>) {
         let Some(input) = self.e2ee_input(at) else { return };
         let Some(state) = self.prompts.e2ee.as_mut() else { return };
@@ -280,6 +288,7 @@ impl Shell {
         state.error = None;
         state.success = None;
         let client = self.client.clone();
+        let typed = secret.clone();
         cx.spawn(async move |this, cx| {
             let result: Result<String, String> = cx
                 .background_executor()
@@ -304,7 +313,11 @@ impl Shell {
                         Err(e) => state.error = Some(e),
                     }
                 }
+                if !ok && restoring {
+                    this.touch_forget();
+                }
                 if ok {
+                    this.touch_remember(&typed);
                     if let Some(input) = this.e2ee_input(at) {
                         input.update(cx, |i, cx| i.clear(cx));
                     }
@@ -332,6 +345,7 @@ impl Shell {
         state.busy = true;
         state.error = None;
         state.success = None;
+        self.touch_forget();
         let client = self.client.clone();
         cx.spawn(async move |this, cx| {
             let result = cx.background_executor().spawn(async move { crate::e2ee::delete_backup(&client) }).await;
@@ -495,7 +509,8 @@ impl Shell {
                 section = section
                     .child(div().text_size(px(12.)).line_height(px(19.5)).text_color(rgb(0xfcd34d)).child(t("header.e2eeBackupRestoreNeeded")))
                     .child(boxed(window, cx))
-                    .child(button("e2ee-unlock", t(if state.busy { "header.e2eeBackupUnlocking" } else { "header.e2eeBackupUnlock" }), can, lavender, rgb(0x0d0b1a).into()).when(can, |d| d.on_click(cx.listener(|this, _, _, cx| this.e2ee_save_or_restore(Where::Dialog, cx)))));
+                    .child(button("e2ee-unlock", t(if state.busy { "header.e2eeBackupUnlocking" } else { "header.e2eeBackupUnlock" }), can, lavender, rgb(0x0d0b1a).into()).when(can, |d| d.on_click(cx.listener(|this, _, _, cx| this.e2ee_save_or_restore(Where::Dialog, cx)))))
+                    .children(self.render_touch_unlock(Where::Dialog, cx));
             } else if backed_up && !state.changing {
                 section = section.child(div().text_size(px(12.)).line_height(px(19.5)).text_color(Hsla::from(emerald).opacity(0.9)).child(t(if status.mode == "password" { "header.e2eeBackupAutoActive" } else { "header.e2eeBackupActive" })));
                 if status.mode == "pin" {
@@ -606,7 +621,8 @@ impl Shell {
                 .child(hint(t("header.e2eeBackupRestoreNeeded")))
                 .child(label(t("header.e2eeBackupPlaceholder")))
                 .child(input_box)
-                .child(primary("e2ee-s-unlock", t(if state.busy { "header.e2eeBackupUnlocking" } else { "header.e2eeBackupUnlock" }), can).when(can, |d| d.on_click(cx.listener(|this, _, _, cx| this.e2ee_save_or_restore(Where::Settings, cx)))));
+                .child(primary("e2ee-s-unlock", t(if state.busy { "header.e2eeBackupUnlocking" } else { "header.e2eeBackupUnlock" }), can).when(can, |d| d.on_click(cx.listener(|this, _, _, cx| this.e2ee_save_or_restore(Where::Settings, cx)))))
+                .children(self.render_touch_unlock(Where::Settings, cx));
         } else if pin_mode && !state.editing_settings {
             section = section.child(hint(t("header.e2eeBackupActive"))).child(
                 div()

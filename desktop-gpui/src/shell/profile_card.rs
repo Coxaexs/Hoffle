@@ -1322,7 +1322,9 @@ pub(super) fn dev_clicks(window: &Window, cx: &mut Context<Shell>) {
                     let ns_window: id = msg_send![view, window];
                     let number: i64 = msg_send![ns_window, windowNumber];
                     let location = NSPoint::new(x, frame.size.height - y);
-                    let flags: u64 = if *mode == "shift" { 1 << 17 } else { 0 };
+                    // "right" is a control-click, which the window takes as the right button (a made-up
+                    // right-button event reports button 0, the left one).
+                    let flags: u64 = match *mode { "shift" => 1 << 17, "right" => 1 << 18, _ => 0 };
                     let event: id = msg_send![class!(NSEvent), mouseEventWithType: kind location: location modifierFlags: flags timestamp: 0f64 windowNumber: number context: cocoa::base::nil eventNumber: 0i64 clickCount: 1i64 pressure: 1f32];
                     // "real": through the window, so AppKit's own hit test picks who gets it (a web
                     // view lying over the app, or the app through a hole in it).
@@ -1342,12 +1344,6 @@ pub(super) fn dev_clicks(window: &Window, cx: &mut Context<Shell>) {
                         }
                         2 => {
                             let _: () = msg_send![view, mouseUp: event];
-                        }
-                        3 => {
-                            let _: () = msg_send![view, rightMouseDown: event];
-                        }
-                        4 => {
-                            let _: () = msg_send![view, rightMouseUp: event];
                         }
                         6 => {
                             let _: () = msg_send![view, mouseDragged: event];
@@ -1393,12 +1389,11 @@ pub(super) fn dev_clicks(window: &Window, cx: &mut Context<Shell>) {
                 if *mode != "move" {
                     // A frame in between, so what appears on hover is there to be pressed.
                     cx.background_executor().timer(std::time::Duration::from_millis(300)).await;
-                    let right = *mode == "right";
-                    send(if right { 3 } else { 1 });
+                    send(1);
                     // on_click hears the release only once a frame has been drawn since the press.
                     cx.update(|window, _| window.refresh()).ok();
                     cx.background_executor().timer(std::time::Duration::from_millis(200)).await;
-                    send(if right { 4 } else { 2 });
+                    send(2);
                     cx.update(|window, _| window.refresh()).ok();
                 }
             }

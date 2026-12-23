@@ -833,3 +833,14 @@ window.huddle = Object.assign(window.huddle || {}, { desktop: true });
         None
     }
 }
+
+/// The CSS `clip-path` that cuts `hole` (rounded, window points) out of a page box laid at
+/// `(x, y, w, h)`, so something of the app's drawn there shows through; empty for no hole.
+pub fn hole_clip((x, y, w, h): (f32, f32, f32, f32), (hx, hy, hw, hh): (f32, f32, f32, f32)) -> String {
+    if hw <= 0. {
+        return String::new();
+    }
+    let (l, t, r) = (hx - x, hy - y, 14f32.min(hh / 2.));
+    let (right, bottom) = (l + hw, t + hh);
+    format!("path(evenodd, 'M0 0H{w}V{h}H0Z M{} {t}H{}A{r} {r} 0 0 1 {right} {}V{}A{r} {r} 0 0 1 {} {bottom}H{}A{r} {r} 0 0 1 {l} {}V{}A{r} {r} 0 0 1 {} {t}Z')", l + r, right - r, t + r, bottom - r, right - r, l + r, bottom - r, t + r, l + r)
+}

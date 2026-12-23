@@ -276,10 +276,8 @@ impl Shell {
     }
 
     /// After drawing: the page made (it needs the window) and placed, or let go when the room closes.
-    pub(super) fn place_living_room(&mut self, window: &mut Window) {
+    pub(super) fn place_living_room(&mut self, window: &mut Window, banner: Option<(f32, f32, f32, f32)>) {
         let spot = self.living_room_frame.take();
-        // The guest banner lies over the room, as on the web: the view leaves a hole for it.
-        let banner = self.guest_bar_frame.take();
         if !self.living_room_showing() {
             if self.living_room.view.take().is_some() {
                 self.living_room.ready = false;
@@ -307,14 +305,7 @@ impl Shell {
                 let rect = format!("{x}|{y}|{w}|{h}|{hx}|{hy}|{hw}|{hh}");
                 if self.living_room.ready && self.living_room.rect.as_deref() != Some(rect.as_str()) {
                     view.eval(&format!("window.__setRect({x}, {y}, {w}, {h})"));
-                    // The stage box minus the banner's rounded box, in the box's own coordinates.
-                    let clip = if hw > 0. {
-                        let (l, t, r) = (hx - x, hy - y, 14f32.min(hh / 2.));
-                        let (right, bottom) = (l + hw, t + hh);
-                        format!("path(evenodd, 'M0 0H{w}V{h}H0Z M{} {t}H{}A{r} {r} 0 0 1 {right} {}V{}A{r} {r} 0 0 1 {} {bottom}H{}A{r} {r} 0 0 1 {l} {}V{}A{r} {r} 0 0 1 {} {t}Z')", l + r, right - r, t + r, bottom - r, right - r, l + r, bottom - r, t + r, l + r)
-                    } else {
-                        String::new()
-                    };
+                    let clip = crate::webview::hole_clip((x, y, w, h), (hx, hy, hw, hh));
                     view.eval(&format!("document.getElementById('root').style.clipPath = \"{clip}\""));
                     self.living_room.rect = Some(rect);
                 }
