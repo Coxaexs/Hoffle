@@ -1024,6 +1024,8 @@ impl Shell {
                 // Without the permission the release is never heard once another app is in front, so a
                 // held whisper ends here (use-voice.ts ends it on the window's blur).
                 subs.push(cx.observe_window_activation(window, |this, window, cx| {
+                    // Input Monitoring may have been given meanwhile.
+                    crate::desktop::retry_key_monitor();
                     if !window.is_window_active() && this.extras.whisper.is_held() && !crate::desktop::ptt_access() {
                         this.whisper_key(false, cx);
                     }

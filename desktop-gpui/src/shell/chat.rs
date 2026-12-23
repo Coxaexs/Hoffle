@@ -257,12 +257,29 @@ impl Shell {
         });
         let (mut name, mut topic) = (name, topic);
         if let Some((heading, _)) = split {
-            name = if heading < 18. { String::new() } else { ui::fit_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16., px(heading)) };
-            let left = heading - f32::from(ui::text_width_in(window, DISPLAY_FONT, &name, FontWeight::SEMIBOLD, 16.)) - 14.;
-            topic = if topic.is_empty() || left < 24. { String::new() } else { ui::fit(window, &topic, FontWeight(450.), 13., px(left)) };
+            // Cut with "…" as the theme draws them (its title face and size, uppercase rules), so
+            // the name keeps its room and the topic takes what is left (`.channel-heading span`).
+            let rules = crate::theme::text_rules();
+            let face = rules.title_font.unwrap_or(DISPLAY_FONT);
+            let size = crate::theme::title_size(false).unwrap_or(16.);
+            // `style_title` pads doodle's highlighter 4px a side.
+            let pad = if crate::theme::doodle() { 8. } else { 0. };
+            if rules.title_upper {
+                name = crate::i18n::Upper::upper(&name);
+            }
+            name = if heading < 18. { String::new() } else { ui::fit_in(window, face, &name, FontWeight::SEMIBOLD, size, px(heading - pad)) };
+            let left = heading - f32::from(ui::text_width_in(window, face, &name, FontWeight::SEMIBOLD, size)) - pad - 14.;
+            let (up, font, _) = crate::theme::topic_rules();
+            if up {
+                topic = crate::i18n::Upper::upper(&topic);
+            }
+            let font = font.unwrap_or_else(crate::theme::ui_font);
+            topic = if topic.is_empty() || left < 24. { String::new() } else { ui::fit_in(window, font, &topic, FontWeight(450.), 13., px(left)) };
         }
 
-        let mut right = div().flex_1().min_w_0().flex().items_center().justify_end().gap(px(3.)).when(split.is_some(), |d| d.flex_none()).children(self.render_stage_controls(cx));
+        // Shared out by header_split, the actions are as wide as their buttons (`flex_1` would leave
+        // them a zero basis, and they would spill left over the topic).
+        let mut right = div().flex().items_center().justify_end().gap(px(3.)).when(split.is_none(), |d| d.flex_1().min_w_0()).when(split.is_some(), |d| d.flex_none()).children(self.render_stage_controls(cx));
         right = right.children(self.render_widget_area("header", window, cx));
         if dock {
             right = right.child(self.render_tabletop_dock_button(cx));
@@ -561,7 +578,7 @@ impl Shell {
                         .child(div().flex_none().w(px(text_w + 1.5)).text_center().when(over <= 0., |d| d.whitespace_nowrap()).child(label))
                 })
         };
-        let mut right = div().flex_1().min_w_0().flex().items_center().justify_end().gap(px(3.)).when(split.is_some(), |d| d.flex_none());
+        let mut right = div().flex().items_center().justify_end().gap(px(3.)).when(split.is_none(), |d| d.flex_1().min_w_0()).when(split.is_some(), |d| d.flex_none());
         right = right.when(!mine, |right| right.child({
 
                 let (pinned, pin_channel) = (dm.pinned, dm.channel_id.clone());

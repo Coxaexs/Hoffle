@@ -1377,11 +1377,13 @@ pub(super) fn dev_clicks(window: &Window, cx: &mut Context<Shell>) {
                     continue;
                 }
                 // A covered window draws nothing new: come to the front first.
-                cx.update(|window, cx| {
-                    cx.activate(true);
-                    window.activate_window();
-                })
-                .ok();
+                if std::env::var_os("HOFFLE_DEV_NO_FOCUS").is_none() {
+                    cx.update(|window, cx| {
+                        cx.activate(true);
+                        window.activate_window();
+                    })
+                    .ok();
+                }
                 cx.background_executor().timer(std::time::Duration::from_millis(300)).await;
                 eprintln!("dev click {step}");
                 send(5);

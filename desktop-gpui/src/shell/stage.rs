@@ -979,14 +979,16 @@ impl Shell {
         // The ear: hold to whisper to this person (whisper.rs).
         let ear = (!me && !person.bot && self.call.is_some()).then(|| self.whisper_ear(&person.connection_id, cx));
         let whispers_me = self.whispered_by(&person.connection_id);
-        // What the name pill leaves for the name inside the tile; a longer one ends in "…".
+        // What the name pill leaves for the name inside the tile; a longer one wraps onto more lines,
+        // with no limit, as the web's figcaption does.
         let timer = ui::text_width(window, &super::sidebar::duration(elapsed), FontWeight::SEMIBOLD, 11.);
         let icon = if person.muted || person.deafened { 20. } else { 0. };
         let room = (px(w - 20. - 22. - 8. - icon - if ear.is_some() { 42. } else { 0. } - if whispers_me { 130. } else { 0. }) - timer).max(px(40.));
-        let name = match &style {
-            Some(style) => crate::names::fit_styled(&name, style, 13., FontWeight::SEMIBOLD, room, window),
-            None => ui::fit(window, &name, FontWeight::SEMIBOLD, 13., room),
-        };
+        let name = div().flex().flex_col().children(
+            crate::names::wrap_name(&name, style.as_ref(), 13., FontWeight::SEMIBOLD, room, window)
+                .iter()
+                .map(|line| div().h(px(19.5)).flex().items_center().whitespace_nowrap().child(crate::names::styled_name(line, style.as_ref(), 13., FontWeight::SEMIBOLD, Theme::ink().into(), window, cx))),
+        );
         let tile = div()
             .id(SharedString::from(format!("tile-{}", person.connection_id)))
             .on_mouse_down(gpui::MouseButton::Right, {
@@ -1034,7 +1036,7 @@ impl Shell {
                         .line_height(px(19.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(Theme::ink())
-                        .child(crate::names::styled_name(&name, style.as_ref(), 13., FontWeight::SEMIBOLD, Theme::ink().into(), window, cx))
+                        .child(name)
                         .when(person.muted || person.deafened, |d| {
                             d.child(ui::icon(if person.deafened { "headphone-off" } else { "mic-off" }, 12., Theme::badge()))
                         })

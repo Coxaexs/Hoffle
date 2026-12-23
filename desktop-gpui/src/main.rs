@@ -277,6 +277,9 @@ fn main() {
             .and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))))
             .unwrap_or((1180., 760.));
         let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
+        // HOFFLE_DEV_NO_FOCUS (visible test runs): show the window without becoming the active app,
+        // so that what is typed at the Mac never lands in a test.
+        let quiet = std::env::var_os("HOFFLE_DEV_NO_FOCUS").is_some();
         let window = cx
             .open_window(
                 WindowOptions {
@@ -290,7 +293,7 @@ fn main() {
                     app_id: Some("online.hoffle.gpui".into()),
                     // Test runs (GPUI_SNAPSHOT) render offscreen for screenshots: keep them off the screen.
                     show: std::env::var_os("GPUI_SNAPSHOT").is_none(),
-                    focus: std::env::var_os("GPUI_SNAPSHOT").is_none(),
+                    focus: std::env::var_os("GPUI_SNAPSHOT").is_none() && !quiet,
                     ..Default::default()
                 },
                 |window, cx| cx.new(|cx| Root::new(window, cx)),
@@ -298,9 +301,28 @@ fn main() {
             .unwrap();
         window
             .update(cx, |_, window, cx| {
+                // A quiet test run sits on top without being the active app (a covered window draws
+                // nothing new) and lets the mouse through to whatever the person at the Mac is using.
+                #[cfg(target_os = "macos")]
+                if quiet {
+                    use objc::{msg_send, runtime::{Object, YES}, sel, sel_impl};
+                    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                    if let Ok(handle) = HasWindowHandle::window_handle(window)
+                        && let RawWindowHandle::AppKit(handle) = handle.as_raw()
+                    {
+                        unsafe {
+                            let view = handle.ns_view.as_ptr() as *mut Object;
+                            let ns_window: *mut Object = msg_send![view, window];
+                            let _: () = msg_send![ns_window, setIgnoresMouseEvents: YES];
+                            let _: () = msg_send![ns_window, orderFrontRegardless];
+                        }
+                    }
+                }
                 // Test runs (screenshots) open without taking focus from whatever is in front.
                 if std::env::var_os("GPUI_SNAPSHOT").is_none() {
-                    cx.activate(true);
+                    if !quiet {
+                        cx.activate(true);
+                    }
                     // As the Electron shell: closing the window keeps Hoffle running behind its
                     // menu-bar item; Quit (Cmd-Q or the item) really quits.
                     window.on_window_should_close(cx, |_, cx| {

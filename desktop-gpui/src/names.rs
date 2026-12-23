@@ -140,19 +140,55 @@ impl NameStyle {
     }
 }
 
+/// The face styled_name() draws a name in: family, weight, size and the letter-spacing per letter.
+fn face(style: Option<&NameStyle>, size: f32, weight: FontWeight) -> (&'static str, FontWeight, f32, f32) {
+    match style.and_then(|s| s.font.map(|f| (s, f))) {
+        Some((s, f)) => {
+            let family = f.family.unwrap();
+            // Only the painted effects apply letter-spacing (styled_name).
+            let tracking = if matches!(s.effect, None | Some("solid")) { 0. } else { f.tracking * size * f.scale };
+            (if fonts::is_ready(family) { family } else { crate::theme::ui_font() }, FontWeight(f.weight as f32), size * f.scale, tracking)
+        }
+        None => (crate::theme::ui_font(), weight, size, 0.),
+    }
+}
+
 /// ui::fit() for a styled name: cut to `max_width` with "…", measured in the face and size
 /// styled_name() will draw it in.
 pub fn fit_styled(text: &str, style: &NameStyle, size: f32, weight: FontWeight, max_width: gpui::Pixels, window: &Window) -> String {
-    let (family, weight, size, tracking) = match style.font {
-        Some(f) => {
-            let family = f.family.unwrap();
-            (if fonts::is_ready(family) { family } else { crate::theme::ui_font() }, FontWeight(f.weight as f32), size * f.scale, f.tracking)
+    let (family, weight, size, tracking) = face(Some(style), size, weight);
+    crate::ui::fit_in(window, family, text, weight, size, max_width - px(tracking * text.chars().count() as f32))
+}
+
+/// A name broken into lines of at most `max_width`, between words as CSS wraps it; a word too long
+/// for a line of its own is broken between letters so it stays inside its box. Painted names are
+/// one picture per line, so the lines are cut here.
+pub fn wrap_name(text: &str, style: Option<&NameStyle>, size: f32, weight: FontWeight, max_width: gpui::Pixels, window: &Window) -> Vec<String> {
+    let (family, weight, size, tracking) = face(style, size, weight);
+    let fits = |s: &str| px(advance(window, s, family, weight, size) + tracking * s.chars().count() as f32) <= max_width;
+    let mut lines: Vec<String> = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let joined = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+        if fits(&joined) {
+            line = joined;
+            continue;
         }
-        None => (crate::theme::ui_font(), weight, size, 0.),
-    };
-    // Only the painted effects apply letter-spacing (styled_name).
-    let spacing = if matches!(style.effect, None | Some("solid")) { 0. } else { tracking * size * text.chars().count() as f32 };
-    crate::ui::fit_in(window, family, text, weight, size, max_width - px(spacing))
+        if !line.is_empty() {
+            lines.push(std::mem::take(&mut line));
+        }
+        for letter in word.chars() {
+            line.push(letter);
+            if line.chars().count() > 1 && !fits(&line) {
+                line.pop();
+                lines.push(std::mem::replace(&mut line, letter.to_string()));
+            }
+        }
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// A name in the face and colours its owner picked. `size` and `weight` are where it sits (author

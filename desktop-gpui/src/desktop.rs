@@ -25,7 +25,9 @@ mod mac {
     use objc::declare::ClassDecl;
     use objc::runtime::{Class, Object, Sel};
     use objc::{class, msg_send, sel, sel_impl};
+    use std::ffi::c_void;
     use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     static SENDER: OnceLock<smol::channel::Sender<TrayAction>> = OnceLock::new();
 
@@ -215,8 +217,8 @@ mod mac {
     }
 
     // --- Global push-to-talk (main.js's uiohook keyboard hook) ---------------------------------
-    // While another app is in front, an NSEvent global monitor hears the key go down and up. macOS
-    // only lets it hear keys with Accessibility permission; without it, push to talk works while
+    // While another app is in front, a listen-only event tap hears the key go down and up. macOS
+    // only lets it hear keys with Input Monitoring permission; without it, push to talk works while
     // Hoffle is in front, as in the desktop app without its hook.
     static PTT_CODE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
     static PTT_HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -273,40 +275,125 @@ mod mac {
         }
     }
 
-    fn ensure_key_monitor() {
-        crate::objc_guard::run("desktop.rs ensure_key_monitor", move || {
-        use std::sync::atomic::Ordering;
-        static MONITOR: OnceLock<()> = OnceLock::new();
-        MONITOR.get_or_init(|| unsafe {
-            let handler = block::ConcreteBlock::new(|event: id| {
-                let key: u16 = msg_send![event, keyCode];
-                let kind: u64 = msg_send![event, type];
-                // NSEventTypeKeyDown 10, NSEventTypeKeyUp 11
-                let down = kind == 10;
-                let (ptt, whisper) = (PTT_CODE.load(Ordering::Relaxed), WHISPER_CODE.load(Ordering::Relaxed));
-                if ptt >= 0 && key as i32 == ptt {
-                    if PTT_HELD.swap(down, Ordering::Relaxed) != down {
-                        if let Some(s) = SENDER.get() {
-                            let _ = s.try_send(TrayAction::Ptt(down));
-                        }
-                    }
-                // A release is passed on even if the press was in our own window (never seen here), or
-                // letting go in another app would leave the whisper held.
-                } else if whisper >= 0 && key as i32 == whisper && (WHISPER_HELD.swap(down, Ordering::Relaxed) != down || !down) {
-                    if let Some(s) = SENDER.get() {
-                        let _ = s.try_send(TrayAction::Whisper(down));
-                    }
+    // A listen-only CGEventTap, which Input Monitoring is enough for (an NSEvent global monitor
+    // wants Accessibility for keys). Values from CoreGraphics/CGEventTypes.h.
+    const SESSION_TAP: u32 = 1; // kCGSessionEventTap
+    const TAIL_APPEND: u32 = 1; // kCGTailAppendEventTap
+    const LISTEN_ONLY: u32 = 1; // kCGEventTapOptionListenOnly
+    const KEY_DOWN: u32 = 10;
+    const KEY_UP: u32 = 11;
+    const DISABLED_BY_TIMEOUT: u32 = 0xFFFF_FFFE;
+    const DISABLED_BY_USER_INPUT: u32 = 0xFFFF_FFFF;
+    const KEYCODE_FIELD: u32 = 9; // kCGKeyboardEventKeycode
+
+    type TapCallback = extern "C" fn(proxy: *mut c_void, kind: u32, event: *mut c_void, user: *mut c_void) -> *mut c_void;
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventTapCreate(tap: u32, place: u32, options: u32, mask: u64, callback: TapCallback, user: *mut c_void) -> *mut c_void;
+        fn CGEventTapEnable(tap: *mut c_void, enable: bool);
+        fn CGEventGetIntegerValueField(event: *mut c_void, field: u32) -> i64;
+    }
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        static kCFRunLoopCommonModes: *const c_void;
+        fn CFMachPortCreateRunLoopSource(allocator: *const c_void, port: *mut c_void, order: isize) -> *mut c_void;
+        fn CFRunLoopGetMain() -> *mut c_void;
+        fn CFRunLoopAddSource(run_loop: *mut c_void, source: *mut c_void, mode: *const c_void);
+    }
+
+    /// The tap's CFMachPort, 0 until one could be made.
+    static TAP: AtomicUsize = AtomicUsize::new(0);
+
+    extern "C" fn key_event(_: *mut c_void, kind: u32, event: *mut c_void, _: *mut c_void) -> *mut c_void {
+        crate::objc_guard::run("desktop.rs key_event", move || {
+            let send = |action| {
+                if let Some(s) = SENDER.get() {
+                    let _ = s.try_send(action);
                 }
-            })
-            .copy();
-            let mask: u64 = (1 << 10) | (1 << 11);
-            let monitor: id = msg_send![class!(NSEvent), addGlobalMonitorForEventsMatchingMask: mask handler: &*handler];
-            if monitor != nil {
-                let _: id = msg_send![monitor, retain];
+            };
+            if kind == DISABLED_BY_TIMEOUT || kind == DISABLED_BY_USER_INPUT {
+                // A release may have gone by while it was off: nothing stays held.
+                if PTT_HELD.swap(false, Ordering::Relaxed) {
+                    send(TrayAction::Ptt(false));
+                }
+                if WHISPER_HELD.swap(false, Ordering::Relaxed) {
+                    send(TrayAction::Whisper(false));
+                }
+                let tap = TAP.load(Ordering::Relaxed);
+                if tap != 0 {
+                    // SAFETY: the port made below, never released.
+                    unsafe { CGEventTapEnable(tap as *mut c_void, true) };
+                }
+                return;
             }
-            std::mem::forget(handler);
+            if kind != KEY_DOWN && kind != KEY_UP {
+                return;
+            }
+            // SAFETY: a key event, alive for this call.
+            let key = unsafe { CGEventGetIntegerValueField(event, KEYCODE_FIELD) } as i32;
+            let down = kind == KEY_DOWN;
+            let (ptt, whisper) = (PTT_CODE.load(Ordering::Relaxed), WHISPER_CODE.load(Ordering::Relaxed));
+            let held = if ptt >= 0 && key == ptt {
+                &PTT_HELD
+            } else if whisper >= 0 && key == whisper {
+                &WHISPER_HELD
+            } else {
+                return;
+            };
+            // The tap hears our own window's keys too, and those are the window's handlers' (they
+            // know a letter typed in a box). Only the release of a key pressed elsewhere is ours.
+            if app_active() && (down || !held.load(Ordering::Relaxed)) {
+                return;
+            }
+            let changed = held.swap(down, Ordering::Relaxed) != down;
+            if ptt >= 0 && key == ptt {
+                if changed {
+                    send(TrayAction::Ptt(down));
+                }
+            // A release is passed on even if the press was in our own window (never held here), or
+            // letting go in another app would leave the whisper held.
+            } else if changed || !down {
+                send(TrayAction::Whisper(down));
+            }
         });
-    }).unwrap_or_default()
+        event
+    }
+
+    /// Makes the tap once. Without access nothing is made, so a later call can: the next key set,
+    /// or the window coming to the front or leaving it after the permission was given.
+    fn ensure_key_monitor() {
+        if TAP.load(Ordering::Relaxed) != 0 || !ptt_access() {
+            return;
+        }
+        crate::objc_guard::run("desktop.rs ensure_key_monitor", move || {
+            // SAFETY: plain CoreGraphics / CoreFoundation calls; the port and source are kept for
+            // the life of the process.
+            unsafe {
+                let mask = (1u64 << KEY_DOWN) | (1u64 << KEY_UP);
+                let tap = CGEventTapCreate(SESSION_TAP, TAIL_APPEND, LISTEN_ONLY, mask, key_event, std::ptr::null_mut());
+                if tap.is_null() {
+                    crate::trace("key tap: refused".to_string());
+                    return;
+                }
+                let source = CFMachPortCreateRunLoopSource(std::ptr::null(), tap, 0);
+                if source.is_null() {
+                    return;
+                }
+                CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
+                CGEventTapEnable(tap, true);
+                TAP.store(tap as usize, Ordering::Relaxed);
+                crate::trace("key tap: listening".to_string());
+            }
+        });
+    }
+
+    /// Tries the tap again if a key is wanted and there is none yet.
+    pub fn retry_key_monitor() {
+        if PTT_CODE.load(Ordering::Relaxed) >= 0 || WHISPER_CODE.load(Ordering::Relaxed) >= 0 {
+            ensure_key_monitor();
+        }
     }
 
     /// "ctrl-shift-m" → (virtual key code, Carbon modifiers), refusing what main.js refuses: no
@@ -349,13 +436,15 @@ mod mac {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{app_active, ptt_access, status_item, set_badge, set_mute_hotkey, set_ptt_key, set_whisper_key};
+pub use mac::{app_active, ptt_access, status_item, set_badge, retry_key_monitor, set_mute_hotkey, set_ptt_key, set_whisper_key};
 #[cfg(not(target_os = "macos"))]
 pub fn set_mute_hotkey(_: &str) {}
 #[cfg(not(target_os = "macos"))]
 pub fn set_ptt_key(_: Option<&str>) {}
 #[cfg(not(target_os = "macos"))]
 pub fn set_whisper_key(_: Option<&str>) {}
+#[cfg(not(target_os = "macos"))]
+pub fn retry_key_monitor() {}
 #[cfg(not(target_os = "macos"))]
 pub fn ptt_access() -> bool {
     true
