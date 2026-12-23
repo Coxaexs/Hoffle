@@ -441,10 +441,20 @@ impl gpui::Render for Shell {
             }
             self.refresh_placeholder(cx);
         }
-        // Typing goes to the composer unless something else has focus.
-        if window.focused(cx).is_none() {
-            window.focus(&self.composer.focus_handle(cx));
+        // Typing goes to the composer unless something else has focus. Behind the voice stage or the
+        // server directory it is out of sight, so the window itself holds the keyboard there (a hidden
+        // box would take what is typed, and block the whisper key).
+        let covered = self.stage.is_some() || self.directory.is_some();
+        let composer = self.composer.focus_handle(cx);
+        let focused = window.focused(cx);
+        if covered {
+            if focused.as_ref().is_none_or(|f| *f == composer) {
+                window.focus(&self.focus);
+            }
+        } else if focused.as_ref().is_none_or(|f| self.composer_covered && *f == self.focus) {
+            window.focus(&composer);
         }
+        self.composer_covered = covered;
         // Development: HOFFLE_DEV_EDIT=1 opens the editor on your own last message once it is loaded.
         if std::env::var_os("HOFFLE_DEV_EDIT").is_some() && !self.dev_edit_done {
             let own = self.channel_id.as_ref().and_then(|c| self.messages.get(c)).and_then(|l| {
@@ -1328,6 +1338,9 @@ impl gpui::Render for Shell {
                     cx.notify();
                 }
             }))
+            // Where the keyboard rests when no box is in sight; nothing to click, so it never takes
+            // focus by itself.
+            .child(div().absolute().size_0().track_focus(&self.focus))
             // The menu-bar item's Toggle Mute (desktop.rs).
             .on_action(cx.listener(|this, _: &crate::TrayToggleMute, _, cx| this.toggle_mute(cx)))
             .on_action(cx.listener(|this, _: &crate::TrayPttDown, _, cx| this.set_ptt_held(true, cx)))
@@ -1459,7 +1472,7 @@ impl gpui::Render for Shell {
                     return;
                 }
                 // `?` outside a text box toggles the shortcuts too (use-shell-voice.ts).
-                if k.key_char.as_deref() == Some("?") && !k.modifiers.control && !k.modifiers.platform && window.focused(cx).is_none() {
+                if k.key_char.as_deref() == Some("?") && !k.modifiers.control && !k.modifiers.platform && !this.typing_in_box(window, cx) {
                     this.toggle_shortcuts(cx);
                     cx.stop_propagation();
                     return;

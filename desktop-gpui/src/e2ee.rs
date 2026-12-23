@@ -275,7 +275,7 @@ fn backup_cipher(secret: &str, salt: &[u8], iterations: u32) -> Result<Aes256Gcm
 pub fn encrypt_backup(identity: &Identity, passphrase: &str, mode: &str) -> Result<Backup> {
     let secret = if mode == "password" { passphrase.to_string() } else { passphrase.trim().to_string() };
     if if mode == "password" { secret.is_empty() } else { secret.chars().count() < 6 } {
-        return Err(anyhow!("Recovery PIN or passphrase must be at least 6 characters."));
+        return Err(anyhow!(crate::i18n::t("header.e2eeBackupTooShort")));
     }
     let salt: [u8; 16] = random();
     let iv: [u8; 12] = random();
@@ -490,11 +490,11 @@ pub fn encrypt_for_dm(client: &crate::api::Client, channel: &str, plaintext: &st
             with(|s| s.not_dm.insert(channel.to_string()));
             return Ok(plain);
         }
-        Err(_) => return Err("Could not check this conversation's encryption. Message not sent.".into()),
+        Err(_) => return Err(crate::i18n::t("e2ee.sendCheckFailed")),
     };
     if !bundle.ready {
         // One forced refresh in case the other user just came online.
-        bundle = fetch_bundle(client, channel, true).map_err(|_| "Could not check this conversation's encryption. Message not sent.".to_string())?;
+        bundle = fetch_bundle(client, channel, true).map_err(|_| crate::i18n::t("e2ee.sendCheckFailed"))?;
     }
     if !bundle.ready {
         return Ok(plain);
@@ -545,7 +545,7 @@ pub fn decrypt_in_place(message: &mut crate::model::Message) {
         && is_encrypted(&reply.text)
     {
         let (text, state) = decrypt_text(&channel, &reply.text);
-        reply.text = if state == Decrypted::Decrypted { text.chars().take(120).collect() } else { FALLBACK_TEXT.to_string() };
+        reply.text = if state == Decrypted::Decrypted { text.chars().take(120).collect() } else { crate::i18n::t("e2ee.fallbackText") };
     }
 }
 
@@ -554,7 +554,7 @@ pub fn fill_reply_previews(messages: &mut [crate::model::Message]) {
     let parents: HashMap<String, String> = messages.iter().filter(|m| m.e2ee.as_deref() == Some("decrypted")).map(|m| (m.id.clone(), m.text.clone())).collect();
     for message in messages.iter_mut() {
         if let (Some(parent), Some(preview)) = (message.reply_to.as_ref().and_then(|id| parents.get(id)), message.reply_preview.as_mut())
-            && preview.text == FALLBACK_TEXT
+            && preview.text == crate::i18n::t("e2ee.fallbackText")
         {
             preview.text = parent.chars().take(120).collect();
         }
@@ -595,7 +595,7 @@ pub fn backup_status(client: &crate::api::Client) -> BackupStatus {
 
 /// createKeyBackup(): this device's key under `passphrase`, saved on the server.
 pub fn create_backup(client: &crate::api::Client, passphrase: &str, mode: &str) -> Result<()> {
-    let identity = with(|s| s.identity.clone()).ok_or_else(|| anyhow!("Encryption is not available on this device."))?;
+    let identity = with(|s| s.identity.clone()).ok_or_else(|| anyhow!(crate::i18n::t("e2ee.unavailable")))?;
     let backup = encrypt_backup(&identity, passphrase, mode)?;
     client.settings_post("/api/e2ee/backup", json!({ "keyId": identity.key_id, "backup": backup }))?;
     Ok(())
@@ -604,8 +604,8 @@ pub fn create_backup(client: &crate::api::Client, passphrase: &str, mode: &str) 
 /// restoreKeyBackup(): the backed-up key becomes this device's, the old one kept so no message is lost.
 pub fn restore_backup(client: &crate::api::Client, passphrase: &str) -> Result<(), String> {
     let status = backup_status(client);
-    let Some(backup) = status.backup.filter(|_| status.has_backup) else { return Err("No encrypted backup found.".into()) };
-    let Some(restored) = decrypt_backup(&backup, passphrase) else { return Err("Wrong recovery passphrase or code.".into()) };
+    let Some(backup) = status.backup.filter(|_| status.has_backup) else { return Err(crate::i18n::t("e2ee.noBackup")) };
+    let Some(restored) = decrypt_backup(&backup, passphrase) else { return Err(crate::i18n::t("e2ee.wrongCode")) };
     let next = with(|s| {
         let current = s.identity.clone();
         let mut extras: Vec<Identity> = Vec::new();

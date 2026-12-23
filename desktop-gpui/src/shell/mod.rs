@@ -326,6 +326,8 @@ pub struct Shell {
     tips_seen: usize,
     /// The interface last drawn, so switching to Simple can close the member list once.
     was_simple: bool,
+    /// The message box was behind the stage or the directory on the last frame.
+    composer_covered: bool,
     /// Each server's custom emoji.
     emojis: HashMap<String, Vec<model::Emoji>>,
     /// The message the composer is answering: (id, author shown).
@@ -821,6 +823,7 @@ impl Shell {
             tuned_screens: HashSet::new(),
             tips_seen: simple::load_tips_seen(),
             was_simple: false,
+            composer_covered: false,
             emojis: HashMap::new(),
             reply_to: None,
             home: false,

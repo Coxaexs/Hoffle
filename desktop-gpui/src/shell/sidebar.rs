@@ -729,8 +729,10 @@ impl Shell {
                 let mut shown = if me { crate::i18n::t("chat.overlay.you") } else { person.name().to_string() };
                 let mut suffix = speaking.then(|| t("chat.renderer.speakingSuffix").to_string());
                 if style.is_none() {
+                    // Plain text is its own shrinking item: wrapped or padded, gpui clips it without the "…".
                     shown.push_str(&suffix.take().unwrap_or_default());
-                }
+                    div().min_w_0().truncate().child(shown).into_any_element()
+                } else {
                 div()
                     .min_w_0()
                     .flex()
@@ -748,6 +750,8 @@ impl Shell {
                             .child(crate::names::styled_name(&shown, style.as_ref(), 12., FontWeight::SEMIBOLD, if speaking { Theme::ink().into() } else { Theme::quiet().into() }, window, cx)),
                     )
                     .children(suffix.map(|s| div().flex_none().child(s)))
+                    .into_any_element()
+                }
             })
             .child(
                 div()
