@@ -13,3 +13,14 @@ the hook change them in place and forwards. `extern "C" hoffle_set_capture_hook(
 It runs before libwebrtc's echo canceller and noise suppression (inside the transport), so effects and delay
 reduce echo cancellation: use headphones with them. Not ported from the web chain: the singing voice's autotune,
 and formant-preserving pitch shifting (the shifter here moves formants too).
+
+## Pan mixer (voice placement)
+
+`webrtc-sys` `pan_mixer.h/.cpp` (built from `build.rs`): `CreatePanMixer()` wraps libwebrtc's `AudioMixerImpl` and is
+set as `audio_mixer` in `peer_connection_factory.cpp`. Each remote audio source is wrapped; when a pan is set for
+its SSRC the source's frame is made stereo with the Web Audio StereoPannerNode equal-power law (mono in:
+L = cos(x·π/2), R = sin(x·π/2), x = (pan + 1) / 2), the pan gliding with a 60 ms time constant like the web's
+setTargetAtTime. Panning before the mix means the echo canceller's reference holds the panned sound. Without a
+pan a source is untouched. `extern "C"`: `hoffle_set_pan(ssrc, pan)` (NaN clears), `hoffle_clear_pans()`,
+`hoffle_mix_probe(&left, &right)` (the last mix's channel count and per-side RMS, for tests). `src/voice.rs`
+finds each remote track's SSRC from its inbound-rtp stats and sends the pans from the living room and the table.
