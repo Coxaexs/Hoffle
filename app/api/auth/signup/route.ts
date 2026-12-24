@@ -15,6 +15,8 @@ import { ensureSchema } from "@/lib/schema";
 import { bindings } from "@/lib/storage";
 import { checkRateLimit, clientIp, RateLimitError } from "@/lib/rate-limit";
 import {
+  bootstrapCodeAccepted,
+  FIRST_ACCOUNT_GUARD,
   getSignupSettings,
   OPEN_SIGNUPS_PER_ADDRESS_PER_DAY,
   signupAddressHash,
@@ -101,8 +103,7 @@ export async function POST(request: Request) {
 
   // Huddle is on the public internet, so the very first signup can be gated
   // too: set BOOTSTRAP_CODE and nobody can claim the place before you do.
-  const bootstrapCode = bindings().BOOTSTRAP_CODE?.trim().toUpperCase();
-  if (isFirstUser && bootstrapCode && inviteCode !== bootstrapCode) {
+  if (isFirstUser && !bootstrapCodeAccepted(inviteCode)) {
     return Response.json(
       { error: "This Hoffle is waiting for its owner's setup code." },
       { status: 403 },
@@ -241,7 +242,8 @@ export async function POST(request: Request) {
       .prepare(
         `INSERT OR IGNORE INTO users
            (id, username, username_lower, display_name, password_hash, email, avatar, color, is_admin, can_invite, created_at, last_seen_at, signup_source, signup_ip_hash, ui_mode)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE ${FIRST_ACCOUNT_GUARD}`,
       )
       .bind(
         user.id,
@@ -259,6 +261,7 @@ export async function POST(request: Request) {
         source,
         addressHash,
         user.ui_mode,
+        isFirstUser ? 1 : 0,
       )
       .run();
   } catch (error) {
@@ -266,6 +269,14 @@ export async function POST(request: Request) {
     throw error;
   }
   if (!inserted.meta.changes) {
+    // Two people set up a fresh install at once and the other one got it. This
+    // one is refused, not demoted: it never showed an invite code.
+    if (isFirstUser) {
+      return Response.json(
+        { error: "Someone else just set up this Hoffle. Ask them for an invite code." },
+        { status: 403 },
+      );
+    }
     // Someone took the username (or email) between the check above and this insert.
     await refundInvite();
     return Response.json({ error: "That username is taken." }, { status: 409 });

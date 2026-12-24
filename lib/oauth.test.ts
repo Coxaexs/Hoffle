@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { setBindings } from "@/lib/storage";
+import { bindings, setBindings } from "@/lib/storage";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 
@@ -234,5 +234,57 @@ describe("Google & Discord OAuth 2.0", () => {
       expect(autoLinked.user.id).toBe(firstResult.user.id);
       expect(autoLinked.isNewUser).toBe(false);
     }
+  });
+
+  describe("claiming a fresh install", () => {
+    const signIn = async (id: string, inviteCode: string | null = null) => {
+      const start = await startOAuthFlow(
+        db,
+        new Request("https://hoffle.online/hangout/api/auth/oauth/google"),
+        "google",
+        { mode: "signin", inviteCode },
+      );
+      if ("error" in start) throw new Error(start.error);
+      const state = new URL(start.authorizeUrl).searchParams.get("state")!;
+      const google = (async (url: RequestInfo | URL) =>
+        String(url).includes("/token")
+          ? Response.json({ access_token: `tok-${id}` })
+          : Response.json({ sub: id, email: `${id}@example.com`, email_verified: true, name: id })) as unknown as typeof fetch;
+      return completeOAuthCallback(
+        db,
+        new Request("https://hoffle.online/hangout/api/auth/oauth/google/callback"),
+        "google",
+        `code-${id}`,
+        state,
+        google,
+      );
+    };
+    const count = async (where: string) =>
+      (await db.prepare(`SELECT COUNT(*) AS n FROM ${where}`).first<{ n: number }>())!.n;
+
+    it("makes one admin when several people sign in at the same moment", async () => {
+      const results = await Promise.all(["owner", "rival", "third"].map((id) => signIn(id)));
+      expect(results.filter((r) => r.kind === "signed_in")).toHaveLength(1);
+      expect(results.filter((r) => r.kind === "error")).toEqual([
+        { kind: "error", code: "invite_required" },
+        { kind: "error", code: "invite_required" },
+      ]);
+      expect(await count("users WHERE is_admin = 1 OR can_invite = 1")).toBe(1);
+      expect(await count("users")).toBe(1);
+      expect(await count("oauth_accounts")).toBe(1);
+    });
+
+    it("needs the setup code when one is set", async () => {
+      setBindings({ ...bindings(), BOOTSTRAP_CODE: "SETUP" });
+      try {
+        expect(await signIn("rival")).toEqual({ kind: "error", code: "invite_required" });
+        expect(await signIn("rival", "WRONG")).toEqual({ kind: "error", code: "invite_required" });
+        expect(await count("users")).toBe(0);
+        const owner = await signIn("owner", "setup");
+        expect(owner).toMatchObject({ kind: "signed_in", user: { is_admin: 1 } });
+      } finally {
+        setBindings({ ...bindings(), BOOTSTRAP_CODE: undefined });
+      }
+    });
   });
 });
