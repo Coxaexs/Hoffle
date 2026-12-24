@@ -1,0 +1,311 @@
+/* The voice changer: a grid of voices and the picked one's sliders
+   (app/components/voice-changer.tsx), in Settings and over a call. */
+
+.voice-changer {
+  display: grid;
+  gap: 10px;
+}
+
+.voice-changer-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.voice-changer-top small {
+  flex: 1 1 140px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.voice-hear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.voice-hear:hover {
+  border-color: var(--lavender);
+}
+
+.voice-hear.on {
+  border-color: transparent;
+  background: var(--lavender);
+  color: var(--on-accent, #fff);
+}
+
+.voice-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.voice-groups button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.voice-groups button:hover {
+  color: var(--ink);
+}
+
+.voice-groups button.on {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.voice-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+
+.voice-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.voice-tile:hover {
+  border-color: var(--lavender);
+}
+
+.voice-tile.on {
+  border-color: var(--lavender);
+  background: color-mix(in srgb, var(--lavender) 20%, var(--panel));
+}
+
+.voice-tile-face {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.voice-tile-name {
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.voice-tile:focus-visible,
+.voice-hear:focus-visible,
+.voice-groups button:focus-visible {
+  outline: 2px solid var(--lavender);
+  outline-offset: 1px;
+}
+
+.voice-knobs {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.voice-knobs-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voice-knobs-head strong {
+  display: block;
+  font-size: 13px;
+}
+
+.voice-knobs-head small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.voice-knobs-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.voice-knobs-head button:hover {
+  color: var(--ink);
+}
+
+.voice-knob {
+  display: grid;
+  gap: 2px;
+}
+
+.voice-knob > span,
+.voice-knob > small {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.voice-knob > span {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.voice-knob b {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-knob > small {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.voice-knob input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--lavender);
+}
+
+/* Over a call. */
+.voice-changer-popover {
+  position: absolute;
+  z-index: 100;
+  bottom: calc(100% + 8px);
+  left: 4px;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: min(72vh, 620px);
+  overflow: hidden;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+}
+
+/* Only the voices scroll: the picked one's sliders stay in sight under them. */
+.voice-changer-popover .voice-changer {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.voice-changer-popover .voice-tiles {
+  flex: 1 1 0;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  align-content: start;
+  gap: 4px;
+  min-height: 130px;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-y: auto;
+}
+
+.voice-changer-popover .voice-tile {
+  min-height: 58px;
+  padding: 6px 2px;
+}
+
+.voice-changer-popover .voice-tile-name {
+  font-size: 10px;
+}
+
+.voice-changer-popover .voice-knobs {
+  flex: 0 0 auto;
+  gap: 8px;
+  min-height: 0;
+  max-height: 60%;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.voice-changer-popover .voice-changer-top small {
+  flex-basis: 100%;
+}
+
+.voice-changer-popover .voice-groups {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.voice-changer-popover .voice-groups button {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+/* No room to say everything twice here: the names and numbers do. */
+.voice-changer-popover .voice-knob > small,
+.voice-changer-popover .voice-knobs-head small {
+  display: none;
+}
+
+.voice-changer-popover.on-stage {
+  top: 56px;
+  bottom: auto;
+  left: auto;
+  right: 16px;
+  height: min(60vh, 560px);
+  width: min(420px, calc(100% - 32px));
+}
+
+.voice-changer-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.voice-changer-title button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.voice-changer-title button:hover {
+  background: var(--line);
+  color: var(--ink);
+}

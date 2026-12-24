@@ -50,6 +50,15 @@ To add your own clips to a server, use **Server Settings → Soundboard**. Sound
 
 ![Soundboard](/help-media/img/v-ses-tahtasi.webp)
 
+## Voice changer
+
+In a call, press **Voice changer** in the voice bar at the bottom left, or open **Settings → Voice & Video → Voice changer**. There is a woman, a man, a kid, a god, a vampire, a zombie, a robot, a walkie-talkie and more. Everyone in the call hears the voice you pick.
+
+- **Hear yourself:** Talk, and you hear what others would. Wear headphones; in a call, nobody hears you until you stop.
+- **Sliders:** Each voice has its own, such as pitch, body size and echo. Hoffle remembers where you left them; **Reset** puts them back.
+- **Make your own:** Start from your own voice and add growl, breath, robot or distortion.
+- Pick **None** to go back to your own voice.
+
 ## Room views: grid, table, and map
 
 There are three views in the room's top bar:

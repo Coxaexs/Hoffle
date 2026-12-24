@@ -50,6 +50,15 @@ Sunucuya kendi seslerini eklemek için **Sunucu Ayarları → Ses Panosu** böl�
 
 ![Ses tahtası](/help-media/img/v-ses-tahtasi.webp)
 
+## Ses değiştirici
+
+Aramadayken sol alttaki ses çubuğunda **Ses değiştirici** düğmesine bas ya da **Ayarlar → Ses ve Görüntü → Ses değiştirici** bölümünü aç. Kadın, erkek, çocuk, tanrı, vampir, zombi, robot, telsiz ve daha fazlası var. Seçtiğin sesi aramadaki herkes duyar.
+
+- **Kendini dinle:** Konuştuğunda başkalarının ne duyacağını duyarsın. Kulaklık tak; aramadaysan bitirene kadar kimse seni duymaz.
+- **Ayarlar:** Her sesin altında perde, beden ve yankı gibi kaydırıcılar çıkar. Hoffle her ses için bıraktığın yeri hatırlar; **Sıfırla** ilk haline döndürür.
+- **Kendin yap:** Kendi sesinden başlayıp hırlama, nefes, robot ve bozulma ekleyerek bir ses kurarsın.
+- Kendi sesine dönmek için **Yok** seç.
+
 ## Oda görünümleri: ızgara, masa ve harita
 
 Odanın üst çubuğunda üç görünüm var:

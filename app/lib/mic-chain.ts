@@ -15,7 +15,8 @@
 
 import { basePath } from "./client";
 import { microphoneConstraints, savedDevice } from "./devices";
-import { buildVoiceEffect, camelotScale, CHARACTER_RACES, designCharacterVoice, type CharacterVoice, type VoiceEffect } from "./voice-effects";
+import { buildVoiceEffect, camelotScale, CHARACTER_RACES, designCharacterVoice, VOICE_EFFECT_IDS, type CharacterVoice, type VoiceEffect } from "./voice-effects";
+import { cleanTweak, type VoiceTweak } from "./voice-presets";
 
 export type SuppressionMode = "off" | "browser" | "rnnoise" | "voice";
 
@@ -39,6 +40,8 @@ export interface MicSettings {
   voiceEffect: VoiceEffect;
   /** The "character" effect's settings: your character's race fitted to your measured voice. */
   characterVoice?: CharacterVoice | null;
+  /** Where you left each voice's sliders, by voice; one missing is as designed. */
+  voiceTweaks?: Record<string, VoiceTweak>;
   /** Audio delay in milliseconds to sync microphone with stream or video (0 to 2000 ms). */
   delayMs?: number;
   /** The singing voice: snapped hard onto the note, or "natural" (vibrato and slides kept). */
@@ -122,6 +125,7 @@ const KEYS = {
   clarity: "huddle-mic-clarity",
   voiceEffect: "huddle-voice-effect",
   characterVoice: "huddle-character-voice",
+  voiceTweaks: "huddle-voice-tweaks",
   delayMs: "huddle-audio-delay",
   tuneStyle: "huddle-tune-style",
   karaokeLead: "huddle-karaoke-lead",
@@ -184,8 +188,9 @@ export function readMicSettings(): MicSettings {
     gate: store.getItem(KEYS.gate) !== "off",
     echoCancellation: store.getItem(KEYS.echoCancellation) !== "off",
     clarity: store.getItem(KEYS.clarity) !== "off",
-    voiceEffect: (["singer", "vampire", "gramophone", "character"] as const).find((id) => id === store.getItem(KEYS.voiceEffect)) || "none",
+    voiceEffect: VOICE_EFFECT_IDS.find((id) => id === store.getItem(KEYS.voiceEffect)) || "none",
     characterVoice: readCharacterVoice(store.getItem(KEYS.characterVoice)),
+    voiceTweaks: readVoiceTweaks(store.getItem(KEYS.voiceTweaks)),
     delayMs,
     tuneStyle: store.getItem(KEYS.tuneStyle) === "natural" ? "natural" : "hard",
     karaokeLead: store.getItem(KEYS.karaokeLead) !== "off",
@@ -203,6 +208,43 @@ function readCharacterVoice(raw: string | null): CharacterVoice | null {
     return designCharacterVoice(saved.race, measured);
   } catch {
     return null;
+  }
+}
+
+/** The saved sliders, with anything unknown or out of range left out. */
+function readVoiceTweaks(raw: string | null): Record<string, VoiceTweak> {
+  const tweaks: Record<string, VoiceTweak> = {};
+  if (!raw) return tweaks;
+  try {
+    const saved = JSON.parse(raw) as Record<string, unknown>;
+    for (const id of VOICE_EFFECT_IDS) {
+      const tweak = cleanTweak(saved?.[id]);
+      if (Object.keys(tweak).length) tweaks[id] = tweak;
+    }
+  } catch {
+    // Nothing worth keeping.
+  }
+  return tweaks;
+}
+
+/**
+ * The middle of your voice (Hz), as the voice changer last heard it. Kept so
+ * the next call starts from it rather than sliding there over the first words.
+ */
+const VOICE_HZ_KEY = "huddle-voice-hz";
+function readVoiceHz(): number {
+  try {
+    const hz = Number(window.localStorage.getItem(VOICE_HZ_KEY));
+    return hz >= 60 && hz <= 400 ? hz : 0;
+  } catch {
+    return 0;
+  }
+}
+function saveVoiceHz(hz: number) {
+  try {
+    window.localStorage.setItem(VOICE_HZ_KEY, String(Math.round(hz)));
+  } catch {
+    // This call only, then.
   }
 }
 
@@ -229,6 +271,7 @@ export function writeMicSettings(next: Partial<MicSettings>): MicSettings {
   store.setItem(KEYS.clarity, merged.clarity ? "on" : "off");
   store.setItem(KEYS.voiceEffect, merged.voiceEffect);
   store.setItem(KEYS.characterVoice, merged.characterVoice ? JSON.stringify(merged.characterVoice) : "");
+  store.setItem(KEYS.voiceTweaks, JSON.stringify(merged.voiceTweaks ?? {}));
   if (typeof merged.delayMs === "number") {
     store.setItem(KEYS.delayMs, String(merged.delayMs));
   }
@@ -474,6 +517,9 @@ export async function openMicrophone(
       context.audioWorklet.addModule(`${basePath}/tune-worklet.js?v=4`).catch((error) => {
         console.warn("[huddle] voice tuner unavailable", error);
       }),
+      context.audioWorklet.addModule(`${basePath}/voice-fx-worklet.js?v=1`).catch((error) => {
+        console.warn("[huddle] voice changer unavailable", error);
+      }),
     ]);
 
     const source = context.createMediaStreamSource(raw);
@@ -491,7 +537,20 @@ export async function openMicrophone(
     source.connect(node);
     // The effect sits between the cleaned-up voice and the wire. Swapping it
     // rewires these nodes only; `destination` (and so the track) stays put.
-    let effect = buildVoiceEffect(context, settings.voiceEffect, settings.characterVoice);
+    const graph = context;
+    const makeEffect = (from: MicSettings) => {
+      const built = buildVoiceEffect(graph, from.voiceEffect, {
+        character: from.characterVoice,
+        tweak: from.voiceTweaks?.[from.voiceEffect],
+        voiceHz: readVoiceHz(),
+        onVoice: saveVoiceHz,
+      });
+      // Its own fader, so one voice can melt into the next.
+      const fader = graph.createGain();
+      built.output.connect(fader);
+      return { ...built, fader };
+    };
+    let effect = makeEffect(settings);
     let tuneKey: { scale: number[] | null; offset: number } = { scale: null, offset: 0 };
     // What the tuner is told besides the key, kept to tell a rebuilt one.
     let tuneSong: { id: string | null; melody: readonly number[] | null } = { id: null, melody: null };
@@ -505,7 +564,7 @@ export async function openMicrophone(
     const delayNode = context.createDelay(5.0);
     delayNode.delayTime.value = Math.max(0, Math.min(2, (settings.delayMs || 0) / 1000));
     node.connect(effect.input);
-    effect.output.connect(delayNode);
+    effect.fader.connect(delayNode);
     delayNode.connect(destination);
 
     let current = settings;
@@ -615,17 +674,30 @@ export async function openMicrophone(
         current = { ...current, ...next };
         if (current.mode !== previous.mode) applyCapture(raw, current, true);
         const voiceChanged = current.voiceEffect === "character" && JSON.stringify(current.characterVoice ?? null) !== JSON.stringify(previous.characterVoice ?? null);
-        if (context && (current.voiceEffect !== previous.voiceEffect || voiceChanged)) {
-          try {
-            node.disconnect();
-          } catch {
-            // Not connected.
-          }
-          effect.dispose();
-          effect = buildVoiceEffect(context, current.voiceEffect, current.characterVoice);
+        const tweak = current.voiceTweaks?.[current.voiceEffect];
+        const tweaked = JSON.stringify(tweak ?? {}) !== JSON.stringify(previous.voiceTweaks?.[current.voiceEffect] ?? {});
+        const rebuilt = current.voiceEffect !== previous.voiceEffect || voiceChanged;
+        // Sliders move the running voice; anything else is a new one.
+        if (context && (rebuilt || (tweaked && !effect.adjust?.(tweak ?? {})))) {
+          const old = effect;
+          effect = makeEffect(current);
           tellTuner(effect);
           node.connect(effect.input);
-          effect.output.connect(delayNode);
+          const now = context.currentTime;
+          effect.fader.gain.setValueAtTime(0, now);
+          effect.fader.gain.linearRampToValueAtTime(1, now + 0.06);
+          effect.fader.connect(delayNode);
+          old.fader.gain.setValueAtTime(1, now);
+          old.fader.gain.linearRampToValueAtTime(0, now + 0.06);
+          setTimeout(() => {
+            try {
+              node.disconnect(old.input);
+              old.fader.disconnect();
+            } catch {
+              // The whole chain has gone since.
+            }
+            old.dispose();
+          }, 120);
         }
         if (current.tuneStyle !== previous.tuneStyle) effect.tune?.({ style: current.tuneStyle });
         if (current.karaokeOffsetMs !== previous.karaokeOffsetMs) alignMusic();

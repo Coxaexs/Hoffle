@@ -2,11 +2,12 @@
 
 import { regionLabel } from "@/lib/voice-regions";
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { Monitor, PhoneOff, Radio, Video, VideoOff, Volume2 } from "lucide-react";
+import { AudioLines, Monitor, PhoneOff, Radio, Video, VideoOff, Volume2 } from "lucide-react";
 import { screenQualityLabel, type useVoice } from "../../hooks/use-voice";
 import { ScreenShareSetup } from "../screen-share-setup";
 import { SoundboardDrawer } from "../voice-stage/soundboard-drawer";
 import { VoiceConnectionModal } from "./voice-connection-modal";
+import { VoiceChangerPopover } from "../voice-changer";
 import { useI18n } from "@/app/lib/i18n-context";
 import { useUiMode } from "@/app/lib/ui-mode";
 import { SimpleCallButtons } from "./shell/simple-parts";
@@ -47,6 +48,8 @@ export function MiniVoiceBar({
   const { t } = useI18n();
   const region = voice.voiceRegions?.find((one) => one.id === voice.voiceRegion);
   const [connectionModalOpen, setConnectionModalOpen] = useState(false);
+  const [voicesOpen, setVoicesOpen] = useState(false);
+  const voiceOn = (voice.micSettings?.voiceEffect ?? "none") !== "none";
   const simpleUi = useUiMode() === "simple";
   // The same three steps the stage shows, so a bad link is visible without
   // opening the connection details.
@@ -91,6 +94,20 @@ export function MiniVoiceBar({
           </div>
         </div>
         <div className="mini-voice-actions flex items-center gap-1 flex-shrink-0">
+          <button
+            type="button"
+            className={`mini-voice-btn voice-changer-toggle ${voicesOpen || voiceOn ? "on" : ""}`}
+            aria-expanded={voicesOpen}
+            onClick={() => {
+              setQuickSoundboardOpen(false);
+              setSidebarShareSetupOpen(false);
+              setVoicesOpen((open) => !open);
+            }}
+            title={t("voiceChanger.title")}
+            aria-label={t("voiceChanger.title")}
+          >
+            <AudioLines size={14} />
+          </button>
           {soundboardAllowed && (
             <button
               type="button"
@@ -168,6 +185,9 @@ export function MiniVoiceBar({
             onClose={() => setQuickSoundboardOpen(false)}
           />
         </div>
+      )}
+      {voicesOpen && (
+        <VoiceChangerPopover onClose={() => setVoicesOpen(false)} onMicTestHold={voice.holdForMicTest} />
       )}
       {connectionModalOpen && (
         <VoiceConnectionModal

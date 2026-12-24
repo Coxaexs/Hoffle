@@ -92,7 +92,8 @@ huddle/
 │   │   ├── mic-chain.ts          # Web Audio & AudioWorklet microphone DSP chain
 │   │   ├── spatial-audio.ts      # 3D Web Audio HRTF panner positioning
 │   │   ├── voice-bitrate.ts      # Dynamic mesh uplink bitrate budgeting
-│   │   ├── voice-effects.ts      # Real-time vocal effects (Singing pitch-tune, Vampire, Gramophone)
+│   │   ├── voice-effects.ts      # The voice changer as a Web Audio graph (plus the singing voice and D&D character voice)
+│   │   ├── voice-presets.ts      # Its voices and sliders, as data
 │   │   └── voice-mesh.ts         # WebRTC peer connection mesh state machine
 │   ├── chat-shell.tsx            # Root chat client entry orchestrating useShell* hooks
 │   ├── globals.css               # Core theme tokens, CSS variables, layout styles

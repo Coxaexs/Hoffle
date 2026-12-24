@@ -1,13 +1,13 @@
 "use client";
 
-import { VOICE_EFFECTS, type VoiceEffect } from "../../lib/voice-effects";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Headphones } from "lucide-react";
 import { registerMedia, saveDevice, supportsOutputSelection, unregisterMedia, type DeviceOption } from "../../lib/devices";
 import { canRecordMicTest, recordingExtension, recordMicTest, TEST_SECONDS } from "../../lib/mic-recording";
 import { GAIN_RANGE, openMicrophone, SENSITIVITY_RANGE, type MicChain, type MicSettings, type MicTelemetry } from "../../lib/mic-chain";
 import { useI18n } from "../../lib/i18n-context";
-import { CharacterVoicePanel } from "./character-voice";
+import { useHearYourself } from "../../hooks/use-hear-yourself";
+import { VoiceChanger } from "../voice-changer";
 
 /** Where the meter bottoms out. Quieter than this is indistinguishable silence. */
 export const METER_FLOOR_DB = -80;
@@ -261,91 +261,15 @@ export function VoiceInput({
 }) {
   const { t } = useI18n();
   const [telemetry, setTelemetry] = useState<MicTelemetry | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [checkError, setCheckError] = useState("");
-  const testChainRef = useRef<MicChain | null>(null);
-  const loopbackRef = useRef<HTMLAudioElement | null>(null);
-  const holdRef = useRef(onMicTestHold);
-  holdRef.current = onMicTestHold;
-  const heldRef = useRef(false);
-
-  // The loopback is a registered element so it plays on the chosen output.
-  useEffect(() => {
-    const element = loopbackRef.current;
-    registerMedia(element);
-    return () => unregisterMedia(element);
-  }, []);
+  const {
+    hearing: checking, error: checkError, toggle: startCheck, reopen, update: updateCheck,
+    audioRef: loopbackRef, chainRef: testChainRef,
+  } = useHearYourself({ inCall, hold: onMicTestHold, onTelemetry: setTelemetry, micError: t("settings.voice.micOpenError") });
 
   useEffect(() => {
     if (!inCall || !subscribe || checking) return;
     return subscribe(setTelemetry);
   }, [inCall, subscribe, checking]);
-
-  /** Bumped by every stop, so a microphone still opening knows it is too late. */
-  const testRunRef = useRef(0);
-  const attach = (chain: MicChain) => {
-    chain.onTelemetry(setTelemetry);
-    testChainRef.current = chain;
-    const element = loopbackRef.current;
-    if (element) {
-      element.srcObject = chain.stream;
-      void element.play().catch(() => undefined);
-    }
-  };
-
-  const stopCheck = useCallback(() => {
-    testRunRef.current += 1;
-    testChainRef.current?.stop();
-    testChainRef.current = null;
-    const element = loopbackRef.current;
-    if (element) {
-      element.pause();
-      element.srcObject = null;
-    }
-    if (heldRef.current) {
-      heldRef.current = false;
-      holdRef.current?.(false);
-    }
-    setChecking(false);
-    setTelemetry(null);
-  }, []);
-
-  useEffect(() => stopCheck, [stopCheck]);
-
-  const startCheck = async () => {
-    if (checking) {
-      stopCheck();
-      return;
-    }
-    setCheckError("");
-    const run = testRunRef.current;
-    setChecking(true);
-    if (inCall && holdRef.current) {
-      heldRef.current = true;
-      holdRef.current(true);
-    }
-    try {
-      const chain = await openMicrophone();
-      if (run !== testRunRef.current) return chain.stop();
-      attach(chain);
-    } catch (error) {
-      stopCheck();
-      setCheckError(error instanceof Error ? error.message : t("settings.voice.micOpenError"));
-    }
-  };
-
-  /** Some changes are part of the capture itself, so the check needs a fresh microphone. */
-  const reopen = () => {
-    if (!testChainRef.current) return;
-    testChainRef.current.stop();
-    testChainRef.current = null;
-    const run = testRunRef.current;
-    openMicrophone().then((chain) => {
-      // The dialog may have closed, or the check stopped, while it opened.
-      if (run !== testRunRef.current) return chain.stop();
-      attach(chain);
-    }, stopCheck);
-  };
 
   // Picking another microphone mid-check switches what you hear.
   useEffect(() => {
@@ -357,8 +281,7 @@ export function VoiceInput({
   // you go on hearing the old behaviour while you drag the slider.
   const change = (next: Partial<MicSettings>) => {
     onChange(next);
-    if (next.echoCancellation !== undefined) reopen();
-    else testChainRef.current?.update(next);
+    updateCheck(next);
   };
 
   const manual = settings.sensitivity !== "auto";
@@ -535,6 +458,18 @@ export function VoiceInput({
         </p>
       </section>
 
+      <section className="vs-section" data-settings-anchor="voice-changer" data-settings-label={t("voiceChanger.title")}>
+        <h3 className="field-label">{t("voiceChanger.title")}</h3>
+        <VoiceChanger
+          settings={settings}
+          onChange={change}
+          micId={micId}
+          hearing={checking}
+          onHear={() => void startCheck()}
+          inCall={inCall}
+        />
+      </section>
+
       <details className="vs-more">
         <summary>{t("settings.voice.moreOptions")}</summary>
         <div className="vs-more-body">
@@ -592,26 +527,6 @@ export function VoiceInput({
               onChange={(event) => change({ clarity: event.target.checked })}
             />
           </label>
-
-          <label className="appearance-switch voice-effect-row">
-            <span>
-              <strong>{t("settings.voice.voiceEffect")}</strong>
-              <small>
-                {t(`settings.voice.effects.${settings.voiceEffect}.hint` as Parameters<typeof t>[0])}
-                {settings.voiceEffect !== "none" && t("settings.voice.voiceEffectRoom")}
-              </small>
-            </span>
-            <select
-              className="voice-effect-select"
-              value={settings.voiceEffect}
-              onChange={(event) => change({ voiceEffect: event.target.value as VoiceEffect })}
-            >
-              {VOICE_EFFECTS.map((effect) => (
-                <option key={effect.id} value={effect.id}>{t(`settings.voice.effects.${effect.id}.label` as Parameters<typeof t>[0])}</option>
-              ))}
-            </select>
-          </label>
-          {settings.voiceEffect === "character" && <CharacterVoicePanel settings={settings} onChange={onChange} micId={micId} />}
 
           <label className="appearance-range">
             <span>

@@ -60,7 +60,7 @@ For detailed schemas, protocol types, and step-by-step feature recipes, see [doc
 | [`app/components/`](app/components/) | React UI components: modular chat shell (`app/components/chat/shell/`), voice stage (`app/components/voice-stage/`), user & server settings (`app/components/settings/`, `app/components/server-settings/`), pin-able widgets (`app/components/widgets/`), 3D Living Room & Club (`living-room.tsx`, `club-scene.ts`, `tabletop-scene.ts`), battlemap, 3D dice overlay, and retro skins (`msn-chrome.tsx`, `retro-chrome.tsx`). |
 | [`app/hooks/`](app/hooks/) | Client state hooks: 9-part chat shell pipeline (`app/hooks/chat-shell/`), `useHub` (WebSocket), `useVoice` (WebRTC mesh & LiveKit SFU), `useLivingRoom` (3D venue sync), and `usePlayer` (music sync). |
 | [`app/lib/`](app/lib/) | Browser-specific modules: AudioWorklet microphone DSP (`mic-chain.ts`, `voice-effects.ts`), 3D HRTF spatial audio (`spatial-audio.ts`), club lighting choreographer (`club-lights.ts`), and client TTS/STT helpers. |
-| [`public/`](public/) | Static assets, AudioWorklet processors (`mic-worklet.js`, `screen-echo-worklet.js`, `tune-worklet.js`), compiled `rnnoise.wasm`, Hoffy & Gang sticker packs (`public/stickers/`), and theme screenshots. |
+| [`public/`](public/) | Static assets, AudioWorklet processors (`mic-worklet.js`, `screen-echo-worklet.js`, `tune-worklet.js`, `voice-fx-worklet.js`), compiled `rnnoise.wasm`, Hoffy & Gang sticker packs (`public/stickers/`), and theme screenshots. |
 | [`desktop/`](desktop/) | Full-featured Electron desktop client (Windows, macOS, Linux) with native per-app audio capture and auto-updater. |
 | [`desktop-tauri/`](desktop-tauri/) | **Hoffle Lite**: lightweight Rust + Tauri v2 desktop wrapper. |
 | [`desktop-native-macos/`](desktop-native-macos/) | **Hoffle Native (macOS)**: 100% native Cocoa / AppKit / WebKit Apple Silicon client (~500 KB bundle). |
@@ -86,7 +86,7 @@ For detailed schemas, protocol types, and step-by-step feature recipes, see [doc
 - Runs periodic Durable Object alarms for scheduled messages, reminders, status expirations, and RSS/Atom/YouTube/Bluesky/GitHub feed polling (`lib/feeds.ts`).
 
 ### Voice, Singing & DSP Pipeline (`app/lib/mic-chain.ts` & `public/mic-worklet.js`)
-- Runs in AudioWorklet threads: 80 Hz rumble cut, compiled Wasm RNNoise neural noise suppression, voice focus gate, automatic gain control, echo cancellation (`public/screen-echo-worklet.js`), and real-time vocal pitch-tuning (`public/tune-worklet.js`, `app/lib/voice-effects.ts`).
+- Runs in AudioWorklet threads: 80 Hz rumble cut, compiled Wasm RNNoise neural noise suppression, voice focus gate, automatic gain control, echo cancellation (`public/screen-echo-worklet.js`), and real-time vocal pitch-tuning (`public/tune-worklet.js`, `app/lib/voice-effects.ts`), and the voice changer (`public/voice-fx-worklet.js`: pitch and formants moved separately by pitch-synchronous overlap-add; voices in `app/lib/voice-presets.ts`).
 - P2P WebRTC mesh for small calls (with dynamic uplink bitrate budgeting in `app/lib/voice-bitrate.ts`); auto-switches to LiveKit SFU for large rooms.
 - Spatial 3D audio positions speakers in a circle or in the 3D Living Room using Web Audio `HRTF` panner nodes (`app/lib/spatial-audio.ts`).
 

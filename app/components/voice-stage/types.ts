@@ -69,6 +69,8 @@ export interface VoiceApi extends TableControls {
   whisperLatch?: (connectionId: string) => void;
   whisperStop?: () => void;
   toggleDeafen: () => void;
+  /** Deafen for the length of a mic check, then put back what was there. */
+  holdForMicTest?: (active: boolean) => void;
   leave: () => void;
   streamViewers?: string[];
   signalStreamWatch?: (streamerConnectionId: string, watching: boolean) => void;

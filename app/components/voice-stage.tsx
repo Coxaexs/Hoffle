@@ -31,6 +31,7 @@ const LivingRoomView = deferred(() => import("./living-room").then((m) => m.Livi
 const RoomActivities = deferred(() => import("./room-activities").then((m) => m.RoomActivities));
 import { VoiceApi, VideoTile } from "./voice-stage/types";
 import { SoundboardDrawer } from "./voice-stage/soundboard-drawer";
+import { VoiceChangerPopover } from "./voice-changer";
 import { hasLiveVideo, type WatchPlayback } from "./voice-stage/tiles";
 import { StageRoster } from "./voice-stage/stage-roster";
 import { StageTopbar } from "./voice-stage/stage-topbar";
@@ -200,6 +201,7 @@ export function VoiceStage({
   );
   const [tableMenuOpen, setTableMenuOpen] = useState(false);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
+  const [voicesOpen, setVoicesOpen] = useState(false);
   const [activitiesOpen, setActivitiesOpen] = useState(Boolean(activity));
   // The MSN Games menu opens this panel from the chat side.
   useEffect(() => {
@@ -946,6 +948,9 @@ export function VoiceStage({
       {joined && <QaBanner qa={qa} beside={qaOpen} />}
       {joined && qaOpen && <QaPanel qa={qa} userId={userId} onClose={() => setQaOpen(false)} />}
 
+      {joined && voicesOpen && (
+        <VoiceChangerPopover className="on-stage" onClose={() => setVoicesOpen(false)} onMicTestHold={voice.holdForMicTest} />
+      )}
       {soundboardOpen && soundboardAllowed && (
         <SoundboardDrawer
           serverId={serverId}
@@ -995,6 +1000,7 @@ export function VoiceStage({
         soundboardAllowed={soundboardAllowed}
         setSoundboardOpen={setSoundboardOpen}
         soundboardOpen={soundboardOpen}
+        setVoicesOpen={setVoicesOpen}
         setQaOpen={setQaOpen}
         qa={qa}
         captions={captions}

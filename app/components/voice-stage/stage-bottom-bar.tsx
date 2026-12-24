@@ -1,7 +1,7 @@
 "use client";
 
 import { useModuleOn } from "@/app/lib/modules";
-import { Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, MessageCircleQuestionMark } from "lucide-react";
+import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, MessageCircleQuestionMark } from "lucide-react";
 import { BUILTIN_BACKGROUND_IMAGES, type CustomBackgroundItem } from "../../lib/virtual-background";
 import { ScreenShareSetup } from "../screen-share-setup";
 import type { LivingRoom } from "../../hooks/use-living-room";
@@ -43,6 +43,7 @@ export function StageBottomBar({
   soundboardAllowed,
   setSoundboardOpen,
   soundboardOpen,
+  setVoicesOpen,
   setQaOpen,
   qa,
   captions,
@@ -82,6 +83,7 @@ export function StageBottomBar({
   soundboardAllowed: boolean;
   setSoundboardOpen: React.Dispatch<React.SetStateAction<boolean>>;
   soundboardOpen: boolean;
+  setVoicesOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setQaOpen: React.Dispatch<React.SetStateAction<boolean>>;
   qa: { questions: QaQuestion[]; voted: Set<string>; canHost: boolean; loaded: boolean; pinned: QaQuestion | null; open: number; ask: (text: string) => Promise<void>; vote: (id: string) => Promise<void>; host: (action: "pin" | "answer" | "hide", id: string) => Promise<void>; };
   captions: { supported: boolean; engine?: "duyu" | "browser" | null; sharing: boolean; showing: boolean; listening: boolean; lines: CaptionLine[]; receive: (event: { channelId: string; connectionId: string; displayName: string; text: string; final: boolean; }) => void; toggleShowing: () => void; toggleSharing: () => void; } | undefined;
@@ -716,6 +718,19 @@ export function StageBottomBar({
                 <span>{isFullscreen || windowFull ? t("voiceStage.exitFullScreen") : t("voiceStage.fullScreen")}</span>
               </button>
               <div className="vctrl-more-sep vctrl-phone-only" />
+              {joined && (
+                <button
+                  type="button"
+                  className="vctrl-more-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] transition-colors text-left"
+                  onClick={() => {
+                    setVoicesOpen(true);
+                    setMoreMenuOpen(false);
+                  }}
+                >
+                  <AudioLines size={15} className="text-[var(--lavender)]" />
+                  <span>{t("voiceChanger.title")}</span>
+                </button>
+              )}
               {soundboardAllowed && (
                 <button
                   type="button"

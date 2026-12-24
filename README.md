@@ -30,7 +30,7 @@ Questions, ideas, or a screenshot of your server? Post in [Discussions](https://
 
 ## Highlights
 
-- **Voice & 1080p60 screen sharing** with system audio, 24 fps film modes, on-device RNNoise, spatial audio & real-time singing/voice effects (free, no Nitro)
+- **Voice & 1080p60 screen sharing** with system audio, 24 fps film modes, on-device RNNoise, spatial audio & a real-time voice changer with 30+ voices, autotune included (free, no Nitro)
 - **6 shared 3D spaces** right inside any voice room: Living Room, beat-synced Club, candlelit Tabletop, 150-seat Cinema, life-size Board Hall, and campfire Meadow
 - **Tabletop & D&D tools**: battlemaps with fog of war & tokens, 3D physics dice, and an in-call D&D 5e SRD compendium
 - **Synced music & Watch Together**: built-in music bot plus the optional [Music + Watch bot](https://github.com/Coxaexs/musicwatchtogether) (two-deck DJ booth, lyrics, Watch Together rooms)
