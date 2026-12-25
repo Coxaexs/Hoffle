@@ -47,6 +47,9 @@ __pycache__/
 # Built by scripts/build-tts-worker.mjs (npm run build runs it first).
 public/assets/tts/
 
+# Built by scripts/build-ai-voice-worker.mjs; its models/ are downloaded, not built.
+public/assets/voice-ai/
+
 # scripts/deploy.sh is running (the healthcheck waits)
 /.deploying
 

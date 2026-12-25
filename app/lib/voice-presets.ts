@@ -10,6 +10,8 @@
  * is, so a deep voice moves far and a light one hardly at all.
  */
 
+import type { AiVoiceId } from "./ai-voice/voices";
+
 /** What the worklet is asked for. */
 export interface EngineVoice {
   /** Hz the middle of the voice is brought to, whoever speaks. 0 or absent: moved by `pitch` alone. */
@@ -39,6 +41,11 @@ export interface EngineVoice {
   layers?: Array<{ pitch?: number; size?: number; gain: number; delay?: number; flat?: number }>;
 }
 
+/** A voice an AI model speaks with (see lib/ai-voice); `engine` stands in until it can. */
+export interface RealVoice {
+  voice: AiVoiceId;
+}
+
 export type Stage =
   | { do: "cut"; low?: number; high?: number }
   | { do: "eq"; type: "lowshelf" | "highshelf" | "peaking"; hz: number; db: number; q?: number }
@@ -63,34 +70,46 @@ export interface Room {
   wet: number;
 }
 
-export type VoiceGroup = "people" | "creatures" | "machines" | "places" | "studio";
+export type VoiceGroup = "real" | "people" | "creatures" | "machines" | "places" | "studio";
 
 export interface VoicePreset {
   id: string;
   group: VoiceGroup;
   emoji: string;
+  /** Spoken by an AI voice, on devices that can. */
+  real?: RealVoice;
   /** Absent: your own voice, only treated. */
   engine?: EngineVoice;
   chain?: Stage[];
   room?: Room;
 }
 
-export const VOICE_GROUPS: VoiceGroup[] = ["people", "creatures", "machines", "places", "studio"];
+export const VOICE_GROUPS: VoiceGroup[] = ["real", "people", "creatures", "machines", "places", "studio"];
 
 const cut = (low?: number, high?: number): Stage => ({ do: "cut", low, high });
 const shelf = (type: "lowshelf" | "highshelf", hz: number, db: number): Stage => ({ do: "eq", type, hz, db });
 const bell = (hz: number, db: number, q = 1): Stage => ({ do: "eq", type: "peaking", hz, db, q });
 
+/** What stands in for a real voice: the woman and the man below. */
+const WOMAN: EngineVoice = { target: 200, size: 1.23, melody: 1.1, breath: 0.06 };
+const MAN: EngineVoice = { target: 103, size: 0.93, melody: 0.9 };
+
 export const VOICE_PRESETS = [
+  // ---- spoken by an AI voice
+  { id: "defne", group: "real", emoji: "👩", real: { voice: "defne" }, engine: WOMAN },
+  { id: "selin", group: "real", emoji: "👩‍🦰", real: { voice: "selin" }, engine: WOMAN },
+  { id: "mert", group: "real", emoji: "🧔", real: { voice: "mert" }, engine: MAN },
+  { id: "kaan", group: "real", emoji: "👨", real: { voice: "kaan" }, engine: MAN },
+
   // ---- people
   {
     id: "woman", group: "people", emoji: "👩",
-    engine: { target: 200, size: 1.23, melody: 1.1, breath: 0.06 },
+    engine: WOMAN,
     chain: [cut(120), shelf("lowshelf", 260, -2), bell(3400, 1.5), shelf("highshelf", 8000, 2)],
   },
   {
     id: "man", group: "people", emoji: "👨",
-    engine: { target: 103, size: 0.93, melody: 0.9 },
+    engine: MAN,
     chain: [cut(60), shelf("lowshelf", 200, 2), shelf("highshelf", 7000, -1)],
   },
   {
@@ -322,6 +341,7 @@ export function tweakDefaults(preset: VoicePreset): Required<VoiceTweak> {
 /** The sliders worth showing for a voice: none that would do nothing. */
 export function tweaksFor(preset: VoicePreset): Array<keyof VoiceTweak> {
   if (preset.id === "custom") return ["pitch", "body", "growl", "rasp", "breath", "robot", "drive", "echo"];
+  if (preset.real) return ["pitch", "echo"];
   const engine: EngineVoice = preset.engine ?? {};
   const list: Array<keyof VoiceTweak> = [];
   if (engine.whisper !== 1) list.push("pitch");

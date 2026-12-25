@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Ear, RotateCcw, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Download, Ear, RotateCcw, X } from "lucide-react";
 import { useDismiss } from "../hooks/use-dismiss";
 import { useHearYourself } from "../hooks/use-hear-yourself";
 import { useI18n } from "../lib/i18n-context";
@@ -11,6 +11,8 @@ import {
   presetFor, TWEAK_RANGE, tweakDefaults, tweaksFor, VOICE_GROUPS, VOICE_PRESETS,
   type VoiceGroup, type VoiceTweak,
 } from "../lib/voice-presets";
+import { aiVoiceState, checkAiVoice, fetchAiVoice, subscribeAiVoices } from "../lib/ai-voice/client";
+import type { AiVoiceId } from "../lib/ai-voice/voices";
 import { CharacterVoicePanel } from "./settings/character-voice";
 import "../voice-changer.css";
 
@@ -61,6 +63,7 @@ export function VoiceChanger({ settings, onChange, micId, hearing, onHear, inCal
     >
       <span className="voice-tile-face" aria-hidden="true">{emoji}</span>
       <span className="voice-tile-name">{label(id)}</span>
+      {presetFor(id)?.real && <span className="voice-tile-ai">{t("voiceChanger.ai")}</span>}
     </button>
   );
 
@@ -77,6 +80,8 @@ export function VoiceChanger({ settings, onChange, micId, hearing, onHear, inCal
             : picked === "none" ? t("voiceChanger.pick") : t("voiceChanger.everyone")}
         </small>
       </div>
+
+      {preset?.real && <AiVoiceStatus voice={preset.real.voice} />}
 
       <div className="voice-groups" role="group" aria-label={t("voiceChanger.kinds")}>
         {(["all", ...VOICE_GROUPS] as const).map((id) => (
@@ -128,6 +133,38 @@ export function VoiceChanger({ settings, onChange, micId, hearing, onHear, inCal
           {picked === "character" && <CharacterVoicePanel settings={settings} onChange={onChange} micId={micId} />}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Where an AI voice is: still to be downloaded, on its way, in use, or not for this device. */
+function AiVoiceStatus({ voice }: { voice: AiVoiceId }) {
+  const { t } = useI18n();
+  const state = useSyncExternalStore(subscribeAiVoices, () => aiVoiceState(voice), () => aiVoiceState(voice));
+  useEffect(() => void checkAiVoice(voice), [voice]);
+
+  if (state.phase === "checking") return null;
+  if (state.phase === "ready") return <small className="voice-ai-note">{t("voiceChanger.ai.ready")}</small>;
+  if (state.phase === "loading") {
+    const percent = Math.round(state.share * 100);
+    return (
+      <div className="voice-ai-status" role="status">
+        <span>{percent < 100 ? t("voiceChanger.ai.loading", { percent }) : t("voiceChanger.ai.starting")}</span>
+        <progress max={100} value={percent} />
+        <small>{t("voiceChanger.ai.meanwhile")}</small>
+      </div>
+    );
+  }
+  const again = state.phase === "failed" && (state.reason === "download" || state.reason === "error");
+  return (
+    <div className="voice-ai-status">
+      <span>{state.phase === "ask" ? t("voiceChanger.ai.ask", { mb: state.mb }) : t(`voiceChanger.ai.failed.${state.reason}` as Key)}</span>
+      {(state.phase === "ask" || again) && (
+        <button type="button" onClick={() => fetchAiVoice(voice)}>
+          <Download size={14} /> {again ? t("voiceChanger.ai.again") : t("voiceChanger.ai.get")}
+        </button>
+      )}
+      <small>{t("voiceChanger.ai.meanwhile")}</small>
     </div>
   );
 }

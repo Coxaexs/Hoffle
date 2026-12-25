@@ -1,0 +1,9 @@
+Hoffle's AI voices use these models and code:
+
+- RVC (Retrieval-based Voice Conversion) v2, code and base models (MIT) — https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+- ContentVec (MIT) by Kaizhi Qian et al. — https://github.com/auspicious3000/contentvec
+- SwiftF0 (MIT), pitch detection, by Lars Nieradzik — https://github.com/lars76/swift-f0
+- onnxruntime-web (MIT) by Microsoft.
+- The Turkish voices were trained on "turkish-emotional-speech-11h" (Apache-2.0) by veripazari —
+  https://huggingface.co/datasets/veripazari/turkish-emotional-speech-11h — synthetic speech made with
+  VoxCPM2 (Apache-2.0) by OpenBMB and Ahenk TTS (CC BY 4.0) by Özgür Güler. They are nobody's real voice.

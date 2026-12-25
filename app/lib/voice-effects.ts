@@ -21,6 +21,8 @@ import {
   engineFor, presetFor, roomLevel, VOICE_PRESETS,
   type EngineVoice, type PresetId, type Stage, type VoicePreset, type VoiceTweak,
 } from "./voice-presets";
+import { wireAiVoice } from "./ai-voice/client";
+import { AI_VOICES, type AiVoiceId } from "./ai-voice/voices";
 
 export type VoiceEffect = "none" | "singer" | "character" | PresetId;
 
@@ -278,6 +280,45 @@ function engineNode(context: BaseAudioContext, track: Track, voice: EngineVoice 
   }
 }
 
+/**
+ * An AI voice beside the effect that stands in for it. The stand-in is heard
+ * until the voice speaks, and again if it ever stops; null where the voice's
+ * worklet is missing.
+ */
+function realVoice(context: BaseAudioContext, track: Track, voice: AiVoiceId, input: AudioNode, standIn: AudioNode, options: { hz: number; ownHz: number; onOwn?: (hz: number) => void }) {
+  try {
+    const node = track(new AudioWorkletNode(context, "ai-voice", {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+      channelCount: 1,
+      channelCountMode: "explicit",
+    }));
+    const old = track(context.createGain());
+    const real = track(context.createGain());
+    const output = track(context.createGain());
+    real.gain.value = 0;
+    input.connect(node).connect(real).connect(output);
+    standIn.connect(old).connect(output);
+    node.port.onmessage = (event) => {
+      if (typeof event.data?.playing !== "boolean") return;
+      real.gain.setTargetAtTime(event.data.playing ? 1 : 0, context.currentTime, 0.03);
+      old.gain.setTargetAtTime(event.data.playing ? 0 : 1, context.currentTime, 0.03);
+    };
+    const wire = wireAiVoice(voice, { ...options, connect: (port) => node.port.postMessage({ port }, [port]) });
+    return {
+      output,
+      tune: (hz: number) => wire.tune(hz),
+      close() {
+        wire.close();
+        node.port.postMessage({ stop: true });
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Joins `head` to `output` at the loudness of `plain`; straight through where the worklet is missing. */
 function levelled(context: BaseAudioContext, track: Track, plain: AudioNode, head: AudioNode, output: AudioNode) {
   try {
@@ -332,6 +373,7 @@ function buildPreset(
   output: AudioNode,
   voiceHz: number,
   onVoice?: (hz: number) => void,
+  closers: Array<() => void> = [],
 ): (tweak: VoiceTweak) => boolean {
   // Everything a slider moves, called again with the new values.
   const knobs: Array<(tweak: VoiceTweak) => void> = [];
@@ -508,6 +550,16 @@ function buildPreset(
 
   const engine = engineNode(context, track, engineFor(preset, first), voiceHz, onVoice);
   let head: AudioNode = engine ? input.connect(engine) : input;
+  if (preset.real) {
+    const { voice } = preset.real;
+    const hz = (tweak: VoiceTweak) => AI_VOICES[voice].hz * Math.pow(2, (tweak.pitch ?? 0) / 12);
+    const real = realVoice(context, track, voice, input, head, { hz: hz(first), ownHz: voiceHz, onOwn: onVoice });
+    if (real) {
+      head = real.output;
+      closers.push(real.close);
+      knobs.push((tweak) => real.tune(hz(tweak)));
+    }
+  }
   for (const stage of preset.chain ?? []) head = add(head, stage);
 
   const sum = gain(1);
@@ -545,6 +597,7 @@ export function buildVoiceEffect(context: BaseAudioContext, effect: VoiceEffect,
   const output = context.createGain();
   const nodes: AudioNode[] = [input, output];
   const sources: AudioScheduledSourceNode[] = [];
+  const closers: Array<() => void> = [];
   let setKey: VoiceEffectGraph["setKey"];
   let tune: VoiceEffectGraph["tune"];
   let adjust: VoiceEffectGraph["adjust"];
@@ -613,7 +666,7 @@ export function buildVoiceEffect(context: BaseAudioContext, effect: VoiceEffect,
     // The compressor's squeeze, made back up.
     output.gain.value = 1.25;
   } else if (preset) {
-    adjust = buildPreset(context, preset, options.tweak ?? {}, track, sources, input, output, options.voiceHz ?? 0, options.onVoice);
+    adjust = buildPreset(context, preset, options.tweak ?? {}, track, sources, input, output, options.voiceHz ?? 0, options.onVoice, closers);
   } else if (effect === "character") {
     const voice = options.character ?? designCharacterVoice("human");
     // Pitch and throat, each moved by what the race asks of this voice.
@@ -698,6 +751,7 @@ export function buildVoiceEffect(context: BaseAudioContext, effect: VoiceEffect,
     tune,
     adjust,
     dispose() {
+      for (const close of closers) close();
       for (const source of sources) {
         try {
           source.stop();

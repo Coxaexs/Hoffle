@@ -69,6 +69,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(navigation(request));
     return;
   }
+  // The AI voices' worker keeps its own 300 MB; once is enough.
+  if (url.pathname.includes("/assets/voice-ai/models/")) return;
   if (url.pathname.startsWith(`${APP_URL}/assets/`) || url.pathname.startsWith("/assets/")) {
     event.respondWith(cacheFirst(ASSET_CACHE, request));
     return;

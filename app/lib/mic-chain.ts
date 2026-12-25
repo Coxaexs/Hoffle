@@ -520,6 +520,9 @@ export async function openMicrophone(
       context.audioWorklet.addModule(`${basePath}/voice-fx-worklet.js?v=1`).catch((error) => {
         console.warn("[huddle] voice changer unavailable", error);
       }),
+      context.audioWorklet.addModule(`${basePath}/ai-voice-worklet.js?v=1`).catch((error) => {
+        console.warn("[huddle] AI voices unavailable", error);
+      }),
     ]);
 
     const source = context.createMediaStreamSource(raw);
