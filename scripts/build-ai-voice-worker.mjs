@@ -5,9 +5,10 @@
 //
 //   node scripts/build-ai-voice-worker.mjs
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "public/assets/voice-ai");
@@ -26,7 +27,9 @@ await build({
 });
 
 const ort = join(root, "node_modules/onnxruntime-web/dist");
-copyFileSync(join(ort, "ort-wasm-simd-threaded.asyncify.wasm"), join(out, "ort/ort-wasm-simd-threaded.asyncify.wasm"));
+// Gzipped: a file over 25 MB stops the server from starting at all.
+writeFileSync(join(out, "ort/ort-wasm-simd-threaded.asyncify.wasm.gz"), gzipSync(readFileSync(join(ort, "ort-wasm-simd-threaded.asyncify.wasm")), { level: 9 }));
+rmSync(join(out, "ort/ort-wasm-simd-threaded.asyncify.wasm"), { force: true });
 // Renamed to .js: servers often send .mjs with a type browsers will not import.
 copyFileSync(join(ort, "ort-wasm-simd-threaded.asyncify.mjs"), join(out, "ort/ort-wasm-simd-threaded.asyncify.js"));
 copyFileSync(join(root, "app/lib/ai-voice/NOTICE"), join(out, "NOTICE"));

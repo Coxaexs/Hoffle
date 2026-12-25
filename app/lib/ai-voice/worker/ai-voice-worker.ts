@@ -105,13 +105,34 @@ async function download(name: string): Promise<Uint8Array> {
   }
 }
 
+let assets = "";
+let runtime: Promise<void> | null = null;
+/**
+ * The runtime's 26 MB of WebAssembly travels gzipped (7 MB): Hoffle's own
+ * server refuses files over 25 MB. Some servers unpack a .gz on the way.
+ */
+function loadRuntime(): Promise<void> {
+  runtime ??= (async () => {
+    const response = await fetch(`${assets}/ort/ort-wasm-simd-threaded.asyncify.wasm.gz`);
+    if (!response.ok) throw new Error(`runtime: HTTP ${response.status}`);
+    let bytes = await response.arrayBuffer();
+    const [first, second] = new Uint8Array(bytes, 0, 2);
+    if (first === 0x1f && second === 0x8b) bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    ort.env.wasm.wasmBinary = bytes;
+  })().catch((error) => {
+    runtime = null;
+    throw new Failure("download", String(error));
+  });
+  return runtime;
+}
+
 /** The runtime cannot be started twice at once, so models are opened in turn. */
 let starting: Promise<unknown> = Promise.resolve();
 
 function model(name: string, provider: "webgpu" | "wasm"): Promise<ort.InferenceSession> {
   const known = files.get(name);
   if (known) return known;
-  const opening = download(name).then((bytes) => {
+  const opening = Promise.all([download(name), loadRuntime()]).then(([bytes]) => {
     const made = starting.then(() => ort.InferenceSession.create(bytes, { executionProviders: [provider], graphOptimizationLevel: "all", logSeverityLevel: 3 }));
     starting = made.catch(() => undefined);
     return made;
@@ -255,10 +276,8 @@ scope.onmessage = (event) => {
     models = message.models;
     ort.env.logLevel = "error";
     ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = {
-      wasm: `${message.assets}/ort/ort-wasm-simd-threaded.asyncify.wasm`,
-      mjs: `${message.assets}/ort/ort-wasm-simd-threaded.asyncify.js`,
-    };
+    assets = message.assets;
+    ort.env.wasm.wasmPaths = { mjs: `${assets}/ort/ort-wasm-simd-threaded.asyncify.js` };
   } else if (message.type === "open") {
     void open(message);
   } else if (message.type === "load") {
