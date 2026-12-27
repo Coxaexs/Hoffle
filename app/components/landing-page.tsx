@@ -828,7 +828,7 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
                 ))}
               </ul>
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <a href={AI_DJ_REPO} target="_blank" rel="noopener noreferrer" className={primaryButton}>
+                <a href={AI_DJ_REPO} target="_blank" rel="noopener noreferrer" className="fx-key inline-flex items-center gap-2">
                   <GithubMark className="h-4 w-4" />
                   {copy.aiDj.cta}
                 </a>
