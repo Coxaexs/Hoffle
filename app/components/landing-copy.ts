@@ -64,6 +64,15 @@ export interface LandingCopy {
     phoneBody: string;
     phoneAlt: string;
   };
+  aiDj: {
+    eyebrow: string;
+    title: string;
+    body: string;
+    points: string[];
+    cta: string;
+    platforms: string;
+    alt: string;
+  };
   voice: { title: string; lead: string; points: { title: string; body: string }[] };
   selfHost: { title: string; body: string; points: string[]; guide: string; helper: string; after: string; copy: string; copied: string };
   faq: { title: string; items: { q: string; a: string }[]; moreBefore: string; moreLink: string; moreAfter: string };
@@ -432,6 +441,19 @@ const en: LandingCopy = {
     phoneBody:
       "Open chat.hoffle.online and add it to your home screen. Notifications work too: allow them when Hoffle asks (on an iPhone, add it to the home screen first). Rather keep Google and Apple out of it? Hoffle can send them through the free ntfy app instead.",
     phoneAlt: "Hoffle on a phone: the same channel in the Cozy theme with the message box at the bottom",
+  },
+  aiDj: {
+    eyebrow: "Standalone desktop app",
+    title: "Hoffle AI DJ Studio",
+    body: "The two-deck AI DJ from Hoffle's rooms, packaged as a standalone open-source app that runs on your own computer with your own MP3, FLAC, OGG and WAV files.",
+    points: [
+      "Drop songs in on the go or pre-analyse a whole folder: BPM, Camelot key, LUFS and beat grids run locally.",
+      "Live 4- and 6-stem separation with Demucs, Rubber Band key lock, Real DJ phrase transitions and a custom curve editor.",
+      "Synced lyrics from LRCLIB or local Whisper word timing, plus shareable ai-dj-data Git repos to save or swap DJ brains.",
+    ],
+    cta: "Get it on GitHub",
+    platforms: "macOS & Linux · MIT · Free & open source",
+    alt: "Hoffle AI DJ Studio running locally: Club React visualizer, dual RGB waveforms, live filter sweep transition, coral and lavender jog wheels and mixer",
   },
   voice: {
     title: "How voice works",
@@ -965,6 +987,19 @@ const tr: LandingCopy = {
     phoneBody:
       "chat.hoffle.online'ı aç ve ana ekrana ekle. Bildirimler de çalışıyor: Hoffle sorunca izin ver (iPhone'da önce ana ekrana ekle). Google'ı ve Apple'ı işin içine katmak istemiyorsan Hoffle bildirimleri ücretsiz ntfy uygulamasıyla da gönderebilir.",
     phoneAlt: "Telefonda Hoffle: Cozy temasında aynı kanal, mesaj kutusu altta",
+  },
+  aiDj: {
+    eyebrow: "Bağımsız masaüstü uygulaması",
+    title: "Hoffle AI DJ Studio",
+    body: "Hoffle odalarındaki iki desteli yapay zekâ DJ kabini, artık kendi MP3, FLAC, OGG ve WAV dosyalarınla tamamen senin bilgisayarında çalışan açık kaynak bir masaüstü uygulaması.",
+    points: [
+      "Şarkıları anında sürükleyip çal ya da bütün klasörü önceden hazırla: BPM, Camelot tonu, LUFS ve beat grid cihazında hesaplanır.",
+      "Demucs ile canlı 4 ve 6 kanal stem ayırma, Rubber Band ton kilidi, Real DJ geçişleri ve özel geçiş eğrisi editörü.",
+      "LRCLIB veya yerel Whisper ile kelime kelime şarkı sözü zamanlaması; kendi ai-dj-data Git reponu bağlayıp kaydedebilme.",
+    ],
+    cta: "GitHub'dan indir",
+    platforms: "macOS & Linux · MIT · Ücretsiz ve açık kaynak",
+    alt: "Yerel çalışan Hoffle AI DJ Studio: Club React görselleştirici, çift RGB dalga formu, canlı geçiş çubuğu, mercan ve lavanta plak desteleri ve mikser",
   },
   voice: {
     title: "Sesli sohbet nasıl çalışıyor",

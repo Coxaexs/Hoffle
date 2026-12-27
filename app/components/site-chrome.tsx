@@ -10,6 +10,7 @@ import { LANDING_COPY, LANDING_PATH, type LandingLang } from "./landing-copy";
 
 export const SITE = "https://hoffle.online";
 export const REPO = "https://github.com/Coxaexs/Hoffle";
+export const AI_DJ_REPO = "https://github.com/Coxaexs/hoffle-ai-dj-studio";
 export const RELEASES = `${REPO}/releases/latest`;
 export const APP_URL = "https://chat.hoffle.online";
 export const STATUS_URL = "https://status.hoffle.online";
@@ -64,6 +65,7 @@ function navFor(lang: LandingLang) {
     { href: lang === "tr" ? "/tr/dnd" : "/dnd", label: "D&D" },
     { href: lang === "tr" ? "/tr/discover" : "/discover", label: lang === "tr" ? "Keşfet" : "Discover" },
     { href: sectionHref(lang, "download"), label: nav.download },
+    { href: sectionHref(lang, "ai-dj"), label: "AI DJ" },
     { href: helpPath(lang), label: nav.help },
     { href: "/docs", label: nav.docs },
   ];
@@ -276,6 +278,7 @@ export function SiteShell({
             <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
               <a href={APP_URL} className="hover:text-(--ink)">{copy.footer.webApp}</a>
               <a href={sectionHref(lang, "download")} className="hover:text-(--ink)">{copy.footer.download}</a>
+              <a href={sectionHref(lang, "ai-dj")} className="hover:text-(--ink)">AI DJ Studio</a>
               <a href={helpPath(lang)} className="hover:text-(--ink)">{copy.footer.help}</a>
               <a href="/docs" className="hover:text-(--ink)">{copy.footer.docs}</a>
               <a href={lang === "tr" ? "/tr/dnd" : "/dnd"} className="hover:text-(--ink)">D&amp;D</a>

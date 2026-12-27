@@ -472,6 +472,13 @@ export function ClubDecksPanel({ roomId, onOpenBooth, onClose, lights, crowd }: 
       {tab === "music" && (
         <div className="lr-row">
           <button type="button" onClick={onOpenBooth} title={t("club.fullBoothTitle")}><ExternalLink size={13} /> {t("club.fullBooth")}</button>
+          <button
+            type="button"
+            onClick={() => window.open("https://github.com/Coxaexs/hoffle-ai-dj-studio", "_blank", "noopener,noreferrer")}
+            title="Hoffle AI DJ Studio: standalone desktop AI DJ for your own MP3, FLAC, OGG & WAV files (macOS & Linux)"
+          >
+            <Disc3 size={13} /> Desktop AI DJ
+          </button>
           {onAir && <button type="button" onClick={() => void send({ op: "stop" }, t("club.endNightMsg"))}><Power size={13} /> {t("club.endNight")}</button>}
         </div>
       )}

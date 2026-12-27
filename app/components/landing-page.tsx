@@ -10,6 +10,7 @@ import { LANDING_FUN_CSS } from "./landing-styles";
 import { SETUP_PATH } from "./setup-copy";
 import { LANDING_COPY, LANDING_PATH, type LandingCopy, type LandingLang } from "./landing-copy";
 import {
+  AI_DJ_REPO,
   APP_URL,
   GithubMark,
   REPO,
@@ -77,6 +78,10 @@ const INSTALL_URL = `${APP_URL}/?install`;
 const SELF_HOST = `git clone ${REPO}.git hoffle
 cd hoffle
 docker compose up -d`;
+
+const AI_DJ_INSTALL = `git clone ${AI_DJ_REPO}.git
+cd hoffle-ai-dj-studio
+./install.sh && ./hoffle-dj`;
 
 function jsonLd(lang: LandingLang, copy: LandingCopy) {
   const url = lang === "en" ? `${SITE}/` : `${SITE}${LANDING_PATH[lang]}`;
@@ -806,6 +811,47 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
                   className="block h-auto w-full rounded-[34px]"
                 />
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Hoffle AI DJ Studio ─────────────────────────────────── */}
+        <section id="ai-dj" className="scroll-mt-4 border-t border-(--line) bg-(--paper-2) px-4 py-20 sm:px-6 sm:py-24">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[5fr_7fr]">
+            <div>
+              <p className="text-sm font-semibold text-(--violet)">{copy.aiDj.eyebrow}</p>
+              <h2 className={`${sectionTitle} mt-2`}>{copy.aiDj.title}</h2>
+              <p className="mt-4 leading-relaxed text-(--ink-2)">{copy.aiDj.body}</p>
+              <ul className="mt-5 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-(--ink-2) marker:text-(--muted)">
+                {copy.aiDj.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <a href={AI_DJ_REPO} target="_blank" rel="noopener noreferrer" className={primaryButton}>
+                  <GithubMark className="h-4 w-4" />
+                  {copy.aiDj.cta}
+                </a>
+                <span className="text-sm text-(--muted)">{copy.aiDj.platforms}</span>
+              </div>
+              <div className="mt-5 overflow-hidden rounded-xl border border-(--line) bg-(--slab) text-white">
+                <div className="flex h-9 items-center justify-between border-b border-white/10 px-3.5 text-xs text-white/60">
+                  <span>macOS &amp; Linux</span>
+                  <CopyButton text={AI_DJ_INSTALL} labels={{ copy: copy.selfHost.copy, copied: copy.selfHost.copied }} />
+                </div>
+                <pre className="overflow-x-auto px-3.5 py-3 text-xs leading-relaxed text-white/90"><code>{AI_DJ_INSTALL}</code></pre>
+              </div>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-(--line) bg-(--slab) shadow-[0_30px_60px_-35px_rgba(20,15,40,.55)]">
+              <img
+                src="/shots/hoffle-ai-dj-studio-1280.png"
+                width={1280}
+                height={800}
+                loading="lazy"
+                decoding="async"
+                alt={copy.aiDj.alt}
+                className="block h-auto w-full"
+              />
             </div>
           </div>
         </section>
