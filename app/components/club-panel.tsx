@@ -475,7 +475,7 @@ export function ClubDecksPanel({ roomId, onOpenBooth, onClose, lights, crowd }: 
           <button
             type="button"
             onClick={() => window.open("https://github.com/Coxaexs/hoffle-ai-dj-studio", "_blank", "noopener,noreferrer")}
-            title="Hoffle AI DJ Studio: standalone desktop AI DJ for your own MP3, FLAC, OGG & WAV files (macOS & Linux)"
+            title="Hoffle AI DJ Studio: standalone desktop AI DJ for your own MP3, FLAC, OGG & WAV files (macOS, Linux & Windows)"
           >
             <Disc3 size={13} /> Desktop AI DJ
           </button>

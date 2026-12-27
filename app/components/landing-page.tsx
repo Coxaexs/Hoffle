@@ -83,6 +83,10 @@ const AI_DJ_INSTALL = `git clone ${AI_DJ_REPO}.git
 cd hoffle-ai-dj-studio
 ./install.sh && ./hoffle-dj`;
 
+const AI_DJ_INSTALL_WIN = `git clone ${AI_DJ_REPO}.git
+cd hoffle-ai-dj-studio
+powershell -ExecutionPolicy Bypass -File .\\install.ps1; .\\hoffle-dj.bat`;
+
 function jsonLd(lang: LandingLang, copy: LandingCopy) {
   const url = lang === "en" ? `${SITE}/` : `${SITE}${LANDING_PATH[lang]}`;
   return {
@@ -834,12 +838,21 @@ export async function LandingPage({ lang = "en" }: { lang?: LandingLang }) {
                 </a>
                 <span className="text-sm text-(--muted)">{copy.aiDj.platforms}</span>
               </div>
-              <div className="mt-5 overflow-hidden rounded-xl border border-(--line) bg-(--slab) text-white">
-                <div className="flex h-9 items-center justify-between border-b border-white/10 px-3.5 text-xs text-white/60">
-                  <span>macOS &amp; Linux</span>
-                  <CopyButton text={AI_DJ_INSTALL} labels={{ copy: copy.selfHost.copy, copied: copy.selfHost.copied }} />
+              <div className="mt-5 space-y-2.5">
+                <div className="overflow-hidden rounded-xl border border-(--line) bg-(--slab) text-white">
+                  <div className="flex h-9 items-center justify-between border-b border-white/10 px-3.5 text-xs text-white/60">
+                    <span>macOS &amp; Linux</span>
+                    <CopyButton text={AI_DJ_INSTALL} labels={{ copy: copy.selfHost.copy, copied: copy.selfHost.copied }} />
+                  </div>
+                  <pre className="overflow-x-auto px-3.5 py-3 text-xs leading-relaxed text-white/90"><code>{AI_DJ_INSTALL}</code></pre>
                 </div>
-                <pre className="overflow-x-auto px-3.5 py-3 text-xs leading-relaxed text-white/90"><code>{AI_DJ_INSTALL}</code></pre>
+                <div className="overflow-hidden rounded-xl border border-(--line) bg-(--slab) text-white">
+                  <div className="flex h-9 items-center justify-between border-b border-white/10 px-3.5 text-xs text-white/60">
+                    <span>Windows (PowerShell)</span>
+                    <CopyButton text={AI_DJ_INSTALL_WIN} labels={{ copy: copy.selfHost.copy, copied: copy.selfHost.copied }} />
+                  </div>
+                  <pre className="overflow-x-auto px-3.5 py-3 text-xs leading-relaxed text-white/90"><code>{AI_DJ_INSTALL_WIN}</code></pre>
+                </div>
               </div>
             </div>
             <div className="overflow-hidden rounded-2xl border border-(--line) bg-(--slab) shadow-[0_30px_60px_-35px_rgba(20,15,40,.55)]">

@@ -452,7 +452,7 @@ const en: LandingCopy = {
       "Synced lyrics from LRCLIB or local Whisper word timing, plus shareable ai-dj-data Git repos to save or swap DJ brains.",
     ],
     cta: "Get it on GitHub",
-    platforms: "macOS & Linux · MIT · Free & open source",
+    platforms: "macOS, Linux & Windows · MIT · Free & open source",
     alt: "Hoffle AI DJ Studio running locally: Club React visualizer, dual RGB waveforms, live filter sweep transition, coral and lavender jog wheels and mixer",
   },
   voice: {
@@ -998,7 +998,7 @@ const tr: LandingCopy = {
       "LRCLIB veya yerel Whisper ile kelime kelime şarkı sözü zamanlaması; kendi ai-dj-data Git reponu bağlayıp kaydedebilme.",
     ],
     cta: "GitHub'dan indir",
-    platforms: "macOS & Linux · MIT · Ücretsiz ve açık kaynak",
+    platforms: "macOS, Linux & Windows · MIT · Ücretsiz ve açık kaynak",
     alt: "Yerel çalışan Hoffle AI DJ Studio: Club React görselleştirici, çift RGB dalga formu, canlı geçiş çubuğu, mercan ve lavanta plak desteleri ve mikser",
   },
   voice: {
