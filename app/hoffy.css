@@ -32,33 +32,34 @@
 /* Hidden until it starts to fall, so it doesn't hang over Hoffy's head during the delay. */
 @keyframes hoffy-hat { 0% { transform: translateY(-300px); opacity: 0; } 1% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
 
-/* A film on its way: Hoffy, a bucket, and popcorn popping out of it. */
+/* A film on its way: doodle Hoffy goes around the picture and drops popcorn (film-loading.tsx moves him). */
+@font-face {
+  font-family: "Film Hand"; font-display: swap; src: url("/hangout/fonts/patrick-hand/patrick-hand-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20C0;
+}
+@font-face { font-family: "Film Hand"; font-display: swap; src: url("/hangout/fonts/patrick-hand/patrick-hand-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F; }
 .film-loading {
-  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  padding: 12px; background: rgba(12, 8, 24, .55); color: #fff; text-align: center; pointer-events: none; animation: hoffy-fade .3s both;
+  container-type: size; position: absolute; inset: 0; z-index: 1; overflow: hidden; display: grid; place-items: center;
+  background: rgba(12, 8, 24, .6); color: #fff; text-align: center; pointer-events: none; animation: hoffy-fade .3s both;
 }
-.film-loading-art { position: relative; width: clamp(64px, 34%, 168px); aspect-ratio: 1; flex: 0 1 auto; }
-.film-loading strong { font-size: 15px; }
+.film-loading-text { display: grid; gap: 4px; justify-items: center; padding: 12px; }
+.film-loading strong { font: 400 clamp(18px, 3.4cqw, 28px)/1.15 "Film Hand", ui-rounded, system-ui, sans-serif; }
 .film-loading small { max-width: 320px; font-size: 12px; opacity: .85; }
-.film-popcorn { position: absolute; left: 50%; bottom: -2%; width: 38%; translate: -50% 0; overflow: visible; }
-.film-pops path { transform-box: fill-box; transform-origin: 50% 50%; animation: film-pop 1.5s cubic-bezier(.3, 0, .6, 1) infinite; }
-.film-pops path:nth-child(1) { --dx: -26px; --up: -62px; }
-.film-pops path:nth-child(2) { --dx: -12px; --up: -92px; animation-delay: -.9s; }
-.film-pops path:nth-child(3) { --dx: 6px; --up: -74px; animation-delay: -.4s; }
-.film-pops path:nth-child(4) { --dx: 16px; --up: -98px; animation-delay: -1.2s; }
-.film-pops path:nth-child(5) { --dx: 28px; --up: -58px; animation-delay: -.65s; }
-@keyframes film-pop {
-  0%, 100% { transform: none; }
-  45% { transform: translate(var(--dx), var(--up)) rotate(200deg); }
-  80% { transform: translate(0, 0) rotate(360deg); }
-}
+.film-loading-stage { position: absolute; inset: 0; overflow: hidden; contain: strict; }
+.film-hoffy { position: absolute; left: 0; top: 0; width: 120px; height: 121px; will-change: transform; }
+.film-hoffy-layer { position: absolute; inset: 0; will-change: transform; }
+.film-hoffy svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.film-popcorn svg { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; overflow: visible; opacity: 0; }
+.film-burst { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; opacity: 0; overflow: visible; fill: none; stroke: #ffe27a; stroke-width: 6; stroke-linecap: round; }
 .film-loading-room {
-  inset: auto auto 220px 50%; translate: -50% 0; width: min(260px, calc(100% - 24px)); border-radius: 16px; background: rgba(12, 8, 24, .72); animation: none;
+  inset: auto auto 220px 50%; translate: -50% 0; width: min(340px, calc(100% - 24px)); aspect-ratio: 16 / 9;
+  border-radius: 14px; border: 3px solid rgba(255, 255, 255, .16); background: rgba(12, 8, 24, .82); animation: none;
 }
-.film-loading-room .film-loading-art { width: 96px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hoffy, .hoffy *, .film-loading, .film-pops path { animation: none !important; }
+  .hoffy, .hoffy *, .film-loading { animation: none !important; }
+  .film-hoffy { inset: 8% auto auto 50%; width: min(48cqh, 40cqw, 190px); height: auto; aspect-ratio: 1; translate: -50% 0; }
+  .film-loading-text { align-self: end; }
 }
 
 /* The opening screen. The chat layout's 3-column rule is !important, which
