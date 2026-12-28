@@ -172,6 +172,12 @@ export function MiniVoiceBar({
             audio={voice.screenShareAudio}
             onAudio={voice.setScreenShareAudio}
             onClose={() => setSidebarShareSetupOpen(false)}
+            monitor={voice.captureMonitor}
+            onMonitor={voice.setCaptureMonitor}
+            onStartCapture={(capture) => {
+              setSidebarShareSetupOpen(false);
+              void voice.startCaptureShare(capture);
+            }}
             onStart={() => {
               setSidebarShareSetupOpen(false);
               void voice.startScreenShare(voice.screenQuality, voice.screenShareAudio, voice.screenFilm);

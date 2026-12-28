@@ -9,7 +9,8 @@ import { inTauriShell, installTauriHotkeys, tellTauriInCall } from "../lib/tauri
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClientEvent, VoiceParticipant } from "@/lib/protocol";
 import { apiFetch } from "../lib/client";
-import { cameraConstraints, unlockAudio } from "../lib/devices";
+import { captureAudioConstraints, captureVideoConstraints, type CaptureChoice } from "../lib/capture-card";
+import { cameraConstraints, registerMedia, unlockAudio, unregisterMedia } from "../lib/devices";
 import { isTypingTarget, matchesCombo } from "../lib/hotkeys";
 import { HEAD_RECENTER_EVENT, headTrackingPossible, type HeadTrackingStatus } from "../lib/head-tracking";
 import { webcamHeadTrackingPossible } from "../lib/webcam-head-tracking";
@@ -570,10 +571,44 @@ export function useVoice({
     ];
   }, [remoteStreams, sfuStreams, roster]);
   const [screenSharing, setScreenSharing] = useState(false);
+  /** The share is a capture card: your own screen is not in it. */
+  const [captureSharing, setCaptureSharing] = useState(false);
   // Streamer Mode's "automatically while I share my screen".
   useEffect(() => {
-    setStreamerSharing(screenSharing);
-  }, [screenSharing]);
+    setStreamerSharing(screenSharing && !captureSharing);
+  }, [screenSharing, captureSharing]);
+  /** Hearing the capture card yourself, for when it is not also on a TV. */
+  const [captureMonitor, setCaptureMonitorState] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem("huddle:capture-monitor") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const setCaptureMonitor = useCallback((on: boolean) => {
+    setCaptureMonitorState(on);
+    try {
+      localStorage.setItem("huddle:capture-monitor", String(on));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    const track = captureSharing && captureMonitor ? screenStreamRef.current?.getAudioTracks()[0] : undefined;
+    if (!track) return;
+    // A copy, so muting the share for the room does not mute it for you.
+    const copy = track.clone();
+    copy.enabled = true;
+    const element = new Audio();
+    element.srcObject = new MediaStream([copy]);
+    registerMedia(element);
+    void element.play().catch(() => undefined);
+    return () => {
+      unregisterMedia(element);
+      element.pause();
+      element.srcObject = null;
+      copy.stop();
+    };
+  }, [captureSharing, captureMonitor]);
   const [screenShareAudio, setScreenShareAudioState] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     return localStorage.getItem("huddle:screenshare-audio") !== "false";
@@ -640,8 +675,6 @@ export function useVoice({
       localStorage.setItem("huddle:screenshare-film", String(enabled));
     } catch {}
   }, []);
-  const screenFilmRef = useRef(screenFilm);
-  screenFilmRef.current = screenFilm;
   const [micSettings, setMicSettingsState] = useState<MicSettings>(() =>
     readMicSettings(),
   );
@@ -691,6 +724,8 @@ export function useVoice({
   const screenStreamRef = useRef<MediaStream | null>(null);
   /** What makes the published screen audio: the echo canceller, or the desktop app's per-app capture. */
   const screenAudioRef = useRef<ScreenEcho | null>(null);
+  /** Whether the live share is sent for smooth motion rather than sharp text. */
+  const screenMotionRef = useRef(false);
   /** Stops the preview frames your screen share sends for the hover card. */
   const screenPreviewStopRef = useRef<(() => void) | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
@@ -2143,7 +2178,7 @@ export function useVoice({
     }
     for (const track of screenStreamRef.current?.getTracks() || []) {
       await (track.kind === "video"
-        ? publish(track, "screen", { screen: screenQualityRef.current, film: screenFilmRef.current })
+        ? publish(track, "screen", { screen: screenQualityRef.current, film: screenMotionRef.current })
         : publish(track, "screen-audio", { bitrate: SFU_SCREEN_AUDIO_BITRATE }));
     }
     for (const track of cameraStreamRef.current?.getVideoTracks() || []) {
@@ -2504,6 +2539,7 @@ export function useVoice({
     screenPreviewStopRef.current = null;
     screenStreamRef.current = null;
     setScreenSharing(false);
+    setCaptureSharing(false);
     setHasScreenAudio(false);
     setScreenAudioMuted(false);
     playScreenShareStopSound();
@@ -2809,6 +2845,105 @@ export function useVoice({
     };
   }, [channelId, switchMicrophone]);
 
+  /** Puts a captured stream in the room as this seat's share. */
+  const goLive = useCallback(
+    async (stream: MediaStream, quality: ScreenShareQuality, motion: boolean, capture = false) => {
+      // Tells the encoder what it is looking at: a film or a game wants smooth
+      // motion, a desktop wants legible text. Applies to the mesh as well.
+      const video = stream.getVideoTracks()[0];
+      if (video) video.contentHint = motion ? "motion" : "detail";
+      screenMotionRef.current = motion;
+      screenStreamRef.current = stream;
+      setScreenQuality(quality);
+      setScreenSharing(true);
+      setCaptureSharing(capture);
+      setHasScreenAudio(stream.getAudioTracks().length > 0);
+      window.dispatchEvent(new Event("huddle-audio-recover"));
+      setScreenAudioMuted(false);
+      playScreenShareStartSound();
+      // Publishes the stream id and puts it in your own view.
+      announceVideo();
+      screenPreviewStopRef.current?.();
+      screenPreviewStopRef.current = startScreenPreviewCapture(
+        stream,
+        (image, title) => {
+          send({ t: "stream-preview", image, title });
+        },
+        !capture,
+      );
+      stream.getVideoTracks()[0].addEventListener("ended", stopScreenShare, {
+        once: true,
+      });
+      for (const [remoteId, peer] of peersRef.current) {
+        for (const track of stream.getTracks()) {
+          const sender = peer.addTrack(track, stream);
+          if (track.kind === "audio") {
+            await tuneAudioSender(sender, screenAudioBitrate(peersRef.current.size));
+          }
+        }
+        await negotiatePeer(remoteId, peer);
+      }
+      for (const track of stream.getTracks()) {
+        await sfuRef.current
+          ?.publish(
+            track,
+            track.kind === "video" ? "screen" : "screen-audio",
+            { screen: quality, film: motion, bitrate: SFU_SCREEN_AUDIO_BITRATE },
+          )
+          .catch(() => undefined);
+      }
+    },
+    [announceVideo, negotiatePeer, send, setScreenQuality, stopScreenShare],
+  );
+
+  /**
+   * Shares a capture card: its picture and its sound go out as a screen share,
+   * so everyone watches it with what they already have.
+   */
+  const startCaptureShare = useCallback(
+    async (choice: CaptureChoice, quality: ScreenShareQuality = screenQuality) => {
+      const room = channelIdRef.current;
+      if (!room) {
+        setError("Join a voice channel before sharing.");
+        return;
+      }
+      stopScreenShare();
+      const tracks: MediaStreamTrack[] = [];
+      const drop = () => tracks.forEach((track) => track.stop());
+      try {
+        const picture = await navigator.mediaDevices.getUserMedia({
+          video: captureVideoConstraints(choice.videoId, quality),
+        });
+        tracks.push(...picture.getVideoTracks());
+        let silent = false;
+        if (choice.audioId) {
+          // On its own, so a sound input that will not open does not cost the picture.
+          const sound = await navigator.mediaDevices
+            .getUserMedia({ audio: captureAudioConstraints(choice.audioId) })
+            .catch(() => null);
+          if (sound) tracks.push(...sound.getAudioTracks());
+          else silent = true;
+        }
+        // Left, or changed rooms, while the card was opening.
+        if (channelIdRef.current !== room) return drop();
+        if (silent) setError("The capture card's sound could not be opened, so only the picture is shared.");
+        await goLive(new MediaStream(tracks), quality, true, true);
+      } catch (captureError) {
+        // Once it is live, stopping is stopScreenShare's job.
+        if (!tracks.some((track) => screenStreamRef.current?.getTracks().includes(track))) drop();
+        const name = (captureError as DOMException)?.name;
+        setError(
+          name === "NotAllowedError"
+            ? "Camera access is blocked, and a capture card counts as a camera. Allow it in your browser settings."
+            : name === "OverconstrainedError" || name === "NotFoundError"
+              ? "That capture card is not connected any more."
+              : "The capture card could not start. Close any other app that is using it, such as OBS, and try again.",
+        );
+      }
+    },
+    [goLive, screenQuality, stopScreenShare],
+  );
+
   const startScreenShare = useCallback(
     async (quality: ScreenShareQuality = screenQuality, withAudio?: boolean, film: boolean = screenFilm) => {
       if (!channelIdRef.current) {
@@ -2906,46 +3041,8 @@ export function useVoice({
           screenAudioRef.current = shared;
           stream = new MediaStream([...stream.getVideoTracks(), shared.track]);
         }
-        // Tells the encoder what it is looking at: a film wants smooth motion,
-        // a desktop wants legible text. Applies to the mesh as well.
-        const video = stream.getVideoTracks()[0];
-        if (video) video.contentHint = film ? "motion" : "detail";
-        screenStreamRef.current = stream;
-        setScreenQuality(quality);
         setScreenFilm(film);
-        setScreenSharing(true);
-        const audioTracks = stream.getAudioTracks();
-        setHasScreenAudio(audioTracks.length > 0);
-        window.dispatchEvent(new Event("huddle-audio-recover"));
-        setScreenAudioMuted(false);
-        playScreenShareStartSound();
-        // Publishes the stream id and puts it in your own view.
-        announceVideo();
-        screenPreviewStopRef.current?.();
-        screenPreviewStopRef.current = startScreenPreviewCapture(stream, (image, title) => {
-          send({ t: "stream-preview", image, title });
-        });
-        stream.getVideoTracks()[0].addEventListener("ended", stopScreenShare, {
-          once: true,
-        });
-        for (const [remoteId, peer] of peersRef.current) {
-          for (const track of stream.getTracks()) {
-            const sender = peer.addTrack(track, stream);
-            if (track.kind === "audio") {
-              await tuneAudioSender(sender, screenAudioBitrate(peersRef.current.size));
-            }
-          }
-          await negotiatePeer(remoteId, peer);
-        }
-        for (const track of stream.getTracks()) {
-          await sfuRef.current
-            ?.publish(
-              track,
-              track.kind === "video" ? "screen" : "screen-audio",
-              { screen: quality, film, bitrate: SFU_SCREEN_AUDIO_BITRATE },
-            )
-            .catch(() => undefined);
-        }
+        await goLive(stream, quality, film);
       } catch (shareError) {
         if ((shareError as DOMException)?.name !== "NotAllowedError") {
           setError("Screen sharing could not start. Try a lower quality setting.");
@@ -2955,7 +3052,7 @@ export function useVoice({
         }
       }
     },
-    [announceVideo, negotiatePeer, screenFilm, screenQuality, screenShareAudio, send, setScreenFilm, setScreenQuality, stopScreenShare],
+    [goLive, screenFilm, screenQuality, screenShareAudio, setScreenFilm, stopScreenShare],
   );
 
   // Sent back to a stage audience: everyone else already drops this seat's
@@ -3392,6 +3489,10 @@ export function useVoice({
     setScreenFilm,
     startScreenShare,
     stopScreenShare,
+    startCaptureShare,
+    captureSharing,
+    captureMonitor,
+    setCaptureMonitor,
     cameraOn,
     cameraBackground,
     setCameraBackground,

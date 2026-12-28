@@ -1,7 +1,7 @@
 "use client";
 
 import { useModuleOn } from "@/app/lib/modules";
-import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Webcam, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, MessageCircleQuestionMark } from "lucide-react";
+import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Webcam, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, Ear, MessageCircleQuestionMark } from "lucide-react";
 import { BUILTIN_BACKGROUND_IMAGES, type CustomBackgroundItem } from "../../lib/virtual-background";
 import { ScreenShareSetup } from "../screen-share-setup";
 import type { LivingRoom } from "../../hooks/use-living-room";
@@ -136,6 +136,12 @@ export function StageBottomBar({
               audio={voice.screenShareAudio ?? true}
               onAudio={(audio) => voice.setScreenShareAudio?.(audio)}
               onClose={() => setScreenSharePopoverOpen(false)}
+              monitor={voice.captureMonitor}
+              onMonitor={voice.setCaptureMonitor}
+              onStartCapture={(capture) => {
+                setScreenSharePopoverOpen(false);
+                void voice.startCaptureShare?.(capture);
+              }}
               onStart={() => {
                 setScreenSharePopoverOpen(false);
                 void voice.startScreenShare(voice.screenQuality, voice.screenShareAudio ?? true, voice.screenFilm ?? false);
@@ -545,6 +551,17 @@ export function StageBottomBar({
               {voice.screenAudioMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
             </button>
           )}
+          {voice.captureSharing && voice.hasScreenAudio && (
+            <button
+              type="button"
+              className={`vctrl-btn ml-1 ${voice.captureMonitor ? "active" : ""}`}
+              aria-pressed={Boolean(voice.captureMonitor)}
+              onClick={() => voice.setCaptureMonitor?.(!voice.captureMonitor)}
+              title={t("voice.captureSetup.monitor")}
+            >
+              <Ear size={18} />
+            </button>
+          )}
 
           {/* Screen share setup popover when starting to share */}
           {screenSharePopoverOpen && !voice.screenSharing && (
@@ -557,6 +574,12 @@ export function StageBottomBar({
               audio={voice.screenShareAudio ?? true}
               onAudio={(audio) => voice.setScreenShareAudio?.(audio)}
               onClose={() => setScreenSharePopoverOpen(false)}
+              monitor={voice.captureMonitor}
+              onMonitor={voice.setCaptureMonitor}
+              onStartCapture={(capture) => {
+                setScreenSharePopoverOpen(false);
+                void voice.startCaptureShare?.(capture);
+              }}
               onStart={() => {
                 setScreenSharePopoverOpen(false);
                 void voice.startScreenShare(voice.screenQuality, voice.screenShareAudio ?? true, voice.screenFilm ?? false);

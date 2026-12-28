@@ -42,6 +42,18 @@ Odadakiler paylaşımını izlerken alt çubuktaki **Aktif yayına odaklan** dü
 
 > **İpucu:** Tarayıcıda sistem sesi her zaman paylaşılamaz (özellikle Mac'te). Bir oyunun ya da uygulamanın sesini kesin olarak paylaşmak için Hoffle'ın masaüstü uygulamasını kullan.
 
+## Yakalama kartı (konsol) paylaşımı
+
+PlayStation, Xbox, Switch ya da ikinci bir bilgisayarı yakalama kartıyla doğrudan odaya, sesiyle birlikte verebilirsin. OBS gerekmez.
+
+1. Kartı bilgisayarına tak ve odadayken **Ekran Paylaş** düğmesine bas.
+2. Üstten **Yakalama kartı**'nı seç. Tarayıcı kamera izni isterse ver; tarayıcılar yakalama kartını kamera sayar.
+3. Kartın kendiliğinden seçilir. **Ses** kutusunda kartın ses girişi görünmüyorsa listeden seç.
+4. Konsolun sesi televizyondan gelmiyorsa **Sesi ben de duyayım** kutusunu işaretle.
+5. **Paylaşımı Başlat**'a bas.
+
+> **İpucu:** Görüntü siyah kalıyorsa kart başka bir uygulamada (örneğin OBS) açık olabilir. PlayStation'da ayrıca ayarlardan **HDCP**'yi kapatman gerekir.
+
 ## Ses tahtası (soundboard)
 
 Sol alttaki ses bağlantısı kutusunda hoparlör simgesine bas. **Instant Presets** sekmesinde hazır kısa sesler (korna, ba-dum-tss gibi), **Server Clips** sekmesinde sunucuya yüklenmiş sesler bulunur. Birine basınca odadaki herkes duyar. Kaydırıcı, ses tahtasının sana ne kadar yüksek geleceğini ayarlar.
