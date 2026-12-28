@@ -178,6 +178,7 @@ const ICONS: Record<string, ReactNode> = {
   "call:deafen": <Headphones size={15} />,
   "call:camera": <Video size={15} />,
   "call:screen": <Monitor size={15} />,
+  "call:watch": <Film size={15} />,
   "call:focus": <LayoutGrid size={15} />,
   "call:activities": <Sparkles size={15} />,
   "call:more": <MoreHorizontal size={15} />,

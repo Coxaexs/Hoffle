@@ -6,7 +6,7 @@ import { markAchievement } from "../lib/achievement-client";
 import { apiUrl } from "../lib/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Armchair, ChessPawn, ChevronDown, Clapperboard, Crosshair, Crown, Disc3, DoorOpen, Dices, ExternalLink, Eye, EyeOff, Flame, Fish, Footprints, Gamepad2, HelpCircle, Landmark, Music, Navigation, Map as MapIcon, Film, Maximize2, Minimize2, Pause, Play, Settings2, SkipBack, SkipForward, SlidersHorizontal, Subtitles, Swords, Trees, UserRound, Users, Volume2, VolumeX, X } from "lucide-react";
+import { Armchair, ChessPawn, ChevronDown, Clapperboard, Crosshair, Crown, Disc3, DoorOpen, Dices, ExternalLink, Eye, EyeOff, Flame, Fish, Footprints, Gamepad2, HelpCircle, Landmark, Music, Navigation, Map as MapIcon, Film, Maximize2, Minimize2, Play, Settings2, SkipBack, SkipForward, SlidersHorizontal, Subtitles, Swords, Trees, UserRound, Users, X } from "lucide-react";
 import { playbackPosition, type DiceRollEvent, type PlayerState, type VoiceParticipant } from "@/lib/protocol";
 import { useClubSkin, useRoomDoodle, type LivingRoom, type RoomTheme } from "../hooks/use-living-room";
 import { CLUB_DJ_SEAT, CLUB_STAGE, GM_SEAT_ID, JUMP_SIGNAL, LOUNGE_EMOTES, TABLE_CENTRE, TABLE_RADIUS, VENUE_IDS, fishingSpot, headingTo, inAnnex, routeTo, seatById, stepTo, venueById, wrapHeading, type LoungePose, type VenueId } from "../lib/living-room";
@@ -36,7 +36,7 @@ import { DeepPixelWatcher, deepPixelPlayerId, tileAt, type BoardGameState } from
 import { BoardHallMenu } from "./board-hall-menu";
 import { useDeepPixelBridge } from "../hooks/use-deeppixel-bridge";
 import { TableExtras, behindScreen, type TentSpec, type CharacterTokenSpec, type ScreenPage } from "./tabletop-extras";
-import { BardPanel, BoothPanel, CharacterPanel, GameMasterPanel, InitiativePanel, PAWN_NAMES, PawnsPanel, SeatFinder, WatchPanel, type WatchInfo } from "./lounge-panels";
+import { BardPanel, BoothPanel, CharacterPanel, GameMasterPanel, InitiativePanel, LOUNGE_PANEL_CSS, PAWN_NAMES, PawnsPanel, SeatFinder, WatchPanel, type WatchInfo } from "./lounge-panels";
 import { openDndCompanion } from "../lib/dnd-sso";
 import { PAWN_SQUARES, TablePawns, type PawnShow } from "./tabletop-pawns";
 import { TableOverlay, type AreaPreview } from "./tabletop-overlay";
@@ -55,10 +55,12 @@ import {
   type ScreenPageId, type ScreenRole,
 } from "../lib/gm-screen";
 import { isFullscreen, onFullscreenChange, toggleFullscreen as toggleElementFullscreen } from "../lib/fullscreen";
-import { AREA_FLEETING_MS, DEFAULT_SQUARES, LOUNGE_SWITCHES, TABLE_MOODS, addInitiative, clampPawnSpot, currentEntry, mapFromTable, removeInitiative, stepTurn, watchPosition, type AreaOp, type PawnKind, type PawnOp, type LoungeSwitches, type SpellFxEvent, type TableArea, type TableCard, type TableCharacter, type TableFog, type TableMood, type TablePawn, type WatchState } from "@/lib/lounge-shared";
+import { AREA_FLEETING_MS, DEFAULT_SQUARES, LOUNGE_SWITCHES, TABLE_MOODS, addInitiative, clampPawnSpot, currentEntry, filmProgress, mapFromTable, removeInitiative, stepTurn, watchPosition, type AreaOp, type PawnKind, type PawnOp, type LoungeSwitches, type SpellFxEvent, type TableArea, type TableCard, type TableCharacter, type TableFog, type TableMood, type TablePawn, type WatchState } from "@/lib/lounge-shared";
 import { attachWatchSource } from "../lib/watch-source";
 import { createRoomFollower, roomMoment } from "../lib/watch-sync";
-import { partyPlayerOn } from "../lib/tune-in";
+import { OPEN_WATCH_PANEL, partyPlayerOn, tunedWatch, watchTileKey } from "../lib/tune-in";
+import { WatchBar } from "./watch-bar";
+import type { WatchParty } from "../hooks/use-watch-party";
 import { SubtitleOverlay } from "./watch-subtitles";
 import { apiFetch } from "../lib/client";
 import { playCriticalFumbleSound, playCriticalSuccessSound, playDiceRollSound } from "../lib/dice-sounds";
@@ -141,6 +143,8 @@ interface Props {
   participants: VoiceParticipant[];
   connectionId: string | null;
   speaking: Set<string>;
+  /** The film everyone here is watching, and who has its controls (a recording being rendered has none). */
+  film?: WatchParty;
   /** Live screen shares; the first one plays on the TV above the fireplace. */
   screens: Array<{ stream: MediaStream; name: string }>;
   /** Live cameras by seat: a person with their camera on shows it on their token. */
@@ -597,7 +601,7 @@ function useScreenNotes(role: ScreenRole) {
 const rollLine = (roll: DiceRollEvent) =>
   roll.summary ? `${roll.expression}: ${roll.summary.toLowerCase()}` : `${roll.expression} = ${roll.total}`;
 
-export function LivingRoomView({ room, participants, connectionId, speaking, screens, cameras = [], deafened, nowPlaying = null, serverNow, diceRoll = null, onDiceRollDone, onCommand, canProject = false, boardGameId = null, onPlayBoardGame, serverId = null, chatMessages, onSendChat, channelId = null }: Props) {
+export function LivingRoomView({ room, film, participants, connectionId, speaking, screens, cameras = [], deafened, nowPlaying = null, serverNow, diceRoll = null, onDiceRollDone, onCommand, canProject = false, boardGameId = null, onPlayBoardGame, serverId = null, chatMessages, onSendChat, channelId = null }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [view, setView] = useState<CameraView>(() => (room.venue === "tabletop" ? "overhead" : "follow"));
   const userPickedViewRef = useRef(false);
@@ -642,6 +646,12 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   }, []);
   // Falls back to filling the window (and the window itself) where the webview has no Fullscreen API.
   const toggleFullscreen = () => void toggleElementFullscreen(shellRef.current);
+  // The call bar's film button: in here it opens the room's own panel.
+  useEffect(() => {
+    const open = () => setPanel((current) => (current === "watch" ? null : "watch"));
+    window.addEventListener(OPEN_WATCH_PANEL, open);
+    return () => window.removeEventListener(OPEN_WATCH_PANEL, open);
+  }, []);
   const venueHint = (apartment ? APARTMENT_HINT : VENUE_HINTS[venueId]) + (venueId === "cinema" && canProject ? " You can run the show from the projection booth: the door at the back of the hall, on the left." : "");
   const hintKey = apartment ? "apartment" : venueId;
   const [hint, setHint] = useState<string | null>(null);
@@ -934,8 +944,8 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   const pawnRef = useRef<{ held: string | null; tap: (id: string) => void; moveTo: (x: number, z: number) => void; openCabinet: () => void; landed: (id: string, terrain: Terrain) => void }>({
     held: null, tap: () => undefined, moveTo: () => undefined, openCabinet: () => undefined, landed: () => undefined,
   });
-  const live = useRef({ room, participants, connectionId, speaking, screens, cameras, view, nowPlaying, serverNow, watchVolume, deafened, canProject, followPawn, screenPagesRef, playerPagesRef, isGm: false, turnPawnIds: new Set<string>(), turnUserId: null as string | null });
-  live.current = { ...live.current, room, participants, connectionId, speaking, screens, cameras, view, nowPlaying, serverNow, watchVolume, deafened, canProject, followPawn, screenPagesRef, playerPagesRef };
+  const live = useRef({ room, film, participants, connectionId, speaking, screens, cameras, view, nowPlaying, serverNow, watchVolume, deafened, canProject, followPawn, screenPagesRef, playerPagesRef, isGm: false, turnPawnIds: new Set<string>(), turnUserId: null as string | null });
+  live.current = { ...live.current, room, film, participants, connectionId, speaking, screens, cameras, view, nowPlaying, serverNow, watchVolume, deafened, canProject, followPawn, screenPagesRef, playerPagesRef };
 
   // The room's recorded sounds, placed in 3D and heard from where you are.
   const ambience = useRef<RoomAmbience | null>(null);
@@ -1788,8 +1798,6 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
     /** Since when the film has had too little to play on (a moment's wait is not worth a message). */
     let watchLoadingSince: number | null = null;
     let watchInfoAt = 0;
-    /** The film and queue head this tab last asked the hub to move on from. */
-    let advancedFor = "";
     const dropWatch = () => {
       if (watchVideo) { watchVideo.pause(); watchDetach?.(); watchDetach = null; watchVideo.removeAttribute("src"); watchVideo.load(); }
       watchCounted?.(); watchCounted = null;
@@ -1831,6 +1839,8 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
         element.preload = "auto";
         // Jellyfin films the browser cannot play as they are get converted on the fly (watch-source.ts).
         watchCounted = partyPlayerOn();
+        // Watching it here is watching it: it stays with you on the stage and in the small window.
+        if (live.current.film?.roomId) tunedWatch.add(watchTileKey(live.current.film.roomId));
         watchDetach = attachWatchSource(element, w.url, {
           startAt: watchPosition(w, (live.current.serverNow ?? Date.now)()),
           onProblem: (message) => { watchError = message; },
@@ -1852,18 +1862,11 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       element.volume = live.current.watchVolume;
       element.muted = live.current.deafened;
       const duration = Number.isFinite(element.duration) ? element.duration : 0;
-      let expected = watchPosition(w, (live.current.serverNow ?? Date.now)());
-      let paused = w.paused;
-      if (duration && expected >= duration) {
-        expected = duration; paused = true;
-        // Over: start the next film in the queue. Every tab asks; the hub starts it once.
-        const top = live.current.room.shared.queue?.films[0];
-        const key = top ? `${w.url}|${top.id}` : "";
-        if (key && key !== advancedFor) {
-          advancedFor = key;
-          live.current.room.setShared("queue", { op: "next", from: w.url });
-        }
-      }
+      const progress = filmProgress(w, (live.current.serverNow ?? Date.now)(), duration);
+      const expected = duration ? Math.min(progress.at, duration) : progress.at;
+      const paused = w.paused || progress.over;
+      // Over: start the next film in the queue.
+      if (progress.over) live.current.film?.ended();
       const now = performance.now();
       const loading = element.readyState < 3;
       if (element.readyState >= 1) {
@@ -3016,7 +3019,6 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   );
 
   const activeWatch = room.shared.watch;
-  const activeWatchHere = activeWatch ? watchPosition(activeWatch, (serverNow ?? Date.now)()) : 0;
   const activeWatchQualityBadge = activeWatch?.maxBitrateMbps
     ? `${activeWatch.maxBitrateMbps}M`
     : activeWatch?.quality
@@ -3158,12 +3160,10 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       )}
       {!controlsHidden && panel && (
         <div className={`living-room-panels${panel === "watch" ? " lr-panel-wide" : ""}`}>
-          {panel === "watch" && (
+          {panel === "watch" && film && (
             <WatchPanel
-              watch={room.shared.watch} hubNow={() => (serverNow ?? Date.now)()} info={watchInfo} volume={watchVolume} onVolume={setWatchVolume}
-              setWatch={(value) => room.setShared("watch", value)} onStartSound={() => watchApi.current.start()}
-              onYoutube={onCommand ? () => { onCommand("/watch"); setPanel(null); } : undefined} onClose={() => setPanel(null)}
-              queue={room.shared.queue} myUserId={myUserId} sendQueue={(op) => room.setShared("queue", op)}
+              party={film} info={watchInfo} onStartSound={() => watchApi.current.start()} onClose={() => setPanel(null)}
+              myUserId={myUserId}
               roomSize={new Set(participants.filter((p) => !p.bot && !p.recorder).map((p) => p.id)).size}
               channelId={resolvedChannelId}
             />
@@ -3520,72 +3520,30 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
           </form>
         </div>
       )}
-      {!controlsHidden && activeWatch && (
-        <div className="lr-cinema-bar" role="region" aria-label="Cinema player controls">
-          <button
-            type="button"
-            className="lr-cinema-btn"
-            onClick={() => room.setShared("watch", { url: activeWatch.url, title: activeWatch.title, position: activeWatchHere, paused: !activeWatch.paused })}
-            aria-label={activeWatch.paused ? "Play video" : "Pause video"}
-            title={activeWatch.paused ? "Play" : "Pause"}
-          >
-            {activeWatch.paused ? <Play size={14} /> : <Pause size={14} />}
-          </button>
-          <input
-            type="range"
-            className="lr-cinema-seek"
-            min={0}
-            max={Math.max(1, Math.floor(watchInfo.duration || 1))}
-            step={1}
-            value={Math.min(Math.floor(activeWatchHere), Math.floor(watchInfo.duration || 1))}
-            disabled={!watchInfo.duration}
-            aria-label="Seek video"
-            onChange={(event) => room.setShared("watch", { url: activeWatch.url, title: activeWatch.title, position: Number(event.target.value), paused: activeWatch.paused })}
-          />
-          <span className="lr-cinema-time">
-            {formatClockSec(activeWatchHere)} / {watchInfo.duration ? formatClockSec(watchInfo.duration) : "--:--"}
-          </span>
-          <div className="lr-cinema-vol">
+      {!controlsHidden && film?.watch && (
+        <WatchBar
+          className="in-room"
+          party={film}
+          ready={watchInfo.duration}
+          volume={Math.round(watchVolume * 100)}
+          muted={watchVolume === 0}
+          onVolume={(value) => setWatchVolume(value / 100)}
+          onToggleMute={() => setWatchVolume((v) => (v > 0 ? 0 : 0.8))}
+          subtitles={(
             <button
               type="button"
-              className="lr-cinema-btn"
-              onClick={() => setWatchVolume((v) => (v > 0 ? 0 : 0.8))}
-              aria-label={watchVolume > 0 ? "Mute video" : "Unmute video"}
-              title={watchVolume > 0 ? "Mute" : "Unmute"}
+              className={`watch-btn${subtitlesEnabled ? " is-on" : ""}`}
+              onClick={() => setSubtitlesEnabled((on) => !on)}
+              aria-pressed={subtitlesEnabled}
+              aria-label={subtitlesEnabled ? "Hide subtitles" : "Show subtitles"}
+              title={subtitlesEnabled ? "Subtitles on" : "Subtitles off"}
             >
-              {watchVolume > 0 ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              <Subtitles size={15} />
             </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.02}
-              value={watchVolume}
-              aria-label="Video volume"
-              onChange={(event) => setWatchVolume(Number(event.target.value))}
-            />
-          </div>
-          <button
-            type="button"
-            className={`lr-cinema-btn${subtitlesEnabled ? " active" : ""}`}
-            onClick={() => setSubtitlesEnabled((on) => !on)}
-            aria-pressed={subtitlesEnabled}
-            aria-label={subtitlesEnabled ? "Hide subtitles" : "Show subtitles"}
-            title={subtitlesEnabled ? "Subtitles on" : "Subtitles off"}
-          >
-            <Subtitles size={14} />
-          </button>
-          <span className="lr-cinema-badge" title="Stream quality">{activeWatchQualityBadge}</span>
-          <button
-            type="button"
-            className={`lr-cinema-queue-btn${panel === "watch" ? " active" : ""}`}
-            onClick={() => setPanel(panel === "watch" ? null : "watch")}
-            aria-expanded={panel === "watch"}
-          >
-            <Film size={13} />
-            <span>Watch / Queue</span>
-          </button>
-        </div>
+          )}
+          onBrowse={() => setPanel(panel === "watch" ? null : "watch")}
+          extras={activeWatchQualityBadge && <span className="watch-badge" title="Stream quality">{activeWatchQualityBadge}</span>}
+        />
       )}
       <LivingRoomChat
         messages={resolvedChatMessages}
@@ -3685,26 +3643,13 @@ const LIVING_ROOM_CSS = `
 .living-room-canvas { position: absolute; inset: 0; touch-action: none; }
 .living-room-canvas canvas { width: 100% !important; height: 100% !important; display: block; cursor: pointer; }
 .living-room-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; pointer-events: none; transition: opacity 0.35s ease; z-index: 6; }
-.living-room.cinema-idle .living-room-top,
-.living-room.cinema-idle .lr-cinema-bar { opacity: 0; pointer-events: none; }
+.living-room.cinema-idle .living-room-top { opacity: 0; pointer-events: none; }
 .lr-venue-switcher { position: relative; display: inline-flex; align-items: center; }
 .lr-venue-pill { padding: 0 10px !important; gap: 6px !important; }
 .lr-venue-dropdown { position: absolute; top: calc(100% + 8px); left: 0; min-width: 170px; display: grid; gap: 3px; padding: 6px; border-radius: 12px; background: rgba(15, 16, 22, 0.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45); z-index: 30; }
 .lr-venue-dropdown button { width: 100%; justify-content: flex-start !important; padding: 0 10px !important; height: 32px; border-radius: 8px !important; font-size: 12.5px; }
 .lr-floating-window-body > .living-room-panel { background: transparent; border: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 10px 12px; }
 .lr-floating-window-body > .living-room-panel > .living-room-panel-head { display: none; }
-.lr-cinema-bar { position: absolute; left: 50%; bottom: 136px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; background: rgba(15, 16, 22, 0.84); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4); color: var(--lr-ink, #f4f5f8); font-size: 12px; transition: opacity 0.35s ease; }
-.lr-cinema-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; flex: none; }
-.lr-cinema-btn:hover { background: rgba(255, 255, 255, 0.18); }
-.lr-cinema-btn.active { background: var(--lr-accent); color: #1b1530; }
-.lr-cinema-seek { width: min(210px, 28vw); accent-color: var(--lr-accent); cursor: pointer; }
-.lr-cinema-time { font-variant-numeric: tabular-nums; font-size: 11.5px; opacity: 0.85; white-space: nowrap; }
-.lr-cinema-vol { display: inline-flex; align-items: center; gap: 4px; }
-.lr-cinema-vol input[type="range"] { width: 62px; accent-color: var(--lr-accent); cursor: pointer; }
-.lr-cinema-badge { padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; }
-.lr-cinema-queue-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.1); color: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; flex: none; }
-.lr-cinema-queue-btn:hover { background: rgba(255, 255, 255, 0.2); }
-.lr-cinema-queue-btn.active { background: var(--lr-accent); color: #1b1530; }
 .living-room-title, .living-room-tools { pointer-events: auto; display: flex; align-items: center; gap: 6px; background: var(--lr-panel); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--lr-ink); border: 1px solid var(--lr-edge); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
 .living-room-title small { font-weight: 400; opacity: 0.75; }
 .living-room-tools { padding: 4px; }
@@ -3765,33 +3710,7 @@ const LIVING_ROOM_CSS = `
 .lr-fish-log li.junk { opacity: 0.6; }
 .living-room-panels { position: absolute; top: 58px; left: 10px; width: min(340px, calc(100% - 20px)); max-height: calc(100% - 200px); overflow-y: auto; z-index: 3; }
 .living-room-panels.lr-panel-wide { left: 50%; transform: translateX(-50%); width: min(860px, calc(100% - 28px)); max-height: calc(100% - 120px); }
-.living-room-panel { display: grid; gap: 8px; padding: 10px 12px; background: var(--lr-panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--lr-ink); border: 1px solid var(--lr-edge); border-radius: 14px; font-size: 13px; }
-.living-room-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.living-room-panel-head strong { display: inline-flex; align-items: center; gap: 6px; }
-.living-room-panel-head button { color: inherit; opacity: 0.7; }
-.living-room-panel button:not(.living-room-panel-head button):not(.lr-media-card-btn) { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: inherit; background: rgba(255, 220, 170, 0.1); }
-.living-room-panel button:not(.lr-media-card-btn):hover:not(:disabled) { background: rgba(255, 220, 170, 0.22); }
-.living-room-panel button.primary { background: var(--lr-accent); color: #1b1530; }
-.living-room-panel button:disabled { opacity: 0.45; }
-.living-room-panel input[type="text"], .living-room-panel input:not([type]) { flex: 1; min-width: 0; height: 30px; padding: 0 9px; border-radius: 9px; font-size: 13px; color: inherit; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--lr-edge); }
-.living-room-panel input[type="range"] { flex: 1; accent-color: var(--lr-accent); min-width: 0; }
-.lr-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.lr-line { display: grid; gap: 2px; }
-.lr-title { font-weight: 700; }
-.lr-note { margin: 0; opacity: 0.75; line-height: 1.4; font-size: 12px; }
-.lr-queue { display: grid; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--lr-edge); }
-.lr-queue-head { justify-content: space-between; }
-.lr-queue-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; counter-reset: film; }
-.lr-queue-list li { display: flex; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
-.lr-queue-text { display: grid; flex: 1; min-width: 0; }
-.lr-queue-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; }
-.lr-queue-list small { opacity: 0.65; font-size: 11px; }
-.lr-queue-list button { display: inline-flex; align-items: center; gap: 3px; }
-.lr-queue button.lr-on { background: var(--lr-accent) !important; color: #1b1530 !important; }
-.lr-quality button[aria-checked="true"] { background: var(--lr-accent) !important; color: #1b1530 !important; }
-.lr-quality small { margin-right: 2px; opacity: 0.8; }
-.lr-queue form input { flex: 1; min-width: 0; }
-.lr-wide { width: 100%; justify-content: center; background: var(--lr-accent) !important; color: #1b1530 !important; }
+${LOUNGE_PANEL_CSS}
 .lr-field { display: grid; gap: 3px; }
 .lr-inline { grid-template-columns: 56px 1fr; align-items: center; }
 .living-room-panel button.active { background: var(--lr-accent); color: #1b1530; }
@@ -3921,8 +3840,6 @@ const LIVING_ROOM_CSS = `
 .lr-hold:active { background: var(--lr-accent) !important; color: #1b1530 !important; }
 .lr-hold small { opacity: 0.7; font-weight: 600; }
 /* The light desk. */
-.lr-tabs { display: flex; gap: 4px; }
-.lr-tabs button { flex: 1; justify-content: center; }
 .lr-desk { display: grid; gap: 6px; }
 .lr-desk fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .lr-desk fieldset:disabled { opacity: 0.55; }

@@ -9,6 +9,7 @@ import { isLongSpeaker } from "@/lib/speech";
 import { runLookupCommand } from "../../lib/chat/commands/lookup";
 import { runMusicCommand } from "../../lib/chat/commands/music";
 import { runWatchCommand } from "../../lib/chat/commands/watch";
+import { watchPrefs } from "../../lib/watch-prefs";
 import { runRecordCommand } from "../../lib/chat/commands/record";
 import { ROLL_COMMANDS, runRollCommand } from "../../lib/chat/commands/roll";
 import { FUN_COMMANDS, funCommandReply } from "@/lib/fun-commands";
@@ -482,6 +483,8 @@ export function useShellCommands(s: ReturnType<typeof useShellActions>) {
         postBotMessage,
         what: value || undefined,
         sendLoungeSet: (key, val) => hub.send({ t: "lounge-set", key, value: val }),
+        control: watchPrefs().control,
+        screenTaken: Boolean(s.watchParty.watch) && !s.watchParty.mayControl,
         onWatchStarted: (channelId) => {
           // You started it, so you are watching: open the stage on it, past the tune-in prompt.
           setStageChannelId(channelId);

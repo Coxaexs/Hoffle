@@ -17,9 +17,13 @@ import {
   applyArea,
   applyPawn,
   applyQueue,
+  applyWatchControl,
   continueWatch,
+  mayControlWatch,
+  mayManageWatch,
   sanitizeAreaOp,
   sanitizeShared,
+  watchHostHere,
   type AreaOp,
   type Initiative,
   type PawnOp,
@@ -31,6 +35,8 @@ import {
   type TableMood,
   type TablePawn,
   type TablePing,
+  type WatchActor,
+  type WatchControlPatch,
   type WatchQueue,
   type WatchState,
 } from "./lounge-shared";
@@ -38,7 +44,7 @@ import { SYNTH_HUB_BUDGET, cleanSynthPlay } from "./gesture-synth";
 import { CLUB_CHEERS, CLUB_CROWD_KINDS, cleanClubBatch, type ClubCrowdKind } from "./club-feed";
 import { CLUB_DECKS_SEAT, DEFAULT_DESK, cleanClubDesk, cleanClubFx, type ClubDesk } from "./club-desk";
 import { collectDueEventNotices, nextEventAlarm } from "./events";
-import { can, hasPermission, Permission } from "./permissions";
+import { can, hasPermission, moderatesWatch, Permission } from "./permissions";
 import {
   applyOverwrites,
   loadOverwrites,
@@ -157,6 +163,8 @@ export interface Attachment {
   screenStreamId: string | null;
   /** Hub-clock ms the current screen share started. */
   screenStartedAt?: number | null;
+  /** What this seat is watching (see the "watching" event). */
+  watching?: { screens: string[]; party: boolean };
   /** Media goes through LiveKit rather than the mesh; see VoiceParticipant.sfu. */
   sfu?: boolean;
   bot: boolean;
@@ -276,8 +284,8 @@ export class HuddleHub extends DurableObject {
    */
   /** Each room's current watch-party film and when it started, for the channel list. */
   private readonly watchSince = new Map<string, { url: string; title: string; at: number; viewers: string[] }>();
-  /** What each seat is watching (see the "watching" event); memory only, clients resend on reconnect. */
-  private readonly watchingBy = new Map<string, { screens: Set<string>; party: boolean }>();
+  /** Who has said each room's film is over (see filmEnded). */
+  private readonly endedBy = new Map<string, { session: string | undefined; users: Set<string> }>();
   private readonly streamPreviews = new Map<string, { image: string; title: string | null; at: number }>();
   /** userId -> when they last rang someone, to stop push-notification spam. */
   private readonly lastRing = new Map<string, number>();
@@ -1196,7 +1204,7 @@ export class HuddleHub extends DurableObject {
         if (!room) return;
         const key = event.key;
         if (
-          key !== "watch" && key !== "queue" && key !== "initiative" && key !== "gm" && key !== "card" &&
+          key !== "watch" && key !== "watchcontrol" && key !== "queue" && key !== "initiative" && key !== "gm" && key !== "card" &&
           key !== "character" && key !== "hiddenroll" && key !== "house" && key !== "tablemap" &&
           key !== "pawn" && key !== "area" && key !== "grid" && key !== "fog" && key !== "ping" &&
           key !== "spellfx" && key !== "lounge" && key !== "loungefx"
@@ -1257,6 +1265,10 @@ export class HuddleHub extends DurableObject {
         }
         if ((key === "pawn" || key === "area") && clean === null) return;
         const all = await this.loadLoungeShared();
+        // Asked before anything is read: looking up permissions waits, and the film may change meanwhile.
+        const watchActor = key === "watch" || key === "watchcontrol" || key === "queue"
+          ? await this.watchActor(attachment, room, all[room]?.watch as WatchState | undefined)
+          : null;
         const bag = (all[room] ??= {});
         const watchBefore = bag.watch as WatchState | undefined;
         const gm = (bag.gm as { connectionId?: string } | undefined)?.connectionId;
@@ -1320,30 +1332,35 @@ export class HuddleHub extends DurableObject {
         }
         if (key === "queue") {
           // The watch party: anyone in the room adds and votes; the hub decides what plays.
-          const roomUserIds = [
-            ...new Set(
-              this.sockets()
-                .filter(({ attachment: peer }) => peer.voiceChannelId === room && !peer.bot)
-                .map(({ attachment: peer }) => peer.userId),
-            ),
-          ];
+          const actor = watchActor!;
+          const op = clean as QueueOp;
+          const before = (bag.queue as WatchQueue | undefined) ?? null;
+          const mayControl = mayControlWatch(watchBefore, actor) ||
+            (op.op === "next" && this.filmEnded(room, watchBefore, op, attachment.userId));
+          // A film that starts on a dark screen is hosted by whoever queued it first in line.
+          const top = watchBefore ? null : before?.films[0];
           const result = applyQueue(
-            (bag.queue as WatchQueue | undefined) ?? null,
-            clean as QueueOp,
-            { userId: attachment.userId, name: by, roomUserIds },
+            before,
+            op,
+            { userId: attachment.userId, name: by, roomUserIds: [...actor.roomUserIds], mayControl, mayRemoveAny: mayManageWatch(watchBefore, actor) },
             (bag.watch as WatchState | undefined) ?? null,
             now,
           );
           if (!result) return;
           if (result.queue) bag.queue = result.queue; else delete bag.queue;
           if (result.watch !== undefined) {
-            if (result.watch) bag.watch = continueWatch(bag.watch as WatchState | undefined, result.watch, newWatchSession);
-            else delete bag.watch;
+            if (result.watch) {
+              bag.watch = continueWatch(watchBefore, result.watch, newWatchSession, {
+                userId: top?.userId ?? attachment.userId,
+                name: top?.by ?? by,
+                hostHere: Boolean(watchBefore && watchHostHere(watchBefore, actor.roomUserIds)),
+              });
+            } else delete bag.watch;
             this.endConversion(watchBefore, bag.watch as WatchState | undefined);
           }
           await this.saveLoungeShared();
           send("queue", result.queue, true);
-          if (result.watch !== undefined) send("watch", result.watch, true);
+          if (result.watch !== undefined) send("watch", bag.watch ?? null, true);
           this.noteRoomWatch(room);
           return;
         }
@@ -1359,8 +1376,29 @@ export class HuddleHub extends DurableObject {
           }
           return;
         }
+        if (key === "watchcontrol") {
+          // Who has the controls. The film's clock is left alone, so nobody's player jumps.
+          const next = clean ? applyWatchControl(watchBefore, clean as WatchControlPatch, { ...watchActor!, name: by }) : null;
+          if (!next) return;
+          bag.watch = next;
+          await this.saveLoungeShared();
+          send("watch", next, true);
+          return;
+        }
         if (key === "watch") {
-          const next = clean ? continueWatch(watchBefore, clean as WatchState, newWatchSession) : null;
+          if (!mayControlWatch(watchBefore, watchActor!)) {
+            // Not theirs to change: put their screen back to what the room has.
+            socket.send(JSON.stringify({ t: "lounge-shared", channelId: room, key: "watch", value: watchBefore ?? null, serverNow: now } satisfies ServerEvent));
+            return;
+          }
+          this.endedBy.delete(room);
+          const next = clean
+            ? continueWatch(watchBefore, clean as WatchState, newWatchSession, {
+                userId: attachment.userId,
+                name: by,
+                hostHere: Boolean(watchBefore && watchHostHere(watchBefore, watchActor!.roomUserIds)),
+              })
+            : null;
           if (next) bag.watch = next; else delete bag.watch;
           await this.saveLoungeShared();
           send("watch", next, true);
@@ -1445,7 +1483,7 @@ export class HuddleHub extends DurableObject {
             other.screenStreamId = null;
             other.screenStartedAt = null;
             this.streamPreviews.delete(other.connectionId);
-            this.watchingBy.delete(other.connectionId);
+            delete other.watching;
             this.saveAttachment(entry.socket, other);
             evicted.add(room);
             try {
@@ -1506,7 +1544,7 @@ export class HuddleHub extends DurableObject {
           attachment.screenStreamId = null;
           attachment.screenStartedAt = null;
           this.streamPreviews.delete(attachment.connectionId);
-          this.watchingBy.delete(attachment.connectionId);
+          delete attachment.watching;
         }
         this.saveAttachment(socket, attachment);
 
@@ -1565,7 +1603,7 @@ export class HuddleHub extends DurableObject {
         attachment.screenStreamId = null;
         attachment.screenStartedAt = null;
         this.streamPreviews.delete(attachment.connectionId);
-        this.watchingBy.delete(attachment.connectionId);
+        delete attachment.watching;
         this.saveAttachment(socket, attachment);
         if (previous) {
           this.broadcastVoice(previous);
@@ -1669,13 +1707,15 @@ export class HuddleHub extends DurableObject {
         const screens = new Set(
           (Array.isArray(event.screens) ? event.screens : [])
             .filter((id): id is string => typeof id === "string" && id.length <= 64 && id !== attachment.connectionId)
-            .slice(0, 24),
+            .slice(0, 10),
         );
         const party = event.party === true;
-        const old = this.watchingBy.get(attachment.connectionId);
-        if (old && old.party === party && old.screens.size === screens.size && [...screens].every((id) => old.screens.has(id))) return;
-        if (screens.size || party) this.watchingBy.set(attachment.connectionId, { screens, party });
-        else this.watchingBy.delete(attachment.connectionId);
+        const old = attachment.watching;
+        if ((old?.party ?? false) === party && (old?.screens.length ?? 0) === screens.size && (old?.screens ?? []).every((id) => screens.has(id))) return;
+        // Kept with the connection: the hub sleeps when a room goes quiet, and nobody would say it again.
+        if (screens.size || party) attachment.watching = { screens: [...screens], party };
+        else delete attachment.watching;
+        this.saveAttachment(socket, attachment);
         this.broadcastVoice(room);
         return;
       }
@@ -1965,7 +2005,6 @@ export class HuddleHub extends DurableObject {
     if (attachment) this.clubDeskBudget.delete(attachment.connectionId);
     if (attachment) this.clubCrowdBudget.delete(attachment.connectionId);
     if (attachment) this.streamPreviews.delete(attachment.connectionId);
-    if (attachment) this.watchingBy.delete(attachment.connectionId);
     if (attachment?.shard) {
       // A room shard only knows its own sockets: who is in the room and who
       // is online are the main hub's to announce, or a dropped shard socket
@@ -2331,6 +2370,48 @@ export class HuddleHub extends DurableObject {
   private async seatMayPromote(serverId: string, userId: string): Promise<boolean> {
     if (!this.db || !serverId) return false;
     return can(this.db, userId, serverId, Permission.MUTE_MEMBERS).catch(() => false);
+  }
+
+  /**
+   * Who is asking to change the film, weighed against the room. The moderator
+   * lookup is skipped when the film's own rules already say yes.
+   */
+  private async watchActor(attachment: Attachment, room: string, watch: WatchState | undefined): Promise<WatchActor> {
+    const roomUserIds = [
+      ...new Set(
+        this.sockets()
+          .filter(({ attachment: peer }) => peer.voiceChannelId === room && !peer.bot)
+          .map(({ attachment: peer }) => peer.userId),
+      ),
+    ];
+    const actor: WatchActor = { userId: attachment.userId, moderator: false, roomUserIds };
+    if (watch && !mayManageWatch(watch, actor)) actor.moderator = await this.seatModeratesRoom(room, attachment.userId);
+    return actor;
+  }
+
+  /** Whether this member is an admin, or manages this channel or its members (a lookup that fails is a no). */
+  private async seatModeratesRoom(room: string, userId: string): Promise<boolean> {
+    const info = await this.channelInfo(room);
+    if (!this.db || !info.serverId || info.serverId === DM_SERVER_ID) return false;
+    const access = (await this.accessFor(info.serverId, [userId])).get(userId);
+    if (!access) return false;
+    return moderatesWatch(applyOverwrites(access, await this.channelGate(room), userId));
+  }
+
+  /**
+   * A film's end comes from the players, not the hub, which does not know how
+   * long it is. So "next" from people without the controls only counts once
+   * half of those watching have said the same film is over.
+   */
+  private filmEnded(room: string, watch: WatchState | undefined, op: { from: string | null }, userId: string): boolean {
+    if (!watch || op.from !== watch.url) return false;
+    const known = this.endedBy.get(room);
+    const said = known?.session === watch.session ? known!.users : new Set<string>();
+    said.add(userId);
+    this.endedBy.set(room, { session: watch.session, users: said });
+    const seats = new Set(this.viewersOf(room, null));
+    const viewers = new Set(this.sockets().filter(({ attachment }) => seats.has(attachment.connectionId)).map(({ attachment }) => attachment.userId));
+    return viewers.has(userId) && [...viewers].filter((id) => said.has(id)).length * 2 >= viewers.size;
   }
 
   private onlineUserIds(): string[] {
@@ -2707,6 +2788,7 @@ export class HuddleHub extends DurableObject {
   private async pruneLounge(room: string): Promise<void> {
     for (const { attachment } of this.sockets()) if (attachment.voiceChannelId === room) return;
     this.venueChangedAt.delete(room);
+    this.endedBy.delete(room);
     const desks = await this.loadClubDesks();
     if (desks[room]) {
       delete desks[room];
@@ -2768,9 +2850,9 @@ export class HuddleHub extends DurableObject {
     const viewers: string[] = [];
     for (const { attachment } of this.sockets()) {
       if (attachment.voiceChannelId !== room || attachment.connectionId === target) continue;
-      const watching = this.watchingBy.get(attachment.connectionId);
+      const { watching } = attachment;
       if (!watching) continue;
-      if (target === null ? watching.party : watching.screens.has(target)) viewers.push(attachment.connectionId);
+      if (target === null ? watching.party : watching.screens.includes(target)) viewers.push(attachment.connectionId);
     }
     return viewers.sort();
   }

@@ -77,6 +77,7 @@ export const layout: Record<keyof typeof en, string> = {
   "tb.call.deafen": "Sağırlaştır",
   "tb.call.camera": "Kamera",
   "tb.call.screen": "Ekran paylaş",
+  "tb.call.watch": "Film izle",
   "tb.call.focus": "Odak / ızgara",
   "tb.call.activities": "Etkinlikler",
   "tb.call.more": "Daha fazla",

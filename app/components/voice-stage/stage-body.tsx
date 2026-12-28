@@ -1,12 +1,13 @@
 "use client";
 
-import { Mic, Megaphone, Crown, Hand, MicOff, Volume2, Volume1, VolumeX, Monitor, Maximize2, Minimize2, Users, EyeOff, Eye, Activity, Ear, Play, Pause, Square, Video } from "lucide-react";
+import { Mic, Megaphone, Crown, Hand, MicOff, Volume2, Volume1, VolumeX, Monitor, Maximize2, Minimize2, Users, EyeOff, Eye, Activity, Ear, LayoutGrid, Video } from "lucide-react";
 import type { VoiceParticipant } from "@/lib/protocol";
 import { Avatar } from "../avatar";
 import { VoiceConnectionModal } from "../chat/voice-connection-modal";
 import { VoiceApi, VideoTile } from "./types";
 import { TileVideo, type WatchPlayback } from "./tiles";
-import { SubtitlePicker } from "../watch-subtitles";
+import { WatchBar } from "../watch-bar";
+import type { WatchParty } from "../../hooks/use-watch-party";
 import { useRef } from "react";
 import { ringColor, useProfileStyles, voiceTileLook } from "../../lib/profile-look";
 import { StyledName, VoiceAura } from "../profile-style-parts";
@@ -68,9 +69,8 @@ export function StageBody({
   previewFor,
   viewersOfTile,
   watchPlayback,
-  watchPaused,
-  onWatchPaused,
-  onWatchStop,
+  party,
+  onOpenWatch,
 }: {
   joined: boolean | undefined;
   channelName: string;
@@ -125,9 +125,9 @@ export function StageBody({
   viewersOfTile: (tile: VideoTile) => string[];
   /** How the watch party plays here (null when there is none). */
   watchPlayback: (audible: boolean) => WatchPlayback | null;
-  watchPaused: boolean;
-  onWatchPaused: (paused: boolean) => void;
-  onWatchStop: () => void;
+  party?: WatchParty;
+  /** Opens the film picker and queue. */
+  onOpenWatch?: () => void;
 }) {
   const styleOf = useProfileStyles();
   // Join flourishes are for people arriving while you watch, not for everyone
@@ -154,6 +154,37 @@ export function StageBody({
     };
   };
   const { t } = useI18n();
+  /** The film filling the view, with its controls over it. */
+  const focusedFilm = (): WatchPlayback | null => {
+    const film = watchPlayback(true);
+    if (!film || !party || !focused || focused.videoKind !== "watch") return film;
+    const pref = streamPreferenceFor?.(focused.key) ?? { volume: 100, muted: false };
+    const full = isFullscreen || windowFull;
+    const fullLabel = full ? t("voiceStage.exitFullScreen") : t("voiceStage.fullScreen");
+    return {
+      ...film,
+      controls: (ready) => (
+        <WatchBar
+          party={party}
+          ready={ready}
+          hidden={!showFocusBar && !film.state.paused}
+          volume={Math.min(100, pref.volume)}
+          muted={pref.muted}
+          onVolume={(volume) => {
+            onSetStreamVolume?.(focused.key, undefined, volume);
+            if (pref.muted) onToggleStreamMute?.(focused.key, undefined);
+          }}
+          onToggleMute={() => onToggleStreamMute?.(focused.key, undefined)}
+          onBrowse={full ? undefined : onOpenWatch}
+          extras={(
+            <button type="button" className="watch-btn" onClick={toggleFullscreen} aria-label={fullLabel} title={fullLabel}>
+              {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </button>
+          )}
+        />
+      ),
+    };
+  };
   // Someone on camera is shown by their camera, not by their picture as well.
   const cameraOwners = new Set(
     videoTiles.filter((tile) => tile.videoKind === "camera").map((tile) => (tile.self ? connectionId : tile.remoteId)),
@@ -326,9 +357,11 @@ export function StageBody({
             onMouseMove={handleFocusMainMouseMove}
             onMouseLeave={handleFocusMainMouseLeave}
             onClick={() => {
-              if (!isFullscreen && !windowFull) setFocusedKey(null);
+              // On a film a click is for its controls (a phone has no other way to wake them).
+              if (focused.videoKind === "watch") handleFocusMainMouseMove();
+              else if (!isFullscreen && !windowFull) setFocusedKey(null);
             }}
-            title={isFullscreen || windowFull ? undefined : "Click to return to the grid"}
+            title={isFullscreen || windowFull || focused.videoKind === "watch" ? undefined : "Click to return to the grid"}
           >
             <TileVideo
               tile={focused}
@@ -336,11 +369,11 @@ export function StageBody({
               needsTuneIn={needsTuneIn(focused)}
               onTuneIn={onTuneIn}
               preview={previewFor(focused)}
-              watch={watchPlayback(true)}
+              watch={focusedFilm()}
             />
 
             {/* Discord-style bottom-left pill on the video (Screenshot 3) */}
-            <div
+            {focused.videoKind !== "watch" && <div
               className={`voice-video-streamer-pill ${!showFocusBar ? "is-hidden" : ""}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -348,7 +381,7 @@ export function StageBody({
                 ? <Video size={14} className="text-white/90" />
                 : <Monitor size={14} className="text-white/90" />}
               <span>{streamerName}</span>
-            </div>
+            </div>}
 
             {/* Video control overlays */}
             <div
@@ -364,39 +397,8 @@ export function StageBody({
                   : t(focused.videoKind === "camera" ? "voiceStage.camera" : "voiceStage.screenShare", { name: streamerName })}
               </span>
 
-              {/* The watch party is everyone's: anyone may pause it or take it off the screen. */}
-              {focused.videoKind === "watch" && (
-                <>
-                  <button
-                    type="button"
-                    className="voice-focus-full"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onWatchPaused(!watchPaused);
-                    }}
-                    aria-label={watchPaused ? "Play for everyone" : "Pause for everyone"}
-                    title={watchPaused ? "Play for everyone" : "Pause for everyone"}
-                  >
-                    {watchPaused ? <Play size={15} /> : <Pause size={15} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="voice-focus-full"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onWatchStop();
-                    }}
-                    aria-label="End the watch party"
-                    title="End the watch party"
-                  >
-                    <Square size={13} />
-                  </button>
-                  {focused.watchUrl && <SubtitlePicker url={focused.watchUrl} className="voice-focus-subtitles" />}
-                </>
-              )}
-
-              {/* Watcher Stream Audio Volume Slider */}
-              {(focused.videoKind === "screen" || focused.videoKind === "watch") && !focused.self && (
+              {/* Watcher Stream Audio Volume Slider (a film's is in its own bar) */}
+              {focused.videoKind === "screen" && !focused.self && (
                 (() => {
                   const sId = focused.stream?.id || focused.key;
                   const pref = streamPreferenceFor ? streamPreferenceFor(sId, focusedPerson?.id) : { volume: 100, muted: false };
@@ -586,6 +588,20 @@ export function StageBody({
                   <EyeOff size={15} />
                 </button>
               )}
+              {focused.videoKind === "watch" && !isFullscreen && !windowFull && (
+                <button
+                  type="button"
+                  className="voice-focus-full"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setFocusedKey(null);
+                  }}
+                  aria-label={t("voiceStage.showGrid")}
+                  title={t("voiceStage.showGrid")}
+                >
+                  <LayoutGrid size={15} />
+                </button>
+              )}
               {!isFullscreen && !windowFull && (
                 <button
                   type="button"
@@ -619,7 +635,7 @@ export function StageBody({
             {videoTiles.map((tile) => {
               const isStreamerSpeaking = tile.remoteId ? speakingIds.has(tile.remoteId) : speakingIds.has("self");
               const tilePerson = tile.remoteId ? participants.find((p) => p.connectionId === tile.remoteId) : self;
-              const tileName = tilePerson?.displayName || (tile.self ? t("voiceStage.you") : tile.label);
+              const tileName = (tile.videoKind === "watch" ? party?.watch?.hostName ?? tile.watchTitle : tilePerson?.displayName) || (tile.self ? t("voiceStage.you") : tile.label);
               return (
                 <button
                   type="button"

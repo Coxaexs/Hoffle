@@ -1,7 +1,7 @@
 "use client";
 
 import type { VoiceApi } from "../../../hooks/use-voice";
-import { type MouseEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type MouseEvent } from "react";
 import type { PlayerState } from "@/lib/protocol";
 import { MsnSignInToasts, MsnPicturePicker, MsnSoundsDialog, MsnHoverCard } from "../../msn-chrome";
 import { MsnToday } from "../../msn-today";
@@ -14,6 +14,9 @@ import { OutlineEmoji } from "../../outline-emoji";
 import { type Message } from "../../../lib/chat/types";
 import { EmojiPicker } from "../../emoji-picker";
 import { FloatingScreenPreview } from "../../floating-screen-preview";
+import type { WatchParty } from "@/app/hooks/use-watch-party";
+import { subscribeTuneIn, tunedWatch, tuneInVersion, watchTileKey } from "@/app/lib/tune-in";
+import { useWatchPrefs } from "@/app/lib/watch-prefs";
 import { apiFetch } from "../../../lib/client";
 import { requestProfileEditor } from "@/lib/profile-editor-request";
 import type { Dispatch, SetStateAction, RefObject } from "react";
@@ -23,6 +26,7 @@ import type { ClientEvent, VoiceParticipant, RecordingState } from "@/lib/protoc
 import { deferred } from "./deferred";
 import { useI18n } from "../../../lib/i18n-context";
 
+const WatchPopup = deferred(() => import("../../watch-popup").then((m) => m.WatchPopup));
 const UserProfileCard = deferred(() => import("../../user-profile-card").then((m) => m.UserProfileCard));
 
 export function MsnOverlays({
@@ -825,5 +829,70 @@ export function FloatingStreamPreview({
         />
       )}
     </>
+  );
+}
+
+/**
+ * The room's film in a small window while its stage is not on screen, for
+ * those who were watching it. Closing it holds until you go back to the room.
+ */
+export function FloatingFilm({
+  party,
+  stageChannelId,
+  voice,
+  servers,
+  voiceParticipants,
+  viewers = [],
+  streamPreferenceFor,
+  setStreamVolume,
+  toggleStreamMute,
+  activeServerId,
+  setActiveServerId,
+  setStageChannelId,
+}: {
+  party: WatchParty;
+  stageChannelId: string | null;
+  voice: VoiceApi;
+  servers: PublicServer[];
+  voiceParticipants: VoiceParticipant[];
+  viewers?: string[];
+  streamPreferenceFor: (streamId: string, userId?: string) => { volume: number; muted: boolean; };
+  setStreamVolume: (streamId: string, userId: string | undefined, volume: number) => void;
+  toggleStreamMute: (streamId: string, userId: string | undefined) => void;
+  activeServerId: string | null;
+  setActiveServerId: Dispatch<SetStateAction<string | null>>;
+  setStageChannelId: Dispatch<SetStateAction<string | null>>;
+}) {
+  const { t } = useI18n();
+  const { popup } = useWatchPrefs();
+  useSyncExternalStore(subscribeTuneIn, tuneInVersion, () => 0);
+  const [closed, setClosed] = useState(false);
+  const roomId = voice.channelId;
+  const onStage = !roomId || stageChannelId === roomId;
+  useEffect(() => { if (onStage) setClosed(false); }, [onStage, roomId]);
+  if (!roomId || onStage || closed || !popup || party.roomId !== roomId || !party.watch?.url) return null;
+  const key = watchTileKey(roomId);
+  if (!tunedWatch.has(key)) return null;
+  const channel = servers.flatMap((s) => s.channels).find((c) => c.id === roomId);
+  const pref = streamPreferenceFor(key);
+  return (
+    <WatchPopup
+      party={party}
+      channelName={channel?.name || t("chat.overlay.voiceRoomFallback")}
+      viewers={viewers.map((connId) => {
+        const p = voiceParticipants.find((vp) => vp.connectionId === connId);
+        return { id: p?.id, displayName: p?.displayName || t("chat.overlay.viewerFallback") };
+      })}
+      volume={Math.min(100, pref.volume)}
+      muted={pref.muted}
+      deafened={voice.deafened}
+      onVolume={(volume) => setStreamVolume(key, undefined, volume)}
+      onToggleMute={() => toggleStreamMute(key, undefined)}
+      onOpen={() => {
+        if (channel?.serverId && channel.serverId !== activeServerId) setActiveServerId(channel.serverId);
+        setStageChannelId(roomId);
+      }}
+      onClose={() => setClosed(true)}
+    />
   );
 }

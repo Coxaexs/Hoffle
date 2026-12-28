@@ -9,7 +9,7 @@ import { CLASSES, type AreaShape } from "./dnd-spells";
 import { sanitizeV5Sheet, type V5Sheet } from "./v5-sheet";
 import { AUDIENCE_TIERS, LARGE_AUDIENCE_THRESHOLD, type AudienceTier } from "./voice-regions";
 
-export type LoungeSharedKey = "watch" | "queue" | "initiative" | "gm" | "card" | "character" | "hiddenroll" | "house" | "tablemap" | "pawn" | "area" | "grid" | "fog" | "ping" | "spellfx" | "lounge" | "loungefx";
+export type LoungeSharedKey = "watch" | "watchcontrol" | "queue" | "initiative" | "gm" | "card" | "character" | "hiddenroll" | "house" | "tablemap" | "pawn" | "area" | "grid" | "fog" | "ping" | "spellfx" | "lounge" | "loungefx";
 
 /** A video everyone watches in step. `position` is seconds into it at hub time `at`. */
 /**
@@ -18,6 +18,9 @@ export type LoungeSharedKey = "watch" | "queue" | "initiative" | "gm" | "card" |
  */
 export type WatchQuality = "original" | "8" | "4";
 export const WATCH_QUALITIES: readonly WatchQuality[] = ["original", "8", "4"];
+
+/** Who may play, pause, seek, change and stop the film: its host (and helpers), or anyone in the room. */
+export type WatchControl = "host" | "everyone";
 
 export interface WatchState {
   url: string;
@@ -40,6 +43,74 @@ export interface WatchState {
   expectedAudience?: number;
   /** Optional bitrate ceiling in Mbps (e.g. 4.5 for 50+ audiences). */
   maxBitrateMbps?: number;
+  /**
+   * The whole film's length in seconds, when it is known up front. A YouTube
+   * stream is still being converted while it plays, so the player itself only
+   * knows how much is ready.
+   */
+  length?: number;
+  /** Who started the watch party (account id and name); the hub stamps it. Absent on films from before there were hosts. */
+  hostId?: string;
+  hostName?: string;
+  /** Absent means "host". */
+  control?: WatchControl;
+  /** Account ids the host handed the controls to. */
+  helpers?: string[];
+}
+
+export const WATCH_HELPERS_MAX = 50;
+
+/** What a client asks for under the "watchcontrol" key; what is left out stays as it is. */
+export interface WatchControlPatch {
+  control?: WatchControl;
+  helpers?: string[];
+}
+
+/** The people a film's rules are weighed against. */
+export interface WatchActor {
+  userId: string;
+  /** An admin, or someone who manages the channel or its members. */
+  moderator: boolean;
+  /** Account ids of the people in the room. */
+  roomUserIds: readonly string[];
+}
+
+/** The host is in the room. With no host there, the film is everyone's, or it would be stuck. */
+export function watchHostHere(watch: WatchState, roomUserIds: readonly string[]): boolean {
+  return Boolean(watch.hostId && roomUserIds.includes(watch.hostId));
+}
+
+/**
+ * Whether someone may play, pause, seek, change or stop what is on. The hub
+ * decides with this, and clients use it to show the right controls.
+ */
+export function mayControlWatch(watch: WatchState | null | undefined, actor: WatchActor): boolean {
+  if (!watch || !watch.hostId || actor.moderator) return true;
+  if (watch.control === "everyone" || watch.hostId === actor.userId || watch.helpers?.includes(actor.userId)) return true;
+  return !watchHostHere(watch, actor.roomUserIds);
+}
+
+/** Whether someone may choose who has the controls: the host and moderators, or anyone once the host has left. */
+export function mayManageWatch(watch: WatchState | null | undefined, actor: WatchActor): boolean {
+  if (!watch) return false;
+  return actor.moderator || watch.hostId === actor.userId || !watchHostHere(watch, actor.roomUserIds);
+}
+
+/**
+ * Applies a change to who has the controls, or null when it is refused.
+ * Someone who is not a moderator and sets this after the host left becomes the host.
+ */
+export function applyWatchControl(watch: WatchState | null | undefined, patch: WatchControlPatch, actor: WatchActor & { name: string }): WatchState | null {
+  if (!watch || !mayManageWatch(watch, actor)) return null;
+  const next: WatchState = { ...watch };
+  if (!watch.hostId || (!watchHostHere(watch, actor.roomUserIds) && !actor.moderator)) {
+    next.hostId = actor.userId;
+    next.hostName = actor.name;
+    next.helpers = [];
+  }
+  if (patch.control) next.control = patch.control;
+  if (patch.helpers) next.helpers = patch.helpers.filter((id) => id !== next.hostId);
+  return next;
 }
 
 /**
@@ -55,15 +126,39 @@ export function watchQualityCap(audienceTier?: AudienceTier, roomSize?: number):
 
 /**
  * Carries the shared conversion across a pause or seek, and names a new one
- * when the film or its quality changes. The hub calls it on every new watch state.
+ * when the film or its quality changes. The party's host and who has the
+ * controls carry over too, also to the next film; `starter` hosts a new party
+ * (or one whose host has left the room). The hub calls it on every new watch state.
  */
-export function continueWatch(prev: WatchState | null | undefined, next: WatchState, newSession: () => string): WatchState {
-  if (prev && prev.url === next.url) {
-    const quality = next.quality ?? prev.quality;
-    if (quality === prev.quality && prev.session) return { ...next, quality, session: prev.session };
-    return { ...next, quality, session: newSession() };
+export function continueWatch(
+  prev: WatchState | null | undefined,
+  next: WatchState,
+  newSession: () => string,
+  starter?: { userId: string; name: string; hostHere: boolean },
+): WatchState {
+  const same = prev && prev.url === next.url ? prev : null;
+  const keepsHost = Boolean(prev?.hostId && (same || !starter || starter.hostHere));
+  const party: Partial<WatchState> = keepsHost
+    ? { hostId: prev!.hostId, hostName: prev!.hostName, control: prev!.control, helpers: prev!.helpers }
+    : same || !starter
+      ? {}
+      : { hostId: starter.userId, hostName: starter.name, control: next.control ?? "host", helpers: [] };
+  if (same) {
+    const quality = next.quality ?? same.quality;
+    return {
+      ...next,
+      // Pausing a film does not make it yours, nor forget how it was started.
+      by: same.by,
+      audienceTier: next.audienceTier ?? same.audienceTier,
+      expectedAudience: next.expectedAudience ?? same.expectedAudience,
+      maxBitrateMbps: next.maxBitrateMbps ?? same.maxBitrateMbps,
+      length: next.length ?? same.length,
+      ...party,
+      quality,
+      session: quality === same.quality && same.session ? same.session : newSession(),
+    };
   }
-  return { ...next, session: newSession() };
+  return { ...next, ...party, session: newSession() };
 }
 
 /** A film waiting its turn on the screen. The room votes it up the queue. */
@@ -79,6 +174,7 @@ export interface QueuedFilm {
   /** Hub clock (ms) when it was added: ties play in the order they came. */
   at: number;
   quality?: WatchQuality;
+  length?: number;
 }
 
 /** The watch party: what plays after the current film, and the votes to skip that film. */
@@ -89,7 +185,7 @@ export interface WatchQueue {
 
 /** A change to the queue, as a client asks for it; the hub applies it with applyQueue. */
 export type QueueOp =
-  | { op: "add"; url: string; title: string; quality?: WatchQuality }
+  | { op: "add"; url: string; title: string; quality?: WatchQuality; length?: number }
   | { op: "vote"; id: string }
   | { op: "remove"; id: string }
   /** Start the top film. `from` is the film the asker saw on the screen (null: none), so ten tabs seeing one film end start one film. */
@@ -635,7 +731,18 @@ export function sanitizeShared(key: LoungeSharedKey, raw: unknown, by: string, n
         ...(audienceTier ? { audienceTier } : {}),
         ...(expectedAudience !== undefined ? { expectedAudience } : {}),
         ...(maxBitrateMbps !== undefined ? { maxBitrateMbps } : {}),
+        ...(filmLength(value.length) ? { length: filmLength(value.length) } : {}),
+        // Only counts when this starts a party (continueWatch); never the host.
+        ...(value.control === "everyone" || value.control === "host" ? { control: value.control } : {}),
       } satisfies WatchState;
+    }
+    case "watchcontrol": {
+      const patch: WatchControlPatch = {};
+      if (value.control === "everyone" || value.control === "host") patch.control = value.control;
+      if (Array.isArray(value.helpers)) {
+        patch.helpers = [...new Set(value.helpers.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 80))].slice(0, WATCH_HELPERS_MAX);
+      }
+      return patch.control || patch.helpers ? patch : null;
     }
     case "house":
       return { level: num(value.level, 0, 1, 1), auto: value.auto !== false, at: now, by } satisfies HouseLights;
@@ -857,13 +964,18 @@ function watchQuality(value: unknown): WatchQuality | undefined {
   return (WATCH_QUALITIES as readonly unknown[]).includes(value) ? (value as WatchQuality) : undefined;
 }
 
+/** A film's length in seconds, or undefined when it is not a believable one. */
+function filmLength(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 60 * 60 * 24 ? Math.round(value) : undefined;
+}
+
 export function sanitizeQueueOp(value: Record<string, unknown>): QueueOp | null {
   switch (value.op) {
     case "add": {
       const url = safeMediaUrl(value.url);
       if (!url) return null;
       const quality = watchQuality(value.quality);
-      return { op: "add", url, title: str(value.title, 100).trim() || "Video", ...(quality ? { quality } : {}) };
+      return { op: "add", url, title: str(value.title, 100).trim() || "Video", ...(quality ? { quality } : {}), ...(filmLength(value.length) ? { length: filmLength(value.length) } : {}) };
     }
     case "vote":
     case "remove": {
@@ -898,7 +1010,8 @@ export function skipVotesNeeded(roomSize: number): number {
 export function applyQueue(
   queue: WatchQueue | null,
   op: QueueOp,
-  actor: { userId: string; name: string; roomUserIds: string[] },
+  /** `mayControl` (absent: yes): may start the next film. `mayRemoveAny`: may take other people's films off the list. */
+  actor: { userId: string; name: string; roomUserIds: string[]; mayControl?: boolean; mayRemoveAny?: boolean },
   watch: WatchState | null,
   now: number,
 ): { queue: WatchQueue | null; watch?: WatchState | null } | null {
@@ -916,7 +1029,7 @@ export function applyQueue(
   const startTop = (rest: QueuedFilm[]) => {
     const [top, ...after] = orderQueue(rest);
     if (!top) return done([], null, null);
-    return done(after, null, { url: top.url, title: top.title, position: 0, at: now, paused: false, by: top.by, ...(top.quality ? { quality: top.quality } : {}) });
+    return done(after, null, { url: top.url, title: top.title, position: 0, at: now, paused: false, by: top.by, ...(top.quality ? { quality: top.quality } : {}), ...(top.length ? { length: top.length } : {}) });
   };
 
   switch (op.op) {
@@ -934,6 +1047,7 @@ export function applyQueue(
         votes: [],
         at: now,
         ...(op.quality ? { quality: op.quality } : {}),
+        ...(op.length ? { length: op.length } : {}),
       };
       // Nothing on the screen: no reason to wait.
       if (!watch) return startTop([...films, film]);
@@ -949,12 +1063,12 @@ export function applyQueue(
     }
     case "remove": {
       const film = films.find((f) => f.id === op.id);
-      if (!film || film.userId !== actor.userId) return null;
+      if (!film || (film.userId !== actor.userId && !actor.mayRemoveAny)) return null;
       return done(films.filter((f) => f.id !== op.id), skip);
     }
     case "next": {
       if ((watch?.url ?? null) !== op.from) return null;
-      if (!films.length) return null;
+      if (!films.length || (watch && actor.mayControl === false)) return null;
       return startTop(films);
     }
     case "skip": {
@@ -974,6 +1088,16 @@ export function applyQueue(
 /** Seconds into a shared video right now, given the hub clock. */
 export function watchPosition(watch: WatchState, hubNow: number): number {
   return watch.paused ? watch.position : watch.position + Math.max(0, hubNow - watch.at) / 1000;
+}
+
+/**
+ * Where the film stands for a player that has `ready` seconds of it (0: not
+ * known yet). `over` is the end of the film, not of what is converted so far.
+ */
+export function filmProgress(watch: WatchState, hubNow: number, ready: number): { at: number; total: number; over: boolean } {
+  const at = watchPosition(watch, hubNow);
+  const total = Math.max(ready, watch.length ?? 0);
+  return { at: total ? Math.min(at, total) : at, total, over: ready > 0 && at >= total };
 }
 
 /** "Row 4, seat 7" for a cinema seat id (cin-3-6), or null. */

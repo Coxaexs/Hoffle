@@ -35,8 +35,8 @@ export async function GET(
   const bucket = bindings().UPLOADS;
   if (!bucket) return new Response("Not found", { status: 404 });
 
-  const object = await bucket.get(key);
-  if (!object) return new Response("Not found", { status: 404 });
+  const object = await getRanged(bucket, request, key);
+  if (object instanceof Response) return object;
 
   // Older uploads stored the client's claimed type, which could be HTML.
   // Anything outside the known-safe list is forced to download, and the
@@ -57,6 +57,34 @@ export async function GET(
   }
   const headers = servingHeaders(contentType, filename);
   headers["Cache-Control"] = "public, max-age=31536000, immutable";
+  return respondRanged(object, request, headers);
+}
+
+/** Reads the part of a file the browser asked for, or all of it. */
+async function getRanged(bucket: R2Bucket, request: Request, key: string): Promise<R2ObjectBody | Response> {
+  let object: R2ObjectBody | null;
+  try {
+    object = await bucket.get(key, request.headers.has("range") ? { range: request.headers } : undefined);
+  } catch (error) {
+    if (!request.headers.has("range")) throw error;
+    // A range past the end of the file.
+    return new Response(null, { status: 416 });
+  }
+  return object ?? new Response("Not found", { status: 404 });
+}
+
+/** Answers with that part (206), which is what lets a video seek and a download resume. */
+function respondRanged(object: R2ObjectBody, request: Request, headers: Record<string, string>): Response {
+  headers["Accept-Ranges"] = "bytes";
+  const range = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
+  if (range && request.headers.has("range")) {
+    const offset = range.suffix !== undefined ? object.size - range.suffix : range.offset ?? 0;
+    const length = range.suffix !== undefined ? range.suffix : range.length ?? object.size - offset;
+    headers["Content-Range"] = `bytes ${offset}-${offset + length - 1}/${object.size}`;
+    headers["Content-Length"] = String(length);
+    return new Response(object.body, { status: 206, headers });
+  }
+  if (object.size !== undefined) headers["Content-Length"] = String(object.size);
   return new Response(object.body, { headers });
 }
 
@@ -96,21 +124,11 @@ async function serveBigUpload(request: Request, key: string): Promise<Response> 
   await ensureSchema(db);
   const row = await servableBigUpload(db, key);
   if (!row) return new Response("This file was deleted after 12 hours.", { status: 410 });
-  const object = await bucket.get(key, { range: request.headers });
-  if (!object) return new Response("Not found", { status: 404 });
+  const object = await getRanged(bucket, request, key);
+  if (object instanceof Response) return object;
 
   const headers = servingHeaders(row.content_type || "application/octet-stream", row.name);
   const left = Math.max(0, Math.floor((row.expires_at - Date.now()) / 1000));
   headers["Cache-Control"] = `private, max-age=${left}`;
-  headers["Accept-Ranges"] = "bytes";
-  const range = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
-  if (range && request.headers.has("range")) {
-    const offset = range.suffix !== undefined ? object.size - range.suffix : range.offset ?? 0;
-    const length = range.suffix !== undefined ? range.suffix : range.length ?? object.size - offset;
-    headers["Content-Range"] = `bytes ${offset}-${offset + length - 1}/${object.size}`;
-    headers["Content-Length"] = String(length);
-    return new Response(object.body, { status: 206, headers });
-  }
-  headers["Content-Length"] = String(object.size);
-  return new Response(object.body, { headers });
+  return respondRanged(object, request, headers);
 }

@@ -481,7 +481,7 @@ export type ClientEvent =
   | { t: "watching"; screens: string[]; party: boolean }
   /** Ask for a streamer's latest preview frame; answered to this socket only. */
   | { t: "stream-preview-get"; connectionId: string }
-  | { t: "lounge-set"; key: "watch" | "queue" | "initiative" | "gm" | "card" | "character" | "hiddenroll" | "house" | "tablemap" | "pawn" | "area" | "grid" | "fog" | "ping" | "spellfx" | "lounge" | "loungefx"; value: unknown }
+  | { t: "lounge-set"; key: "watch" | "watchcontrol" | "queue" | "initiative" | "gm" | "card" | "character" | "hiddenroll" | "house" | "tablemap" | "pawn" | "area" | "grid" | "fog" | "ping" | "spellfx" | "lounge" | "loungefx"; value: unknown }
   | {
       t: "dm-call";
       channelId: string;

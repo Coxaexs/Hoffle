@@ -1,7 +1,7 @@
 "use client";
 
 import { useModuleOn } from "@/app/lib/modules";
-import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Webcam, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, Ear, MessageCircleQuestionMark } from "lucide-react";
+import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Webcam, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, Ear, Film, MessageCircleQuestionMark } from "lucide-react";
 import { BUILTIN_BACKGROUND_IMAGES, type CustomBackgroundItem } from "../../lib/virtual-background";
 import { ScreenShareSetup } from "../screen-share-setup";
 import type { LivingRoom } from "../../hooks/use-living-room";
@@ -40,6 +40,8 @@ export function StageBottomBar({
   onCamerasOnly,
   activitiesOpen,
   setActivitiesOpen,
+  onWatch,
+  watchOpen,
   moreMenuOpen,
   setMoreMenuOpen,
   soundboardAllowed,
@@ -83,6 +85,9 @@ export function StageBottomBar({
   onCamerasOnly: () => void;
   activitiesOpen: boolean;
   setActivitiesOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  /** Opens the film picker; absent when this person cannot put one on. */
+  onWatch?: () => void;
+  watchOpen: boolean;
   moreMenuOpen: boolean;
   setMoreMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
   soundboardAllowed: boolean;
@@ -123,6 +128,8 @@ export function StageBottomBar({
             onShare={() => setScreenSharePopoverOpen((open) => !open)}
             activitiesOpen={activitiesOpen}
             onActivities={() => setActivitiesOpen((open) => !open)}
+            onWatch={onWatch}
+            watchOpen={watchOpen}
             onCamerasOnly={canPickCameras ? onCamerasOnly : undefined}
             camerasOnly={camerasOnly}
           />
@@ -588,6 +595,18 @@ export function StageBottomBar({
           )}
         </div>
 
+        {onWatch && (
+          <button
+            type="button"
+            {...tb.item("watch", `vctrl-btn vctrl-wide-only ${watchOpen ? "active" : ""}`)}
+            onClick={onWatch}
+            aria-label={t("wp.watchFilm")}
+            title={t("wp.watchFilm")}
+          >
+            <Film size={18} />
+          </button>
+        )}
+
         <div {...tb.item("sep2", "vctrl-divider")} />
 
         <button
@@ -727,6 +746,19 @@ export function StageBottomBar({
                   <Webcam size={15} className="text-[var(--lavender)]" />
                   <span>{camerasOnly ? t("voiceStage.showEveryone") : t("voiceStage.camerasOnly")}</span>
                 </button>
+              )}
+              {onWatch && (
+              <button
+                type="button"
+                className={`vctrl-more-item vctrl-phone-only flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] transition-colors text-left${moved("watch")}`}
+                onClick={() => {
+                  onWatch();
+                  setMoreMenuOpen(false);
+                }}
+              >
+                <Film size={15} className="text-[var(--coral)]" />
+                <span>{t("wp.watchFilm")}</span>
+              </button>
               )}
               <button
                 type="button"
