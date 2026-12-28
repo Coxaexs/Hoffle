@@ -47,6 +47,9 @@ __pycache__/
 # Built by scripts/build-tts-worker.mjs (npm run build runs it first).
 public/assets/tts/
 
+# Album covers made ready for the ASCII show, with the list of what is played here: other people's art, never committed.
+public/ascii-albums/
+
 # Built by scripts/build-ai-voice-worker.mjs; its models/ are downloaded, not built.
 public/assets/voice-ai/
 

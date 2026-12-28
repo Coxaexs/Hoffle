@@ -1362,6 +1362,8 @@ export function useShellState() {
   const [messagesLoadedFor, setMessagesLoadedFor] = useState<string | null>(null);
   const activeChannelRef = useRef<string | null>(null);
   activeChannelRef.current = activeChannelId;
+  const stageChannelIdRef = useRef<string | null>(null);
+  stageChannelIdRef.current = stageChannelId;
   const activeServerRef = useRef<string | null>(null);
   activeServerRef.current = activeServerId;
   /** The slash command being handled, consumed by the first bot reply so it
@@ -1464,7 +1466,7 @@ export function useShellState() {
     messageEndRef, messagesScrollRef, nearBottomRef, showJumpLatest, setShowJumpLatest,
     unseenCount, setUnseenCount, unreadMarker, setUnreadMarker, unreadBarVisible,
     setUnreadBarVisible, lastSeenTailRef, unreadRef, initialChannelScrollRef, messagesLoadedFor,
-    setMessagesLoadedFor, activeChannelRef, activeServerRef, pendingCommandRef, inDmHome,
+    setMessagesLoadedFor, activeChannelRef, stageChannelIdRef, activeServerRef, pendingCommandRef, inDmHome,
     welcomeChecked, setWelcomeChecked, markWelcomeChecked, touchInput, setTouchInput, dragging,
     setDragging, profileCardTarget, setProfileCardTarget, streamHover, setStreamHover, queueStreamHover,
     keepStreamHover, stageFocusRequest, setStageFocusRequest,

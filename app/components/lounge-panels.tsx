@@ -2,13 +2,20 @@
 
 import { proxiedImage } from "@/app/lib/image-proxy";
 import { useRef, useState, useEffect } from "react";
-import { ChessPawn, Clapperboard, Crown, ExternalLink, Film, Music, Pause, Play, Plus, Radio, RotateCw, SkipBack, SkipForward, ThumbsUp, Trash2, Upload, Volume2, X, Search, Loader2, PlayCircle } from "lucide-react";
+import { ChessPawn, Clapperboard, Crown, ExternalLink, Film, Link2, Music, Pause, Play, Plus, Radio, RotateCw, Server, SkipBack, SkipForward, ThumbsUp, Trash2, Upload, Volume2, X, Search, Loader2, PlayCircle } from "lucide-react";
 import { MONSTER_PALETTE, tokenImageUrl } from "@/lib/battlemap-tokens";
 import {
-  PAWNS_EACH, PAWNS_GM, PAWN_KINDS, QUEUE_MAX, TABLE_MOODS, addInitiative, cinemaSeatLabel, currentEntry, removeInitiative, skipVotesNeeded, stepTurn, watchPosition,
+  PAWNS_EACH, PAWNS_GM, PAWN_KINDS, QUEUE_MAX, TABLE_MOODS, addInitiative, cinemaSeatLabel, currentEntry, removeInitiative, skipVotesNeeded, stepTurn, watchPosition, watchQualityCap,
   type GameMaster, type HouseLights, type Initiative, type PawnKind, type QueueOp, type TableCharacter, type TableFog, type TableMap, type TableMood, type TablePawn, type WatchQueue, type WatchState,
   WATCH_QUALITIES, type WatchQuality,
 } from "@/lib/lounge-shared";
+import {
+  audienceEstimateForTier,
+  effectiveMaxBitrateBps,
+  LARGE_AUDIENCE_THRESHOLD,
+  type AudienceTier,
+  type PublicVoiceRegion,
+} from "@/lib/voice-regions";
 import { ABILITIES, SCREEN_SIZES, pagesFor, resizeChoice, type CharacterSheet, type ScreenPageId, type ScreenRole } from "../lib/gm-screen";
 import { CLASSES, slotsFor } from "@/lib/dnd-spells";
 import { searchSpells } from "../lib/spell-book";
@@ -16,9 +23,12 @@ import type { VoiceParticipant } from "@/lib/protocol";
 import { apiFetch } from "../lib/client";
 import type { LoungePose } from "../lib/living-room";
 import type { GameSystem } from "@/lib/v5-sheet";
-import { downloadYouTubeVideo, extractYouTubeId, needsYouTubeDownload, resolveVideo } from "../lib/watch-video";
+import { extractYouTubeId, needsYouTubeDownload, resolveVideo } from "../lib/watch-video";
 import { jellyfinLink } from "../lib/stream-url";
 import { SubtitlePicker } from "./watch-subtitles";
+import { WatchYouTubeBrowser, type WatchYouTubeSelection } from "./watch-youtube-browser";
+import { WatchPersonalLibrary } from "./watch-personal-library";
+import { AudienceLaunchPicker } from "./audience-launch-picker";
 import { useI18n } from "../lib/i18n-context";
 import type { MessageKey } from "@/lib/i18n";
 
@@ -210,12 +220,30 @@ function QualityPicker({ value, onChange, label }: { value: WatchQuality; onChan
   );
 }
 
-/** Watch together: pick a video (a link, upload, or YouTube search) and the whole room sees it on the screen, in step. */
-export function WatchPanel({ watch, hubNow, info, volume, onVolume, setWatch, onStartSound, onYoutube, onClose, queue = null, myUserId = null, roomSize = 1, sendQueue }: {
+/** Watch together: pick a video (YouTube, Personal Library, or link/upload) and the whole room sees it on the screen, in step. */
+export function WatchPanel({
+  watch,
+  hubNow,
+  info,
+  volume,
+  onVolume,
+  setWatch,
+  onStartSound,
+  onYoutube: _onYoutube,
+  onClose,
+  queue = null,
+  myUserId = null,
+  roomSize = 1,
+  sendQueue,
+  regions: regionsProp,
+  selectedRegionId: selectedRegionIdProp = null,
+  onSwitchRegion,
+  channelId = null,
+}: {
   watch: WatchState | null;
   queue?: WatchQueue | null;
   myUserId?: string | null;
-  /** People in the call, for how many skip votes it takes. */
+  /** People in the call, for how many skip votes it takes and 50+ audience routing. */
   roomSize?: number;
   sendQueue?: (op: QueueOp) => void;
   hubNow: () => number;
@@ -226,23 +254,88 @@ export function WatchPanel({ watch, hubNow, info, volume, onVolume, setWatch, on
   onStartSound: () => void;
   onYoutube?: () => void;
   onClose: () => void;
+  regions?: PublicVoiceRegion[];
+  selectedRegionId?: string | null;
+  onSwitchRegion?: (regionId: string) => void;
+  channelId?: string | null;
 }) {
   const { t } = useI18n();
+  const [watchTab, setWatchTab] = useState<"youtube" | "library" | "link">("youtube");
+  const [pickerOpen, setPickerOpen] = useState(true);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [showYouTube, setShowYouTube] = useState(false);
-  const [ytQuery, setYtQuery] = useState("");
-  const [ytResults, setYtResults] = useState<YouTubeVideo[]>([]);
-  const [ytSearching, setYtSearching] = useState(false);
-  const [ytError, setYtError] = useState<string | null>(null);
+  const [fetchedRegions, setFetchedRegions] = useState<PublicVoiceRegion[]>([]);
+  const [localRegionId, setLocalRegionId] = useState<string | null>(selectedRegionIdProp);
+  const [audienceTier, setAudienceTier] = useState<AudienceTier>(() =>
+    roomSize >= LARGE_AUDIENCE_THRESHOLD ? "large" : (watch?.audienceTier ?? "small"),
+  );
   const file = useRef<HTMLInputElement | null>(null);
-  const searchDebounce = useRef<NodeJS.Timeout | null>(null);
   const here = watch ? watchPosition(watch, hubNow()) : 0;
   const [quality, setQuality] = useWatchQuality();
-  const start = (url: string, title: string) =>
-    setWatch({ url, title, position: 0, paused: false, ...(jellyfinLink(url) ? { quality } : {}) });
+
+  useEffect(() => {
+    setLocalRegionId(selectedRegionIdProp);
+  }, [selectedRegionIdProp]);
+
+  useEffect(() => {
+    if (regionsProp) return;
+    let alive = true;
+    void apiFetch<{ regions?: PublicVoiceRegion[] }>("/api/voice/regions")
+      .then((res) => {
+        if (alive && Array.isArray(res.regions)) setFetchedRegions(res.regions);
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [regionsProp]);
+
+  const regions = regionsProp ?? fetchedRegions;
+  const effectiveTier: AudienceTier = roomSize >= LARGE_AUDIENCE_THRESHOLD ? "large" : audienceTier;
+  const expectedAudience = Math.max(audienceEstimateForTier(effectiveTier), roomSize);
+  const maxBitrateMbps = effectiveMaxBitrateBps(audienceEstimateForTier(effectiveTier), roomSize) / 1_000_000;
+  const qualityCap = watchQualityCap(effectiveTier, roomSize);
+  const isLargeAudience = effectiveTier === "large" || roomSize >= LARGE_AUDIENCE_THRESHOLD;
+
+  const handleRegionSelect = (regionId: string) => {
+    setLocalRegionId(regionId);
+    if (onSwitchRegion) {
+      onSwitchRegion(regionId);
+    } else if (channelId) {
+      void apiFetch(`/api/channels/${encodeURIComponent(channelId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ rtcRegion: regionId }),
+      }).catch(() => undefined);
+    }
+  };
+
+  const start = (url: string, title: string) => {
+    const effectiveQuality: WatchQuality | undefined = jellyfinLink(url)
+      ? (isLargeAudience ? qualityCap : quality)
+      : undefined;
+    setWatch({
+      url,
+      title,
+      position: 0,
+      paused: false,
+      ...(effectiveQuality ? { quality: effectiveQuality } : {}),
+      audienceTier: effectiveTier,
+      expectedAudience,
+      maxBitrateMbps,
+    });
+    setPickerOpen(false);
+  };
+
+  const handleYouTubePlay = (selection: WatchYouTubeSelection) => {
+    start(selection.url, selection.title);
+  };
+
+  const handleYouTubeQueue = sendQueue
+    ? (selection: WatchYouTubeSelection) => {
+        sendQueue({ op: "add", url: selection.url, title: selection.title });
+      }
+    : undefined;
+
   const chooseFile = async (chosen: File | undefined) => {
     if (!chosen) return;
     setBusy(true); setProblem(null); setBusyMessage(t("lp.uploadingVideo"));
@@ -251,38 +344,105 @@ export function WatchPanel({ watch, hubNow, info, volume, onVolume, setWatch, on
     finally { setBusy(false); setBusyMessage(null); if (file.current) file.current.value = ""; }
   };
 
-  // Debounced YouTube search
-  useEffect(() => {
-    if (!showYouTube || !ytQuery.trim()) return;
-    if (searchDebounce.current) clearTimeout(searchDebounce.current);
-    searchDebounce.current = setTimeout(async () => {
-      setYtSearching(true);
-      setYtError(null);
-      const results = await searchYouTube(ytQuery);
-      setYtResults(results);
-      setYtSearching(false);
-      if (results.length === 0) setYtError(t("lp.noVideosFound"));
-    }, 400);
-    return () => { if (searchDebounce.current) clearTimeout(searchDebounce.current); };
-  }, [ytQuery, showYouTube, t]);
+  const pickerView = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <AudienceLaunchPicker
+        value={effectiveTier}
+        onChange={setAudienceTier}
+        regions={regions}
+        selectedRegionId={localRegionId}
+        onRegionSelect={handleRegionSelect}
+        liveCount={roomSize}
+      />
+      <div className="lr-tabs" role="tablist" aria-label="Video source">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={watchTab === "youtube"}
+          className={watchTab === "youtube" ? "active" : undefined}
+          onClick={() => setWatchTab("youtube")}
+        >
+          <PlayCircle size={13} /> YouTube
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={watchTab === "library"}
+          className={watchTab === "library" ? "active" : undefined}
+          onClick={() => setWatchTab("library")}
+        >
+          <Server size={13} /> My Library
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={watchTab === "link"}
+          className={watchTab === "link" ? "active" : undefined}
+          onClick={() => setWatchTab("link")}
+        >
+          <Link2 size={13} /> Link / Upload
+        </button>
+      </div>
 
-  const handleYtSelect = async (video: YouTubeVideo) => {
-    setBusy(true);
-    setProblem(null);
-    setBusyMessage(t("lp.downloadingYt", { title: video.title }));
-    try {
-      const { streamUrl, title } = await downloadYouTubeVideo(`https://www.youtube.com/watch?v=${video.id}`);
-      start(streamUrl, title || video.title);
-      setShowYouTube(false);
-      setYtQuery("");
-      setYtResults([]);
-    } catch (err) {
-      setProblem(err instanceof Error ? err.message : t("lp.ytDownloadFailed"));
-    } finally {
-      setBusy(false);
-      setBusyMessage(null);
-    }
-  };
+      {watchTab === "youtube" && (
+        <WatchYouTubeBrowser
+          onPlay={handleYouTubePlay}
+          onQueue={handleYouTubeQueue}
+          maxBitrateMbps={maxBitrateMbps}
+          disabled={busy}
+        />
+      )}
+
+      {watchTab === "library" && (
+        <WatchPersonalLibrary
+          onPlay={(url, title) => start(url, title)}
+          onQueue={sendQueue ? (url, title) => sendQueue({ op: "add", url, title }) : undefined}
+          maxQuality={qualityCap}
+          disabled={busy}
+        />
+      )}
+
+      {watchTab === "link" && (
+        <>
+          <form className="lr-row" onSubmit={async (event) => {
+            event.preventDefault();
+            const raw = link.trim();
+            if (!raw) return;
+            setBusy(true);
+            setProblem(null);
+            // A YouTube link, or anything that is not a web address (a name), goes through yt-dlp.
+            setBusyMessage(needsYouTubeDownload(raw) ? t("lp.downloadingYtServer") : null);
+            try {
+              const { url, title } = await resolveVideo(raw);
+              start(url, title);
+              setLink("");
+            } catch (err) {
+              setProblem(err instanceof Error ? err.message : t("lp.videoPlayFailed"));
+            } finally {
+              setBusy(false);
+              setBusyMessage(null);
+            }
+          }}>
+            <input value={link} onChange={(event) => setLink(event.target.value)} placeholder={t("lp.videoLinkPlaceholder")} aria-label={t("lp.videoLinkAria")} maxLength={600} disabled={busy} />
+            <button type="submit" disabled={!link.trim() || busy}>{busy ? t("lp.downloading") : t("lp.play")}</button>
+          </form>
+          {jellyfinLink(link.trim()) && <QualityPicker value={isLargeAudience ? qualityCap : quality} onChange={setQuality} />}
+          {busy && busyMessage && (
+            <div className="lr-row" style={{ color: "var(--lr-accent, #ffd27a)", fontSize: 13, gap: 8 }}>
+              <Loader2 size={15} className="animate-spin" />
+              <span>{busyMessage}</span>
+            </div>
+          )}
+          <div className="lr-row">
+            <button type="button" disabled={busy} onClick={() => file.current?.click()}><Upload size={14} /> {busy ? t("lp.uploading") : t("lp.uploadVideo")}</button>
+            <input ref={file} type="file" accept="video/mp4,video/webm,.mp4,.webm" hidden onChange={(event) => void chooseFile(event.target.files?.[0])} />
+          </div>
+          <p className="lr-note">{t("lp.watchSupportedNote")}</p>
+          {problem && <p className="lr-note" style={{ color: "#ff6b6b" }}>{problem}</p>}
+        </>
+      )}
+    </div>
+  );
 
   return (
     <div className="living-room-panel" role="dialog" aria-label={t("lp.watchTogether")} style={{ maxHeight: "85vh", overflow: "auto" }}>
@@ -310,94 +470,16 @@ export function WatchPanel({ watch, hubNow, info, volume, onVolume, setWatch, on
               label={t("lp.qualityForEveryone")}
             />
           )}
-          <div className="lr-row"><button type="button" onClick={() => setWatch(null)}>{t("lp.stopForEveryone")}</button></div>
+          <div className="lr-row">
+            <button type="button" onClick={() => setWatch(null)}>{t("lp.stopForEveryone")}</button>
+            <button type="button" className={pickerOpen ? "active" : undefined} onClick={() => setPickerOpen((open) => !open)}>
+              <Search size={13} /> {pickerOpen ? "Hide Browser" : "Browse / Switch"}
+            </button>
+          </div>
+          {pickerOpen && pickerView}
           {sendQueue && <QueueSection queue={queue} watch={watch} myUserId={myUserId} roomSize={roomSize} sendQueue={sendQueue} />}
         </>
-      ) : (
-        <>
-          {!showYouTube ? (
-            <>
-              <form className="lr-row" onSubmit={async (event) => {
-                event.preventDefault();
-                const raw = link.trim();
-                if (!raw) return;
-                setBusy(true);
-                setProblem(null);
-                // A YouTube link, or anything that is not a web address (a name), goes through yt-dlp.
-                setBusyMessage(needsYouTubeDownload(raw) ? t("lp.downloadingYtServer") : null);
-                try {
-                  const { url, title } = await resolveVideo(raw);
-                  start(url, title);
-                  setLink("");
-                } catch (err) {
-                  setProblem(err instanceof Error ? err.message : t("lp.videoPlayFailed"));
-                } finally {
-                  setBusy(false);
-                  setBusyMessage(null);
-                }
-              }}>
-                <input value={link} onChange={(event) => setLink(event.target.value)} placeholder={t("lp.videoLinkPlaceholder")} aria-label={t("lp.videoLinkAria")} maxLength={600} disabled={busy} />
-                <button type="submit" disabled={!link.trim() || busy}>{busy ? t("lp.downloading") : t("lp.play")}</button>
-              </form>
-              {jellyfinLink(link.trim()) && <QualityPicker value={quality} onChange={setQuality} />}
-              {busy && busyMessage && (
-                <div className="lr-row" style={{ color: "var(--lr-accent, #ffd27a)", fontSize: 13, gap: 8 }}>
-                  <Loader2 size={15} className="animate-spin" />
-                  <span>{busyMessage}</span>
-                </div>
-              )}
-              <div className="lr-row">
-                <button type="button" disabled={busy} onClick={() => file.current?.click()}><Upload size={14} /> {busy ? t("lp.uploading") : t("lp.uploadVideo")}</button>
-                <input ref={file} type="file" accept="video/mp4,video/webm,.mp4,.webm" hidden onChange={(event) => void chooseFile(event.target.files?.[0])} />
-                <button type="button" disabled={busy} onClick={() => setShowYouTube(true)} title={t("lp.searchYtTitle")}><PlayCircle size={14} /> {t("lp.ytMore")}</button>
-              </div>
-              <p className="lr-note">{t("lp.watchSupportedNote")}</p>
-              {problem && <p className="lr-note" style={{ color: "#ff6b6b" }}>{problem}</p>}
-            </>
-          ) : (
-            <div style={{ padding: "8px 0" }}>
-              <div className="lr-row" style={{ gap: 8 }}>
-                <Search size={14} style={{ opacity: 0.5 }} />
-                <input
-                  value={ytQuery}
-                  onChange={(e) => { setYtQuery(e.target.value); setYtError(null); }}
-                  placeholder={t("lp.searchYtPlaceholder")}
-                  aria-label={t("lp.searchYtTitle")}
-                  style={{ flex: 1, minWidth: 0 }}
-                  autoFocus
-                />
-                {ytSearching && <Loader2 size={14} className="animate-spin" />}
-              </div>
-              {ytError && <p className="lr-note" style={{ color: "#ff6b6b" }}>{ytError}</p>}
-              {ytResults.length > 0 && (
-                <div style={{ maxHeight: "40vh", overflow: "auto" }}>
-                  {ytResults.map((video) => (
-                    <button
-                      key={video.id}
-                      type="button"
-                      className="lr-row"
-                      onClick={() => handleYtSelect(video)}
-                      style={{ textAlign: "left", padding: "8px", borderRadius: "8px", background: "var(--panel)", border: "1px solid var(--line)", transition: "background 0.1s", width: "100%" }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = "var(--line)"}
-                      onMouseLeave={(e) => e.currentTarget.style.background = "var(--panel)"}
-                    >
-                      <img src={proxiedImage(video.thumbnail)} alt="" style={{ width: 120, height: 68, borderRadius: 6, objectFit: "cover", flexShrink: 0 }} />
-                      <div style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
-                        <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{video.title}</div>
-                        <div style={{ fontSize: 11, opacity: 0.7, marginTop: 2 }}>{video.channelTitle}</div>
-                        <div style={{ fontSize: 11, opacity: 0.5, marginTop: 2 }}>{video.duration}</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="lr-row" style={{ marginTop: 8 }}>
-                <button type="button" onClick={() => setShowYouTube(false)}>{t("lp.back")}</button>
-              </div>
-            </div>
-          )}
-        </>
-      )}
+      ) : pickerView}
     </div>
   );
 }

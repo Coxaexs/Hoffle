@@ -11,6 +11,7 @@ import {
   playTts,
   setTtsPlaybackEnabled,
   setTtsVoice,
+  speakableText,
   synthesize,
   TTS_PITCH_RANGE,
   TTS_TEMPO_RANGE,
@@ -65,7 +66,7 @@ export function TtsSettings() {
     setStatus("loading");
     setError("");
     try {
-      await playTts(await synthesize(text.trim() || SAMPLE[lang], lang, voice));
+      await playTts(await synthesize(speakableText(text) || SAMPLE[lang], lang, voice));
       setStatus("idle");
     } catch (err) {
       setStatus("error");
@@ -125,6 +126,7 @@ export function TtsSettings() {
       {speechServer === false && (
         <p className="modal-hint">{t("tts.noAlaniaKey")}</p>
       )}
+      {speechServer && <p className="modal-hint">{t("tts.tagsHint")}</p>}
 
       <label htmlFor="tts-tempo">
         {t("tts.tempo")} <span className="tts-settings-value">{voice.tempo.toFixed(2)}× · {describeTempo(voice.tempo)}</span>

@@ -35,11 +35,28 @@ describe("activeNow", () => {
       [server],
       NOW,
     );
-    expect(entries.map((entry) => entry.friend.id)).toEqual(["flo"]);
+    expect(entries.map((entry) => entry.friends[0].friend.id)).toEqual(["flo"]);
     expect(entries[0].room?.channel.name).toBe("FIREBALL");
     expect(entries[0].room?.server.name).toBe("The Writer's Journey");
     // One flo despite two tabs, and no bots.
     expect(entries[0].room?.people.map((person) => person.id)).toEqual(["flo", "kiwi"]);
+  });
+
+  it("puts friends in the same room on one entry, and others on their own", () => {
+    const game = { kind: "playing" as const, name: "Valorant", startedAt: NOW - 3_600_000, updatedAt: NOW - 60_000 };
+    const entries = activeNow(
+      [friend("valholl"), friend("anil", { activity: game }), friend("scanor", { activity: game }), friend("sude"), friend("flo")],
+      new Set(["flo", "valholl", "scanor", "anil", "sude"]),
+      { fireball: [seat("scanor"), seat("valholl"), seat("flo"), seat("kiwi")], attic: [seat("sude")] },
+      [{ ...server, channels: [...server.channels, { id: "attic", serverId: "s1", name: "Attic", kind: "voice" }] } as unknown as PublicServer],
+      NOW,
+    );
+    expect(entries.map((entry) => [entry.room?.channel.name, entry.friends.map((one) => one.friend.id)])).toEqual([
+      ["FIREBALL", ["flo", "scanor", "valholl"]],
+      ["Attic", ["sude"]],
+      [undefined, ["anil"]],
+    ]);
+    expect(entries[0].friends[1].activity?.name).toBe("Valorant");
   });
 
   it("shows games and songs only while they are live and the friend is online", () => {
@@ -58,9 +75,9 @@ describe("activeNow", () => {
       [server],
       NOW,
     );
-    expect(entries.map((entry) => entry.friend.id)).toEqual(["anil", "scanor"]);
-    expect(entries[0].activity?.name).toBe("Valorant");
-    expect(entries[1].song?.song).toBe("What Love Is");
+    expect(entries.map((entry) => entry.friends[0].friend.id)).toEqual(["anil", "scanor"]);
+    expect(entries[0].friends[0].activity?.name).toBe("Valorant");
+    expect(entries[1].friends[0].song?.song).toBe("What Love Is");
   });
 
   it("ignores rooms in servers you are not in", () => {

@@ -293,7 +293,11 @@ export function Composer({
                               {channelKindIcon(channel.kind, 16, "mention-channel-icon")}
                               <span className="mention-primary">{channel.name}</span>
                               <span className="mention-note">
-                                {channel.topic || channelKindLabel(channel.kind)}
+                                {option.categoryName
+                                  ? channel.topic
+                                    ? `${option.categoryName} · ${channel.topic}`
+                                    : option.categoryName
+                                  : channel.topic || channelKindLabel(channel.kind)}
                               </span>
                             </button>
                           </div>

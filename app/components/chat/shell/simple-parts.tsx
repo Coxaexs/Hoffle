@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowDownLeft, ArrowLeft, ArrowUpRight, Mic, MicOff, Monitor, PhoneOff, Gamepad2, UserPlus, Video, VideoOff } from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowLeft, ArrowUpRight, Mic, MicOff, Monitor, PhoneOff, Gamepad2, UserPlus, Video, VideoOff, Webcam } from "lucide-react";
 import type { PublicChannel } from "@/lib/servers";
 import type { VoiceParticipant } from "@/lib/protocol";
 import type { Member } from "@/lib/users";
@@ -162,6 +162,8 @@ export function SimpleCallButtons({
   shareOpen,
   onActivities,
   activitiesOpen,
+  onCamerasOnly,
+  camerasOnly,
 }: {
   voice: CallControls;
   onShare: () => void;
@@ -169,6 +171,9 @@ export function SimpleCallButtons({
   /** On the stage only: opens the room's games, Watch Together and the rest. */
   onActivities?: () => void;
   activitiesOpen?: boolean;
+  /** While someone's camera is on: show only the people on camera, or everyone again. */
+  onCamerasOnly?: () => void;
+  camerasOnly?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -197,6 +202,12 @@ export function SimpleCallButtons({
         <button type="button" className={activitiesOpen ? "is-on" : ""} onClick={onActivities}>
           <Gamepad2 size={20} />
           <span>{t("simple.activities")}</span>
+        </button>
+      )}
+      {onCamerasOnly && (
+        <button type="button" className={camerasOnly ? "is-on" : ""} aria-pressed={camerasOnly} onClick={onCamerasOnly}>
+          <Webcam size={20} />
+          <span>{camerasOnly ? t("voiceStage.showEveryone") : t("voiceStage.camerasOnly")}</span>
         </button>
       )}
       <button type="button" className="is-leave" onClick={() => voice.leave()}>

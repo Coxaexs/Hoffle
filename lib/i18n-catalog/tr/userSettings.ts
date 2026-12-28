@@ -18,6 +18,7 @@ export const userSettings: Record<keyof typeof en, string> = {
   "tts.female": "Kadın",
   "tts.male": "Erkek",
   "tts.noAlaniaKey": "Bu sunucuda Alania anahtarı yok, bu yüzden Türkçe tek cihaz içi sesi kullanıyor.",
+  "tts.tagsHint": "Türkçe ses rol yapabilir: metnin içine [gülme], [iç çekme] veya [şaşırma] yaz.",
   "tts.tempo": "Hız",
   "tts.pitch": "Ton",
   "tts.slower": "yavaş",

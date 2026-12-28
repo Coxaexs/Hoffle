@@ -24,7 +24,7 @@ import { AudioLines, Disc3, ExternalLink, Headphones, PartyPopper, Power, Slider
 import { apiFetch } from "../lib/client";
 import { CLUB_CROWD_VOTE_MS, CLUB_STATIONS, NOTE_NAMES, type ClubCrowd, type ClubCrowdKind, type ClubInfo, type ClubNote, type ClubStation } from "@/lib/club-feed";
 import {
-  BEAM_FX, FLOOR_FX, LASER_FX, WALL_FX, sceneDesk,
+  ASCII_FX, BEAM_FX, FLOOR_FX, LASER_FX, WALL_FX, sceneDesk,
   type ClubColour, type ClubDesk, type ClubFader, type ClubFx, type ClubFxThing, type ClubScene,
 } from "@/lib/club-desk";
 import { createTranslator, type MessageKey } from "@/lib/i18n";
@@ -518,13 +518,17 @@ const COLOURS: Array<[ClubColour, MessageKey, MessageKey]> = [
 const PATTERN_NAME_KEYS: Record<string, MessageKey> = {
   auto: "club.pat.auto", ripple: "club.pat.ripple", checker: "club.pat.checker", stems: "club.pat.stems", chase: "club.pat.chase", sparkle: "club.pat.sparkle",
   bars: "club.pat.bars", rings: "club.pat.rings", tunnel: "club.pat.tunnel", waves: "club.pat.waves", history: "club.pat.history",
+  ascii: "club.pat.ascii", hoffy: "club.pat.hoffy", dancers: "club.pat.dancers", skull: "club.pat.skull", hands: "club.pat.hands", blackhole: "club.pat.blackhole", vinyl: "club.pat.vinyl",
+  city: "club.pat.city", knot: "club.pat.knot", fire: "club.pat.fire", title: "club.pat.title", cover: "club.pat.cover", pulse: "club.pat.pulse",
+  album: "club.pat.album", dive: "club.pat.dive",
   sweep: "club.pat.sweep", fan: "club.pat.fan", circle: "club.pat.circle", crowd: "club.pat.crowd", still: "club.pat.still", sheet: "club.pat.sheet", cross: "club.pat.cross",
 };
-const PATTERNS: Array<["beamFx" | "laserFx" | "floorFx" | "wallFx", MessageKey, readonly string[]]> = [
+const PATTERNS: Array<["beamFx" | "laserFx" | "floorFx" | "wallFx" | "asciiFx", MessageKey, readonly string[]]> = [
   ["beamFx", "club.patGroup.beamFx", BEAM_FX],
   ["laserFx", "club.patGroup.laserFx", LASER_FX],
   ["floorFx", "club.patGroup.floorFx", FLOOR_FX],
   ["wallFx", "club.patGroup.wallFx", WALL_FX],
+  ["asciiFx", "club.patGroup.asciiFx", ASCII_FX],
 ];
 const SHOTS: Array<[ClubFxThing, MessageKey, MessageKey]> = [
   ["confetti", "club.shot.confetti.label", "club.shot.confetti.hint"],
@@ -636,6 +640,8 @@ export function ClubLightDesk({ desk, canRun, runBy, onDesk, onFx, mine, onMine,
         </label>
         {desk.notes && readNotes && <NotesNow read={readNotes} />}
         {PATTERNS.map(([key, labelKey, options]) => {
+          // The pictures only while the wall may be typing them.
+          if (key === "asciiFx" && desk.wallFx !== "auto" && desk.wallFx !== "ascii") return null;
           const label = t(labelKey);
           return (
             <div key={key}>

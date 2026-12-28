@@ -204,6 +204,7 @@ export function withShellRenderers(s: ChatShellViewState) {
         },
       };
       const isConnectedVoice = voice.channelId === channel.id;
+      const voiceUnread = unread[channel.id];
       return (
         <div
           key={channel.id}
@@ -212,7 +213,7 @@ export function withShellRenderers(s: ChatShellViewState) {
           className={`voice-room-wrapper ${isConnectedVoice ? "voice-active-contour" : ""}`}
         >
           <button
-            className={`voice-room ${isConnectedVoice ? "selected-voice active-connected-room" : ""} ${stageChannelId === channel.id ? "viewing-voice" : ""}`}
+            className={`voice-room ${isConnectedVoice ? "selected-voice active-connected-room" : ""} ${stageChannelId === channel.id ? "viewing-voice" : ""} ${voiceUnread?.unread ? "has-unread" : ""}`}
             title={
               channel.topic
                 ? `${channel.name} — ${channel.topic}`
@@ -224,10 +225,22 @@ export function withShellRenderers(s: ChatShellViewState) {
               setChannelMenu({ channel, x: event.clientX, y: event.clientY });
             }}
           >
+            {voiceUnread?.unread && <span className="unread-pill" />}
             <span className={`speaker-icon ${isConnectedVoice ? "text-emerald-400" : ""}`}>
               {channelKindIcon(channel.kind, 16)}
             </span>
             <span className={isConnectedVoice ? "font-semibold text-[var(--accent-hi)]" : ""}>{channel.name}</span>
+            {(voiceUnread?.mentions ?? 0) > 0 ? (
+              <span className="mention-badge">{voiceUnread.mentions}</span>
+            ) : voiceUnread?.unread && voiceUnread.count > 0 ? (
+              <span
+                className="mention-badge"
+                style={{ background: "var(--accent)", color: "#fff" }}
+                title={`${voiceUnread.count} unread`}
+              >
+                {voiceUnread.count > 99 ? "99+" : voiceUnread.count}
+              </span>
+            ) : null}
             {isConnectedVoice ? (
               <span className="voice-active-pill">
                 {people.length > 0 ? people.length : tNow("chat.renderer.connected")}

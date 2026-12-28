@@ -44,11 +44,14 @@ export async function GET(request: Request) {
   const rows = await listFeeds(auth.db, serverId);
   const channels = await auth.db
     .prepare(
-      `SELECT id, name FROM channels WHERE server_id = ? AND kind IN (${postableChannelKindsSql()}) AND kind != 'dm'
-        ORDER BY CASE WHEN kind IN (${voiceChannelKindsSql()}) THEN 1 ELSE 0 END, position, name`,
+      `SELECT c.id, c.name, cat.name AS categoryName
+         FROM channels c
+         LEFT JOIN categories cat ON cat.id = c.category_id
+        WHERE c.server_id = ? AND c.kind IN (${postableChannelKindsSql()}) AND c.kind != 'dm'
+        ORDER BY CASE WHEN c.kind IN (${voiceChannelKindsSql()}) THEN 1 ELSE 0 END, COALESCE(cat.position, -1), c.position, c.name`,
     )
     .bind(serverId)
-    .all<{ id: string; name: string }>();
+    .all<{ id: string; name: string; categoryName: string | null }>();
   return Response.json({ feeds: rows.map(publicFeed), channels: channels.results || [], max: MAX_FEEDS_PER_SERVER });
 }
 

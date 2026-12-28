@@ -60,7 +60,9 @@ const INLINE_PATTERN = new RegExp(
     // A command button (lib/command-buttons.ts): <button label="…">/roll 1d20</button>
     `|(?:${COMMAND_BUTTON_SOURCE})` +
     // A Discord timestamp: <t:1700000000> or <t:1700000000:R> (app/lib/discord-timestamp.ts)
-    `|(?:<t:(?<tsunix>-?\\d{1,13})(?::(?<tsstyle>[tTdDfFR]))?>)`,
+    `|(?:<t:(?<tsunix>-?\\d{1,13})(?::(?<tsstyle>[tTdDfFR]))?>)` +
+    // An unambiguous channel mention by id (used when two categories share a channel name): <#id>
+    `|(?:<#(?<chanid>[a-zA-Z0-9_-]{4,64})>)`,
   "gi",
 );
 
@@ -86,11 +88,19 @@ function DiscordTime({ date, style }: { date: Date; style: TimestampStyle }) {
   );
 }
 
-/** A channel a `#name` token can link to. */
+/** A channel a `#name` or `<#id>` token can link to. */
 export interface MentionChannel {
   id: string;
   name: string;
   kind: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
+}
+
+/** A category name lookup for disambiguating duplicate channel names. */
+export interface MentionCategory {
+  id: string;
+  name: string;
 }
 
 /** A role an `@name` token can refer to (rendered in the role's colour). */
@@ -108,6 +118,7 @@ interface RenderOptions {
   /** Collects links that should get a preview card (absent: don't collect). */
   links?: string[];
   channels?: MentionChannel[];
+  categories?: MentionCategory[];
   roles?: MentionRole[];
   onChannel?: (channel: MentionChannel) => void;
   /** Called when a link to a message here is clicked (opens it in-app). */
@@ -363,22 +374,40 @@ function renderInline(
           parts.push(token);
         }
       }
-    } else if (match[11]) {
-      const channel = options.channels?.find((c) => handleMatchesName(token.slice(1), c.name));
+    } else if (match[11] || match.groups?.chanid) {
+      const channel = match.groups?.chanid
+        ? options.channels?.find((c) => c.id === match.groups?.chanid)
+        : options.channels?.find((c) => handleMatchesName(token.slice(1), c.name));
       if (!channel) {
         parts.push(token);
         continue;
       }
+      const sameNameCount =
+        options.channels?.filter((c) => c.name.toLowerCase() === channel.name.toLowerCase()).length ?? 0;
+      const categoryName =
+        channel.categoryName ||
+        (channel.categoryId
+          ? options.categories?.find((cat) => cat.id === channel.categoryId)?.name
+          : null) ||
+        null;
+      const showCategory = sameNameCount > 1 && Boolean(categoryName);
       parts.push(
         <button
           type="button"
           key={key}
           className="mention mention-channel"
           onClick={() => options.onChannel?.(channel)}
-          title={channel.kind === "voice" ? "Join voice channel" : "Open channel"}
+          title={
+            categoryName
+              ? `${categoryName} · ${channel.kind === "voice" ? "Join voice channel" : "Open channel"}`
+              : channel.kind === "voice"
+                ? "Join voice channel"
+                : "Open channel"
+          }
         >
           {channel.kind === "voice" ? <Volume2 size={13} aria-hidden /> : "#"}
           {channel.name}
+          {showCategory && <span className="opacity-70 font-normal"> · {categoryName}</span>}
         </button>,
       );
     } else if (match.groups?.tsunix) {
@@ -547,6 +576,7 @@ export function MessageBody({
   emojis,
   linkPreviews = false,
   channels,
+  categories,
   roles,
   onChannel,
   onMessageLink,
@@ -563,8 +593,10 @@ export function MessageBody({
   emojis?: Record<string, string>;
   /** Show embed cards for links in the text. */
   linkPreviews?: boolean;
-  /** Channels `#name` can link to; unknown names stay plain text. */
+  /** Channels `#name` / `<#id>` can link to; unknown names stay plain text. */
   channels?: MentionChannel[];
+  /** Categories for disambiguating same-named channels in different categories. */
+  categories?: MentionCategory[];
   /** Roles, so `@role` renders as a coloured role pill. */
   roles?: MentionRole[];
   /** Called when a #channel link is clicked. */
@@ -585,6 +617,7 @@ export function MessageBody({
     emojis,
     links: linkPreviews ? links : undefined,
     channels,
+    categories,
     roles,
     onChannel,
     onMessageLink,

@@ -29,11 +29,11 @@ export function useShellRealtime(s: ReturnType<typeof useShellSession>) {
   const {
     activeChannelRef, activeServerRef, autoReplyRef, blockedUserIdsRef, channelPrefs,
     channelServerRef, detachedRef, dmChannelIdsRef, dms, emitVoiceChat, lastDiceRollSeedRef,
-    loadDms, loadEmojis, loadMembers, loadServers, members, membersById, msnSoundsRef, msnThemeRef,
+    loadDms, loadEmojis, loadMembers, loadServers, markChannelRead, members, membersById, msnSoundsRef, msnThemeRef,
     nearBottomRef, onBattlemapSocket, servers, setDiceRoll, setDms, setEventsRefresh, setHasOlder,
     setMembers, setMessages, setNotice, setPins, setPollCounts, setPollVoters, setRoomActivity,
     setThreadMessages, setTtsSpeakingId, setTyping, setUnread, setUnseenCount, setUser,
-    stageChannelId, threadRoot, user, voiceStopSpeakingRef, friendUserIds, setFriendsTick,
+    stageChannelId, stageChannelIdRef, threadRoot, user, voiceStopSpeakingRef, friendUserIds, setFriendsTick,
   } = s;
 
   // ------------------------------------------------------------ realtime
@@ -98,6 +98,7 @@ export function useShellRealtime(s: ReturnType<typeof useShellSession>) {
           },
           // The sender's voice, clamped here too: a payload is just data.
           clampTtsVoice(incoming.payload.tts.voice),
+          incoming.payload.tts.long === true,
         ).catch(() => undefined);
       }
       // Winks play under the same rules.
@@ -189,10 +190,17 @@ export function useShellRealtime(s: ReturnType<typeof useShellSession>) {
         macShell()?.bounce();
       }
       // A voice room's chat open beside its stage is being read, so it is not unread.
-      if (emitVoiceChat(channelId, { type: "message", message: incoming }) && channelId !== activeChannelRef.current) {
-        return;
-      }
-      if (channelId !== activeChannelRef.current) {
+      const viewingTextChannel =
+        channelId === activeChannelRef.current && !stageChannelIdRef.current;
+      // The open channel's list is kept while the voice view covers it, so it
+      // still takes new messages: they would be missing when you come back.
+      const keptBehindStage = channelId === activeChannelRef.current && !viewingTextChannel;
+      if (emitVoiceChat(channelId, { type: "message", message: incoming }) && !viewingTextChannel) {
+        if (user && incoming.userId !== user.id) {
+          markChannelRead(channelId);
+        }
+        if (!keptBehindStage) return;
+      } else if (!viewingTextChannel && !(keptBehindStage && user && incoming.userId === user.id)) {
         const serverId = channelServerRef.current.get(channelId);
         // A DM you are not looking at still deserves to bubble up the list.
         // Server channels don't touch the DM list, so skip the refetch.
@@ -239,7 +247,18 @@ export function useShellRealtime(s: ReturnType<typeof useShellSession>) {
             `msg-${channelId}`,
           );
         }
-        return;
+        if (!keptBehindStage) return;
+      }
+      // Keep the server's read cursor advancing while reading live messages in the
+      // active channel, so a reconnect or refresh won't resurface them as unread.
+      if (
+        viewingTextChannel &&
+        user &&
+        incoming.userId !== user.id &&
+        !incoming.threadId &&
+        (typeof document === "undefined" || document.visibilityState === "visible")
+      ) {
+        markChannelRead(channelId);
       }
       // Thread replies belong in the thread panel, not the channel flow; the
       // root message just gains a reply.
@@ -286,7 +305,7 @@ export function useShellRealtime(s: ReturnType<typeof useShellSession>) {
         return next;
       });
     },
-    [loadDms, user, emitVoiceChat],
+    [loadDms, markChannelRead, user, emitVoiceChat],
   );
 
   /** Whom each text whisper we sent was to, for our own copy of the line. */
@@ -553,7 +572,9 @@ export function useShellRealtime(s: ReturnType<typeof useShellSession>) {
           }
           : external && external.id === userId
             ? external
-            : undefined;
+            // Someone the roster does not list (they left, or it is still
+            // loading): the id alone keeps the count right when they undo it.
+            : { id: userId, username: "", displayName: "Someone", avatar: "?", color: "#8b8b95" };
       setMessages((current) =>
         current.map((message) =>
           message.id === messageId

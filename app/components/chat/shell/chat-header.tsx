@@ -4,7 +4,7 @@ import { useModuleOn } from "@/app/lib/modules";
 import { WidgetArea } from "../../widgets/widget-area";
 import type { VoiceApi } from "../../../hooks/use-voice";
 import type { PublicChannel } from "@/lib/servers";
-import { ArrowUpToLine, Search, Pin, Bookmark, Settings, Users, Menu, MoreHorizontal, Pencil, StickyNote, Volume1, Volume2, VolumeX, PhoneCall, Video, UserPlus, AtSign, Monitor, Maximize2, ExternalLink, LogOut, MessageCircle, Award, Megaphone, X, CircleHelp } from "lucide-react";
+import { ArrowUpToLine, Search, Pin, Bookmark, Settings, Users, Menu, MoreHorizontal, Pencil, StickyNote, Volume1, Volume2, VolumeX, PhoneCall, Video, UserPlus, AtSign, Monitor, Maximize2, ExternalLink, LogOut, MessageCircle, Webcam, Award, Megaphone, X, CircleHelp } from "lucide-react";
 import { requestHelp } from "@/app/lib/help-request";
 import { Avatar } from "../../avatar";
 import { DmE2eeBadge } from "../dm-e2ee-badge";
@@ -19,6 +19,7 @@ import type { VoiceParticipant } from "@/lib/protocol";
 import type { Battlemap } from "@/lib/battlemap";
 import { useI18n } from "@/app/lib/i18n-context";
 import { useUiMode } from "@/app/lib/ui-mode";
+import { toggleCamerasOnly, useCamerasOnly } from "@/app/lib/cameras-only";
 import type { Member } from "@/lib/users";
 import { HeaderFaces } from "./simple-parts";
 import { useToolbar } from "../../widgets/toolbar";
@@ -78,6 +79,7 @@ export function ChatHeader({
   setMembersOpen,
   voiceChatOpen,
   setVoiceChatOpen,
+  stageChatUnread,
   onlineFaces = [],
   onInvite = null,
   tabletopDock = null,
@@ -134,6 +136,7 @@ export function ChatHeader({
   setMembersOpen: Dispatch<SetStateAction<boolean>>;
   voiceChatOpen: boolean;
   setVoiceChatOpen: (open: boolean) => void;
+  stageChatUnread?: { unread: boolean; count: number; mentions: number };
   /** Simple interface: a few online members' faces stand in for the member-list button. */
   onlineFaces?: Member[];
   onInvite?: (() => void) | null;
@@ -144,6 +147,13 @@ export function ChatHeader({
   const { t } = useI18n();
   // Simple interface in a server's chat room: name, faces, Invite and "More".
   const simpleUi = useUiMode() === "simple";
+  const camerasOnly = useCamerasOnly();
+  // With no camera on there is nothing to narrow down to.
+  const someoneOnCamera =
+    voice.localVideos.some((video) => video.kind === "camera") ||
+    voice.remoteStreams.some(({ kind, stream, connectionId }) =>
+      kind ? kind === "camera" : voiceParticipants.some((p) => p.connectionId === connectionId && p.cameraStreamId === stream.id),
+    );
   const simpleHeader = simpleUi && !inDmHome && !stageChannel;
   // In a call too, search and the member list wait behind "More".
   const simpleTools = simpleUi && !inDmHome;
@@ -326,6 +336,20 @@ export function ChatHeader({
                     </>
                   )}
 
+                  {/* Phones have this in the call bar's More menu, Simple among its call buttons. */}
+                  {someoneOnCamera && voiceViewMode !== "table" && !simpleUi && (
+                    <button
+                      type="button"
+                      className={`voice-stage-topbar-btn max-[760px]:!hidden ${camerasOnly ? "active" : ""}`}
+                      onClick={toggleCamerasOnly}
+                      title={camerasOnly ? t("voiceStage.showEveryone") : t("voiceStage.camerasOnly")}
+                      aria-label={t("voiceStage.camerasOnly")}
+                      aria-pressed={camerasOnly}
+                    >
+                      <Webcam size={16} />
+                    </button>
+                  )}
+
                   <div className="voice-view-switcher">
                     {(["grid", "table", "map"] as const).filter((mode) => mode !== "map" || dndOn || battlemap).map((mode) => (
                       <button
@@ -349,13 +373,25 @@ export function ChatHeader({
                   {stageChannel.serverId && (
                     <button
                       type="button"
-                      className={`voice-stage-topbar-btn ${voiceChatOpen ? "active" : ""}`}
+                      className={`voice-stage-topbar-btn relative ${voiceChatOpen ? "active" : ""}`}
                       onClick={() => setVoiceChatOpen(!voiceChatOpen)}
                       title={voiceChatOpen ? t("header.hideChat") : t("header.showChat")}
                       aria-label={voiceChatOpen ? t("header.hideChat") : t("header.showChat")}
                       aria-pressed={voiceChatOpen}
                     >
                       <MessageCircle size={16} />
+                      {!voiceChatOpen && stageChatUnread?.unread && (
+                        <span
+                          className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold leading-4 text-white flex items-center justify-center"
+                          style={{ background: stageChatUnread.mentions > 0 ? "#f23f43" : "var(--accent)" }}
+                        >
+                          {stageChatUnread.mentions > 0
+                            ? stageChatUnread.mentions
+                            : stageChatUnread.count > 99
+                              ? "99+"
+                              : stageChatUnread.count || "•"}
+                        </span>
+                      )}
                     </button>
                   )}
 

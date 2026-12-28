@@ -69,6 +69,29 @@ describe("AuthGate invite link autofill", () => {
     expect(screen.queryByLabelText("Invite code")).toBeNull();
   });
 
+  it("a reset link opened while signed in shows the form and can go back to the app", () => {
+    setUrl("https://chat.hoffle.online/hangout/?reset=tok123");
+    const onLeaveReset = vi.fn();
+    render(<AuthGate bootstrap={false} onSignedIn={vi.fn()} onLeaveReset={onLeaveReset} />);
+
+    expect(screen.getByLabelText("New password")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Hoffle" }));
+    expect(onLeaveReset).toHaveBeenCalled();
+  });
+
+  it("offers signing in from another Hoffle as a link, not a tab", async () => {
+    const { apiFetch } = await import("@/app/lib/client");
+    vi.mocked(apiFetch).mockResolvedValue({ enabled: true, valid: true });
+    setUrl("https://chat.hoffle.online/hangout");
+    render(<AuthGate bootstrap={false} onSignedIn={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Have an account on another Hoffle?" }));
+    expect(screen.getByLabelText("Your Hoffle's address")).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in");
+  });
+
   describe("with open signup on", () => {
     it("opens on Create account with no invite field and an Invite code tab", () => {
       setUrl("https://chat.hoffle.online/hangout");

@@ -12,6 +12,8 @@ interface Row {
   id?: string;
   name: string;
   url: string;
+  highCapacity?: boolean;
+  maxPeople?: number;
 }
 
 const CHECK_TEXT: Record<LiveKitCheck, string> = {
@@ -62,7 +64,13 @@ export function VoiceTab() {
     act(
       "save",
       async () => {
-        const regions = rows.map(({ id, name, url }) => ({ id, name, url }));
+        const regions = rows.map(({ id, name, url, highCapacity, maxPeople }) => ({
+          id,
+          name,
+          url,
+          ...(highCapacity ? { highCapacity: true } : {}),
+          ...(typeof maxPeople === "number" ? { maxPeople } : {}),
+        }));
         show(await apiFetch<AdminVoiceState>("/api/admin/voice/regions", { method: "PUT", body: JSON.stringify({ regions }) }));
         setStatus("Saved. People use it from their next join.");
       },
@@ -154,6 +162,14 @@ export function VoiceTab() {
                 value={row.url}
                 onChange={(event) => edit(row.key, { url: event.target.value })}
               />
+              <label className="admin-muted" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, whiteSpace: "nowrap" }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(row.highCapacity)}
+                  onChange={(event) => edit(row.key, { highCapacity: event.target.checked })}
+                />
+                High capacity (50+ / home)
+              </label>
               <button className="portal-btn admin-small" type="button" disabled={Boolean(busy) || !row.url.trim()} onClick={() => void check(row)}>
                 {busy === `check-${row.key}` ? "Checking…" : "Check"}
               </button>

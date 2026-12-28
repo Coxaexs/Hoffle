@@ -284,6 +284,7 @@ export function renderChatOverlays(v: ShellRenderState) {
             setEventsOpen(false);
             if (channel) openVoiceChannel(channel);
           }}
+          onShare={activeChannelId ? sendFileCopy : undefined}
           onClose={() => setEventsOpen(false)}
           onRequestConfirm={showCustomConfirm}
         />
@@ -333,6 +334,8 @@ export function renderChatOverlays(v: ShellRenderState) {
         deleteChannel={deleteChannel}
         canCreateInvites={canCreateServerInvites}
         inviteToChannel={(channel) => setInviteDialog({ channelId: channel.id })}
+        markChannelRead={v.markChannelRead}
+        hasUnread={Boolean(channelMenu && unread[channelMenu.channel.id]?.unread)}
       />
 
       <ImageLightbox lightbox={lightbox} setLightbox={setLightbox} />

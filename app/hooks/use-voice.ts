@@ -205,7 +205,7 @@ interface UseVoiceOptions {
 
 
 /** One remote person's stream. `kind` is set where the sender's stream id cannot be matched (LiveKit). */
-/** /say limits: up to 200 characters at a time, queued back to back. */
+/** /say limits: up to 200 characters at a time, queued back to back (isLongSpeaker has none). */
 export const SAY_MAX_CHARS = 200;
 const SAY_MAX_SECONDS = 25;
 /** Most speech that may be waiting to play, so nobody can queue minutes of it. */
@@ -2071,13 +2071,13 @@ export function useVoice({
     if (forcedMute) stopSpeaking();
   }, [forcedMute, stopSpeaking]);
   const speakIntoCall = useCallback(
-    async (audio: Float32Array, sampleRate: number): Promise<"sent" | "no-call" | "no-server" | "server-muted" | "busy" | "too-long"> => {
+    async (audio: Float32Array, sampleRate: number, long = false): Promise<"sent" | "no-call" | "no-server" | "server-muted" | "busy" | "too-long"> => {
       if (!channelIdRef.current) return "no-call";
       if (forcedMuteRef.current) return "server-muted";
-      if (audio.length / sampleRate > SAY_MAX_SECONDS) return "too-long";
+      if (!long && audio.length / sampleRate > SAY_MAX_SECONDS) return "too-long";
       const queued = ttsOutRef.current;
       // /says queue back to back, up to a cap, so nobody can talk over a room for minutes.
-      if (queued && queued.endsAt - queued.context.currentTime > SAY_MAX_BACKLOG_SECONDS) return "busy";
+      if (!long && queued && queued.endsAt - queued.context.currentTime > SAY_MAX_BACKLOG_SECONDS) return "busy";
       const sfu = sfuRef.current;
       // The mesh would need every peer connection renegotiated for one more
       // track; /say waits for the voice server instead.

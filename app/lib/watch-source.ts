@@ -212,6 +212,17 @@ export function sharedConversionUrl(link: JellyfinLink, mediaSourceId: string, s
   return `${basePath}/api/watch/jellyfin/${link.itemId}/${session}/${quality}/master.m3u8?${params}`;
 }
 
+/** Whether a URL points to an HLS playlist (.m3u8), e.g. `/hangout/api/youtube/hls/<session>/index.m3u8`. */
+export function isHlsPlaylistUrl(url: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url, "http://localhost");
+    return /\.m3u8$/i.test(parsed.pathname);
+  } catch {
+    return /\.m3u8(?:[?#]|$)/i.test(url);
+  }
+}
+
 /**
  * Starts `url` playing in `video` and returns a function that stops it. Safe
  * to call again with a new link after that.
@@ -220,9 +231,10 @@ export function sharedConversionUrl(link: JellyfinLink, mediaSourceId: string, s
  * room chose "original" and this browser says it can play it), the room's
  * shared conversion, and a conversion of this viewer's own as a last resort;
  * each HLS step is tried natively where that is trusted and then through
- * hls.js. A step that errors, plays sound with no picture, or plays without
- * ever decoding a frame (a codec the browser only half supports) moves on to
- * the next.
+ * hls.js. Direct HLS playlists (such as rolling YouTube HLS streams) also play
+ * through native Safari HLS or hls.js. A step that errors, plays sound with no
+ * picture, or plays without ever decoding a frame (a codec the browser only
+ * half supports) moves on to the next.
  */
 export function attachWatchSource(video: HTMLVideoElement, url: string, options: WatchSourceOptions = {}): () => void {
   let stopped = false;
@@ -255,31 +267,7 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
     video.removeEventListener("loadeddata", onLoaded);
   };
 
-  const link = jellyfinLink(url);
-  if (!link || link.needsKey) {
-    let retried = false;
-    onFail = () => {
-      if (options.retryWithoutCors && !retried && video.crossOrigin) {
-        // Asking for CORS lets a frame be read; a site that does not allow it still plays when asked plainly.
-        retried = true;
-        video.removeAttribute("crossorigin");
-        video.src = url;
-        return;
-      }
-      options.onProblem?.(UNPLAYABLE);
-    };
-    video.src = url;
-    return () => {
-      stopped = true;
-      unlisten();
-      video.removeAttribute("src");
-      video.load();
-    };
-  }
-
   let hls: { destroy(): void } | null = null;
-  /** A conversion of this viewer's own, stopped when they stop watching. */
-  let ownSession: { playSessionId: string; deviceId: string } | null = null;
   /** Start where the room is rather than at the beginning (hls.js does this itself). */
   const seekOnLoad = () => {
     const at = options.startAt ?? 0;
@@ -317,7 +305,9 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
       });
       // Start on the room's conversion; a lower one only starts if this viewer needs it.
       player.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
-        player.startLevel = data.levels.length - 1;
+        if (data.levels.length > 0) {
+          player.startLevel = data.levels.length - 1;
+        }
       });
       let recoveries = 0;
       player.on(Hls.Events.ERROR, (_event, data) => {
@@ -346,6 +336,40 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
     }
     void viaHlsJs();
   };
+
+  const link = jellyfinLink(url);
+  if (!link || link.needsKey) {
+    if (isHlsPlaylistUrl(url)) {
+      playHls(url, () => options.onProblem?.(canPlayH264() ? UNPLAYABLE : NO_H264));
+      return () => {
+        stopped = true;
+        unlisten();
+        reset();
+      };
+    }
+
+    let retried = false;
+    onFail = () => {
+      if (options.retryWithoutCors && !retried && video.crossOrigin) {
+        // Asking for CORS lets a frame be read; a site that does not allow it still plays when asked plainly.
+        retried = true;
+        video.removeAttribute("crossorigin");
+        video.src = url;
+        return;
+      }
+      options.onProblem?.(UNPLAYABLE);
+    };
+    video.src = url;
+    return () => {
+      stopped = true;
+      unlisten();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }
+
+  /** A conversion of this viewer's own, stopped when they stop watching. */
+  let ownSession: { playSessionId: string; deviceId: string } | null = null;
 
   const ownConversion = (mediaSourceId: string) => {
     ownSession ??= { playSessionId: randomId(), deviceId: deviceId() };

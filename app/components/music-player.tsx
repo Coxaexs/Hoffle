@@ -35,6 +35,7 @@ import {
   Shuffle,
   SkipForward,
   Sparkles,
+  SquareTerminal,
   Volume2,
   X,
   Zap,
@@ -50,6 +51,10 @@ import type { TimedWord, WordsDonor, WordsFrom } from "@/lib/musicbot";
 import { tNow } from "../lib/i18n-context";
 import { AlbumResults } from "./music-albums";
 import type { AlbumResult } from "@/lib/albums";
+import { deferred } from "./chat/shell/deferred";
+
+/** The full-window ASCII show; its code (and three) is only fetched when someone opens it. */
+const AsciiView = deferred(() => import("./ascii/ascii-view").then((m) => m.AsciiView));
 
 /**
  * Hoffle's full-screen music player: the room's song with synced lyrics you
@@ -178,6 +183,7 @@ export function MusicPlayer({
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<{ song: SongToAdd | null } | null>(null);
   const [openList, setOpenList] = useState<string | null>(null);
+  const [asciiOpen, setAsciiOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetOpener = useRef<HTMLElement | null>(null);
 
@@ -299,6 +305,8 @@ export function MusicPlayer({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // The ASCII show covers the player and has keys of its own.
+      if (asciiOpen) return;
       if (event.key === "Escape") {
         event.preventDefault();
         if (sheet) setSheet(null);
@@ -310,7 +318,7 @@ export function MusicPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggle, sheet]);
+  }, [toggle, sheet, asciiOpen]);
 
   const seekFromBar = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (!controls || !durationMs) return;
@@ -403,6 +411,17 @@ export function MusicPlayer({
                 onClick={() => openSheet({ title: track.title, query: songQuery(track) })}
               >
                 <CirclePlus size={14} /> {tNow("music.player.addToPlaylist")}
+              </button>
+            )}
+            {controls && (
+              <button
+                type="button"
+                className="mp-button ghost small mp-add-song mp-ascii"
+                onClick={() => setAsciiOpen(true)}
+                aria-label={tNow("ascii.open")}
+                title={tNow("ascii.openTitle")}
+              >
+                <SquareTerminal size={14} aria-hidden="true" /> <span>{tNow("ascii.open")}</span>
               </button>
             )}
           </div>
@@ -581,6 +600,19 @@ export function MusicPlayer({
         <div className="mp-note" role="status">
           {note}
         </div>
+      )}
+
+      {asciiOpen && (
+        <AsciiView
+          title={track?.title ?? null}
+          artist={track?.artist || null}
+          cover={track?.thumbnail ?? null}
+          positionMs={positionMs}
+          durationMs={durationMs}
+          playing={Boolean(track) && !paused}
+          nextTitle={state?.queue[0]?.title ?? null}
+          onClose={() => setAsciiOpen(false)}
+        />
       )}
     </div>
   );

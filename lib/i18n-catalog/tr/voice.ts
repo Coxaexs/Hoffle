@@ -38,6 +38,7 @@ export const voice: Record<keyof typeof en, string> = {
   "voiceStage.showGrid": "Tüm katılımcıları ızgarada göster",
   "voiceStage.focusStream": "Aktif yayına odaklan",
   "voiceStage.moreOptions": "Daha fazla arama seçeneği",
+  "voiceStage.camerasOnly": "Sadece kameralar",
   "voiceStage.showEveryone": "Herkesi göster",
   "voiceStage.focusTheStream": "Yayına odaklan",
   "voiceStage.popout": "Kayan önizleme penceresine ayır",

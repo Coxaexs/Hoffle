@@ -56,15 +56,26 @@ export async function POST(request: Request) {
     return Response.json({ error: "That server is gone." }, { status: 404 });
   }
 
+  // Only place it in a category that belongs to this server.
+  let categoryId: string | null = null;
+  if (body.categoryId) {
+    const category = await db
+      .prepare("SELECT id FROM categories WHERE id = ? AND server_id = ?")
+      .bind(body.categoryId, body.serverId)
+      .first();
+    if (category) categoryId = body.categoryId;
+  }
+
+  // Same name is allowed across different categories, just not twice in the same one.
   const duplicate = await db
     .prepare(
-      "SELECT id FROM channels WHERE server_id = ? AND kind = ? AND name = ?",
+      "SELECT id FROM channels WHERE server_id = ? AND kind = ? AND name = ? AND category_id IS ?",
     )
-    .bind(body.serverId, kind, name)
+    .bind(body.serverId, kind, name, categoryId)
     .first();
   if (duplicate) {
     return Response.json(
-      { error: `There is already a ${kind} channel called ${name}.` },
+      { error: `There is already a ${kind} channel called ${name} in this category.` },
       { status: 409 },
     );
   }
@@ -75,16 +86,6 @@ export async function POST(request: Request) {
     )
     .bind(body.serverId, kind)
     .first<{ count: number }>();
-
-  // Only place it in a category that belongs to this server.
-  let categoryId: string | null = null;
-  if (body.categoryId) {
-    const category = await db
-      .prepare("SELECT id FROM categories WHERE id = ? AND server_id = ?")
-      .bind(body.categoryId, body.serverId)
-      .first();
-    if (category) categoryId = body.categoryId;
-  }
 
   const id = crypto.randomUUID();
   await db

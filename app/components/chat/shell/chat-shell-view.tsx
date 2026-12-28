@@ -59,7 +59,7 @@ export function renderChatShell(s: ChatShellViewState) {
     stageChannelId, statusOpen, textChannels, threadBottomRef, threadDraft, threadMessages,
     threadRoot, threadWidth, todayData, todayOpen, toggleCategory, togglePinDm, unread, unreadMentionTotal, user,
     userMenuHandlers, visibleDms, voice, voiceChannelName, voiceParticipants, voiceRooms,
-    voiceSoundboardAllowed, whatsNew, whatsNewPeople,
+    voiceSoundboardAllowed, moveCallToRegion, whatsNew, whatsNewPeople,
   } = v;
 
   const widgetHost: WidgetHostValue = {
@@ -372,6 +372,7 @@ export function renderChatShell(s: ChatShellViewState) {
         roomPlayer={roomPlayer}
         player={player}
         voice={voice}
+        moveCallToRegion={moveCallToRegion}
         servers={servers}
         dmCall={dmCall}
         quickSoundboardOpen={quickSoundboardOpen}

@@ -113,6 +113,8 @@ export interface LoungeSettings {
   spatial: boolean;
   /** The music bot plays from the TV instead of everywhere. */
   tvMusic: boolean;
+  /** While music plays, the screen shows the ASCII show; off, the song's cover and name. */
+  tvAscii: boolean;
   /** The room's own sounds: fire, rain, wind, city. */
   ambience: boolean;
   /** 0..1 */
@@ -127,7 +129,7 @@ export type LoungeGraphics = "auto" | "high" | "medium" | "low";
 const GRAPHICS: LoungeGraphics[] = ["auto", "high", "medium", "low"];
 
 const SETTINGS_KEY = "huddle-living-room-settings";
-const DEFAULT_SETTINGS: LoungeSettings = { spatial: true, tvMusic: true, ambience: true, ambienceVolume: 0.5, echo: 0.5, graphics: "auto" };
+const DEFAULT_SETTINGS: LoungeSettings = { spatial: true, tvMusic: true, tvAscii: true, ambience: true, ambienceVolume: 0.5, echo: 0.5, graphics: "auto" };
 /** What is stored: one spatial choice for the lounge and tabletop, and the cinema's own (off). */
 interface StoredSettings extends LoungeSettings { spatialCinema: boolean }
 
@@ -138,6 +140,7 @@ function readStored(): StoredSettings {
       spatialCinema: typeof raw.spatialCinema === "boolean" ? raw.spatialCinema : false,
       spatial: typeof raw.spatial === "boolean" ? raw.spatial : DEFAULT_SETTINGS.spatial,
       tvMusic: typeof raw.tvMusic === "boolean" ? raw.tvMusic : DEFAULT_SETTINGS.tvMusic,
+      tvAscii: typeof raw.tvAscii === "boolean" ? raw.tvAscii : DEFAULT_SETTINGS.tvAscii,
       ambience: typeof raw.ambience === "boolean" ? raw.ambience : DEFAULT_SETTINGS.ambience,
       ambienceVolume: typeof raw.ambienceVolume === "number" && Number.isFinite(raw.ambienceVolume)
         ? Math.max(0, Math.min(1, raw.ambienceVolume)) : DEFAULT_SETTINGS.ambienceVolume,

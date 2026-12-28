@@ -7,6 +7,7 @@
  */
 import { CLASSES, type AreaShape } from "./dnd-spells";
 import { sanitizeV5Sheet, type V5Sheet } from "./v5-sheet";
+import { AUDIENCE_TIERS, LARGE_AUDIENCE_THRESHOLD, type AudienceTier } from "./voice-regions";
 
 export type LoungeSharedKey = "watch" | "queue" | "initiative" | "gm" | "card" | "character" | "hiddenroll" | "house" | "tablemap" | "pawn" | "area" | "grid" | "fog" | "ping" | "spellfx" | "lounge" | "loungefx";
 
@@ -33,6 +34,23 @@ export interface WatchState {
    * film (or its quality) changes, so Jellyfin converts the film once.
    */
   session?: string;
+  /** Expected audience size tier chosen when starting the watch party. */
+  audienceTier?: AudienceTier;
+  /** Optional expected audience headcount hint. */
+  expectedAudience?: number;
+  /** Optional bitrate ceiling in Mbps (e.g. 4.5 for 50+ audiences). */
+  maxBitrateMbps?: number;
+}
+
+/**
+ * Recommended watch-party quality cap: "4" (4 Mbps) for large 50+ audiences,
+ * otherwise "8" (8 Mbps).
+ */
+export function watchQualityCap(audienceTier?: AudienceTier, roomSize?: number): WatchQuality {
+  if (audienceTier === "large" || (typeof roomSize === "number" && Number.isFinite(roomSize) && roomSize >= LARGE_AUDIENCE_THRESHOLD)) {
+    return "4";
+  }
+  return "8";
 }
 
 /**
@@ -594,6 +612,17 @@ export function sanitizeShared(key: LoungeSharedKey, raw: unknown, by: string, n
       const url = safeMediaUrl(value.url);
       if (!url) return null;
       const quality = watchQuality(value.quality);
+      const audienceTier = (AUDIENCE_TIERS as readonly unknown[]).includes(value.audienceTier)
+        ? (value.audienceTier as AudienceTier)
+        : undefined;
+      const expectedAudience =
+        typeof value.expectedAudience === "number" && Number.isFinite(value.expectedAudience) && value.expectedAudience >= 1
+          ? Math.min(10_000, Math.round(value.expectedAudience))
+          : undefined;
+      const maxBitrateMbps =
+        typeof value.maxBitrateMbps === "number" && Number.isFinite(value.maxBitrateMbps) && value.maxBitrateMbps > 0
+          ? Math.round(Math.max(0.5, Math.min(50, value.maxBitrateMbps)) * 10) / 10
+          : undefined;
       return {
         url,
         title: str(value.title, 100),
@@ -603,6 +632,9 @@ export function sanitizeShared(key: LoungeSharedKey, raw: unknown, by: string, n
         by,
         // Never the session: only the hub names those (continueWatch).
         ...(quality ? { quality } : {}),
+        ...(audienceTier ? { audienceTier } : {}),
+        ...(expectedAudience !== undefined ? { expectedAudience } : {}),
+        ...(maxBitrateMbps !== undefined ? { maxBitrateMbps } : {}),
       } satisfies WatchState;
     }
     case "house":

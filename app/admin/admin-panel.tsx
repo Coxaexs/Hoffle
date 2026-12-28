@@ -254,13 +254,22 @@ function Row({ label, ok, warn, children }: { label: string; ok: boolean; warn?:
 
 function Overview({ data }: { data: AdminData }) {
   const { overview } = data;
-  const peak = Math.max(1, ...overview.messagesPerDay.map((day) => day.count));
+  const peak = Math.max(1, ...overview.messagesPerDay.map((day) => day.count + day.bots));
   return (
     <>
       <div className="admin-stats">
         <Stat label="Members" value={overview.users} sub={`+${overview.signups24h} today · +${overview.signups7d} this week`} />
         <Stat label="Active today" value={overview.active24h} sub={`${overview.online.length} online now`} />
-        <Stat label="Messages" value={overview.messages} sub={`${overview.messages24h} today · ${overview.messages7d} this week`} />
+        <Stat
+          label="Messages by people"
+          value={overview.messages}
+          sub={`${overview.messages24h} in 24 h · ${overview.messages7d} in 7 days`}
+        />
+        <Stat
+          label="Bot messages"
+          value={overview.botMessages}
+          sub={`${overview.botMessages24h} in 24 h · ${overview.botMessages7d} in 7 days`}
+        />
         <Stat label="Servers" value={overview.servers} sub={`${overview.channels} channels`} />
         <Stat label="Storage" value={formatBytes(overview.storageBytes)} sub={`${overview.storageFiles} files`} />
         <Stat label="In voice" value={overview.voice.reduce((sum, room) => sum + room.people.length, 0)} sub={`${overview.voice.length} rooms`} />
@@ -272,12 +281,21 @@ function Overview({ data }: { data: AdminData }) {
         <h2>Messages, last 14 days</h2>
         <div className="admin-bars" role="img" aria-label="Messages per day for the last 14 days">
           {overview.messagesPerDay.map((day) => (
-            <div key={day.day} className="admin-bar" title={`${day.day}: ${day.count}`}>
-              <span style={{ height: `${Math.max(2, (day.count / peak) * 100)}%` }} />
+            <div
+              key={day.day}
+              className="admin-bar admin-bar-stack"
+              title={`${day.day}: ${day.count} by people, ${day.bots} by bots`}
+            >
+              <span style={{ height: `${Math.max(2, ((day.count + day.bots) / peak) * 100)}%` }}>
+                <i style={{ height: day.count ? `${(day.count / (day.count + day.bots)) * 100}%` : 0 }} />
+              </span>
               <small>{day.day.slice(8)}</small>
             </div>
           ))}
         </div>
+        <p className="admin-muted admin-legend">
+          <span className="admin-key admin-key-dark" /> people <span className="admin-key" /> bots, alerts and digests
+        </p>
       </section>
 
       <div className="admin-split">
@@ -734,8 +752,14 @@ function ServersTab({
                 <td>{server.owner ?? "—"}</td>
                 <td>{server.members}</td>
                 <td>{server.channels}</td>
-                <td>{server.messages}</td>
-                <td>{server.messages7d}</td>
+                <td>
+                  {server.messages}
+                  {server.botMessages > 0 && <span className="admin-muted"> +{server.botMessages} bot</span>}
+                </td>
+                <td>
+                  {server.messages7d}
+                  {server.botMessages7d > 0 && <span className="admin-muted"> +{server.botMessages7d} bot</span>}
+                </td>
                 <td>{when(server.createdAt)}</td>
                 <td className="admin-row-actions">
                   <button className="portal-btn admin-small" type="button" onClick={() => onView(server)}>

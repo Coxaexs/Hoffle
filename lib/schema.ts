@@ -9,6 +9,7 @@
 
 import { migrateProfileImages } from "./profile-media";
 import { generateBotToken } from "./bot-token";
+import { EVENT_NIGHT_TABLES } from "./event-night-tables";
 
 export const DEFAULT_SERVER_ID = "hangout";
 
@@ -18,7 +19,7 @@ export const DEFAULT_SERVER_ID = "hangout";
  * reports which version its schema matches. All statements in `migrate()` stay
  * idempotent, so applying an older version to a newer DB is a no-op.
  */
-export const SCHEMA_VERSION = 38;
+export const SCHEMA_VERSION = 40;
 
 /**
  * DM conversations live in the channels table so messages, pins and deletes all
@@ -385,6 +386,8 @@ async function migrate(db: D1Database): Promise<void> {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (event_id, user_id)
       )`),
+    // Sealed envelopes people bring to an event, and the night itself (lib/event-night.ts).
+    ...EVENT_NIGHT_TABLES.map((sql) => db.prepare(sql)),
     // @mentions, written when a message names someone. Drives unread badges.
     db.prepare(`CREATE TABLE IF NOT EXISTS mentions (
         message_id TEXT NOT NULL,
@@ -1902,6 +1905,17 @@ async function migrate(db: D1Database): Promise<void> {
       key_id TEXT NOT NULL,
       encrypted_backup TEXT NOT NULL,
       updated_at TEXT NOT NULL
+    )`),
+    // Personal Jellyfin / Emby library connector (lib/personal-media.ts).
+    // Tokens are AES-256-GCM encrypted at rest and never exposed to clients.
+    db.prepare(`CREATE TABLE IF NOT EXISTS user_media_servers (
+      user_id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL DEFAULT 'jellyfin',
+      server_url TEXT NOT NULL,
+      encrypted_token TEXT NOT NULL,
+      media_user_id TEXT,
+      server_name TEXT,
+      updated_at INTEGER NOT NULL
     )`),
   ]);
 

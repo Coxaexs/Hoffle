@@ -91,7 +91,7 @@ export interface Message {
     /** A Messenger-style nudge: shakes the recipient's window. */
     nudge?: boolean;
     /** /tts: read aloud, in this language, to whoever has the channel open. */
-    tts?: { lang: TtsLanguage; voice?: { tempo?: number; pitch?: number } };
+    tts?: { lang: TtsLanguage; voice?: { tempo?: number; pitch?: number }; long?: boolean };
     /** A Messenger wink: a full-window animation (MSN_WINKS id). */
     wink?: string;
     /** A conversation game (lib/games.ts), played inside this message. */
@@ -251,7 +251,7 @@ export interface MentionEntry {
 export type MentionOption =
   | { kind: "user"; member: Member }
   | { kind: "role"; role: PublicRole }
-  | { kind: "channel"; channel: PublicChannel }
+  | { kind: "channel"; channel: PublicChannel; categoryName?: string | null }
   | { kind: "broadcast"; name: "everyone" | "here" };
 
 export type ReactionList = Array<{

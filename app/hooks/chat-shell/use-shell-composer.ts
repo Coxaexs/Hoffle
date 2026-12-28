@@ -86,6 +86,9 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
       if (inDmHome) return [];
       // Voice rooms stay listed: people link `#kitchen-table` to send someone
       // into a room, so only the DM pseudo-kind is excluded.
+      const categoryById = new Map(
+        (activeServer?.categories || []).map((category) => [category.id, category.name]),
+      );
       const channels = (activeServer?.channels || []).filter((channel) => {
         const info = channelKindInfo(channel.kind);
         return (info.text || info.appearsAsVoice) && channel.kind !== "dm";
@@ -93,13 +96,20 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
       return rankMentionMatches(
         channels,
         query,
-        (channel) => [channel.name],
+        (channel) => {
+          const catName = channel.categoryId ? categoryById.get(channel.categoryId) : undefined;
+          return catName ? [channel.name, catName] : [channel.name];
+        },
         (a, b) =>
           Number(channelKindInfo(a.kind).appearsAsVoice) -
             Number(channelKindInfo(b.kind).appearsAsVoice) || a.position - b.position,
       )
         .slice(0, 10)
-        .map((channel) => ({ kind: "channel", channel }));
+        .map((channel) => ({
+          kind: "channel",
+          channel,
+          categoryName: channel.categoryId ? categoryById.get(channel.categoryId) || null : null,
+        }));
     }
     // People first: that's what @ is usually for. Nicknames, global names
     // and usernames all match, so "@es" finds "Escanor" by any of them.
@@ -137,14 +147,22 @@ export function useShellComposer(s: ReturnType<typeof useShellMessaging>) {
 
   function pickMention(option: MentionOption) {
     if (!tagQuery) return;
-    const token =
-      option.kind === "user"
-        ? `@${option.member.username}`
-        : option.kind === "role"
-          ? `@${nameToHandle(option.role.name)}`
-          : option.kind === "broadcast"
-            ? `@${option.name}`
-            : `#${nameToHandle(option.channel.name)}`;
+    let token: string;
+    if (option.kind === "user") {
+      token = `@${option.member.username}`;
+    } else if (option.kind === "role") {
+      token = `@${nameToHandle(option.role.name)}`;
+    } else if (option.kind === "broadcast") {
+      token = `@${option.name}`;
+    } else {
+      const handle = nameToHandle(option.channel.name);
+      // When multiple categories have a channel with the same name, use `<#id>`
+      // so clicking or reading the mention always resolves to the exact channel.
+      const ambiguous = (activeServer?.channels || []).filter(
+        (c) => c.kind !== "dm" && nameToHandle(c.name) === handle,
+      ).length > 1;
+      token = ambiguous ? `<#${option.channel.id}>` : `#${handle}`;
+    }
     const before = draft.slice(0, tagQuery.start);
     // Swallow the rest of a half-typed word when picking from the middle of it.
     const after = draft.slice(composerCaret).replace(/^[^\s]*/, "");

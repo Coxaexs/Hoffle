@@ -5,6 +5,7 @@ import type { MusicSettings } from "../../components/music-cards";
 import { type Message } from "../../lib/chat/types";
 import { formatClientDateTime } from "../../lib/chat/format";
 import { runSpeechCommand, SPEECH_COMMANDS, type SpeechCommand } from "../../lib/chat/speech-commands";
+import { isLongSpeaker } from "@/lib/speech";
 import { runLookupCommand } from "../../lib/chat/commands/lookup";
 import { runMusicCommand } from "../../lib/chat/commands/music";
 import { runWatchCommand } from "../../lib/chat/commands/watch";
@@ -602,6 +603,7 @@ export function useShellCommands(s: ReturnType<typeof useShellActions>) {
         activeChannelId,
         voiceChannelId: voice.channelId,
         serverMuted: Boolean(user && hub.forcedMutes.has(user.id)),
+        long: isLongSpeaker(user?.username),
         voice,
         notify: setNotice,
         askLanguage: askTtsLanguage,

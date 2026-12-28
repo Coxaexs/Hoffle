@@ -482,7 +482,7 @@ function MessageRowImpl({
                           ? "actions-open reaction-picker-active"
                           : ""
                         } ${user && message.mentions?.includes(user.id) ? "mentions-me" : ""
-                        } ${ttsSpeakingId === String(message.id) ? "tts-speaking" : ""} ${message.pending ? "is-pending" : ""}`}
+                        } ${ttsSpeakingId === String(message.id) ? "tts-speaking" : ""} ${message.pending ? "is-pending" : ""} ${message.reactions?.length ? "has-reactions" : ""}`}
                       key={message.id}
                       onTouchStart={(e) => handleMessageTouchStart(message.id, e)}
                       onTouchMove={handleMessageTouchMove}
@@ -852,6 +852,7 @@ function MessageRowImpl({
                             emojis={emojiMap}
                             linkPreviews
                             channels={activeServer?.channels}
+                            categories={activeServer?.categories}
                             roles={activeServer?.roles}
                             onChannel={openMentionedChannel}
                             onMessageLink={openMessageLink}
@@ -1480,7 +1481,8 @@ function MessageRowImpl({
                         }}
                         onSpeak={() => {
                           closeCtxMenu();
-                          const text = speakableText(message.text || "");
+                          const long = message.payload?.tts?.long === true;
+                          const text = speakableText(message.text || "", long);
                           if (!text) {
                             setNotice("There is nothing in that message to read aloud.");
                           } else {
@@ -1496,6 +1498,7 @@ function MessageRowImpl({
                                 onEnd: () => setTtsSpeakingId((current) => (current === spokenId ? null : current)),
                               },
                               tts ? clampTtsVoice(tts.voice) : getTtsVoice(),
+                              long,
                             ).catch(() => setNotice("Could not read that message aloud."));
                           }
                           setOpenActionsId(null);

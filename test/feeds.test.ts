@@ -80,6 +80,49 @@ describe("parseFeed", () => {
     expect(feed.items[0]).toMatchObject({ title: "", summary: "New feature: lists!", link: "https://bsky.app/profile/bsky.app/post/3l" });
   });
 
+  it("reads CurseForge CFWidget JSON newest-first", () => {
+    const cf = JSON.stringify({
+      id: 1752613,
+      title: "StarWars CraftWars",
+      thumbnail: "https://media.forgecdn.net/avatars/1.png",
+      urls: { curseforge: "https://www.curseforge.com/minecraft/modpacks/starwars-craftwars" },
+      members: [{ username: "HoffleStudios", title: "Owner" }],
+      files: [
+        {
+          id: 9243455,
+          url: "https://www.curseforge.com/minecraft/modpacks/starwars-craftwars/files/9243455",
+          display: "StarWars: CraftWars 1.0",
+          name: "StarWars-1.0.zip",
+          type: "release",
+          versions: ["1.21.1", "NeoForge"],
+          filesize: 102400,
+          uploaded_at: "2026-10-18T16:52:47.48Z",
+        },
+        {
+          id: 10341364,
+          url: "https://www.curseforge.com/minecraft/modpacks/starwars-craftwars/files/10341364",
+          display: "StarWars: CraftWars 3.2.1",
+          name: "StarWars-3.2.1.zip",
+          type: "release",
+          versions: ["1.21.1", "NeoForge"],
+          filesize: 2 * 1024 * 1024,
+          uploaded_at: "2026-12-15T21:58:58.72Z",
+        },
+      ],
+    });
+    const feed = parseFeed(cf, "https://api.cfwidget.com/minecraft/modpacks/starwars-craftwars")!;
+    expect(feed.title).toBe("StarWars CraftWars");
+    expect(feed.items.map((i) => i.id)).toEqual(["cf:1752613:10341364", "cf:1752613:9243455"]);
+    expect(feed.items[0]).toMatchObject({
+      title: "StarWars: CraftWars 3.2.1",
+      link: "https://www.curseforge.com/minecraft/modpacks/starwars-craftwars/files/10341364",
+      image: "https://media.forgecdn.net/avatars/1.png",
+      author: "HoffleStudios",
+      publishedAt: "2026-12-15T21:58:58.720Z",
+    });
+    expect(feed.items[0].summary).toContain("Release · 1.21.1 · NeoForge · 2.0 MB");
+  });
+
   it("says no to pages that are not feeds", () => {
     expect(parseFeed("<!doctype html><html><head><title>x</title></head></html>", "https://a.com")).toBeNull();
   });
@@ -102,6 +145,14 @@ describe("feedUrlFor", () => {
     expect(feedUrlFor("https://mastodon.social/@Gargron")).toEqual({ url: "https://mastodon.social/@Gargron.rss", kind: "mastodon" });
     expect(feedUrlFor("https://mastodon.social/@Gargron.rss")?.url).toBe("https://mastodon.social/@Gargron.rss");
     expect(feedUrlFor("https://medium.com/@someone")?.url).toBe("https://medium.com/feed/@someone");
+    expect(feedUrlFor("https://www.curseforge.com/minecraft/modpacks/starwars-craftwars/files")).toEqual({
+      url: "https://api.cfwidget.com/minecraft/modpacks/starwars-craftwars",
+      kind: "curseforge",
+    });
+    expect(feedUrlFor("https://www.curseforge.com/minecraft/mc-mods/heroverse")).toEqual({
+      url: "https://api.cfwidget.com/minecraft/mc-mods/heroverse",
+      kind: "curseforge",
+    });
   });
 
   it("leaves the rest to a fetch", () => {

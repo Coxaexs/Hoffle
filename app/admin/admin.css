@@ -687,7 +687,7 @@ body.portal-page-active {
 }
 
 .admin-bar-stack i,
-.admin-key-dark {
+.admin-key.admin-key-dark {
   background: color-mix(in srgb, var(--lavender) 55%, var(--ink));
 }
 

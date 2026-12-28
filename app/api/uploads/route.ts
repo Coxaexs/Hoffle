@@ -1,5 +1,6 @@
 import { currentUser, unauthorized } from "@/lib/auth";
-import { IMAGE_UPLOAD_MAX_BYTES } from "@/lib/big-upload-key";
+import { IMAGE_UPLOAD_MAX_BYTES, NORMAL_UPLOAD_MAX_BYTES } from "@/lib/big-upload-key";
+import { canUploadBig } from "@/lib/big-uploads";
 import { limitUser, WRITE_RATE_LIMITS } from "@/lib/rate-limit";
 import { ensureSchema } from "@/lib/schema";
 import { bindings } from "@/lib/storage";
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
   // Voice messages run up to five minutes, so they get more room than a
   // soundboard clip.
   const isVoiceMessage = isAudio && form.get("purpose") === "voice";
-  const maximum = isPdf
+  let maximum = isPdf
     ? 20 * 1024 * 1024
     : isClip
       ? 40 * 1024 * 1024
@@ -59,6 +60,19 @@ export async function POST(request: Request) {
           : isFile
             ? 40 * 1024 * 1024
             : IMAGE_UPLOAD_MAX_BYTES;
+  // Someone an admin allowed big files has no per-type caps in chat. Anything
+  // over NORMAL_UPLOAD_MAX_BYTES comes in through /api/uploads/big instead.
+  // Avatars, emoji and soundboard clips send no such purpose and keep theirs.
+  const purpose = form.get("purpose");
+  if (
+    db &&
+    upload.size > maximum &&
+    upload.size <= NORMAL_UPLOAD_MAX_BYTES &&
+    (purpose === "chat" || purpose === "voice") &&
+    (await canUploadBig(db, user))
+  ) {
+    maximum = NORMAL_UPLOAD_MAX_BYTES;
+  }
   if (upload.size > maximum) {
     const megabytes = Math.round(maximum / 1024 / 1024);
     return Response.json(

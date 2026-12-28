@@ -1,7 +1,7 @@
 "use client";
 
 import { useModuleOn } from "@/app/lib/modules";
-import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, MessageCircleQuestionMark } from "lucide-react";
+import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Webcam, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, MessageCircleQuestionMark } from "lucide-react";
 import { BUILTIN_BACKGROUND_IMAGES, type CustomBackgroundItem } from "../../lib/virtual-background";
 import { ScreenShareSetup } from "../screen-share-setup";
 import type { LivingRoom } from "../../hooks/use-living-room";
@@ -36,6 +36,8 @@ export function StageBottomBar({
   focused,
   setFocusedKey,
   videoTiles,
+  camerasOnly,
+  onCamerasOnly,
   activitiesOpen,
   setActivitiesOpen,
   moreMenuOpen,
@@ -76,6 +78,9 @@ export function StageBottomBar({
   focused: VideoTile | null;
   setFocusedKey: React.Dispatch<React.SetStateAction<string | null>>;
   videoTiles: VideoTile[];
+  /** Only the people on camera are shown. */
+  camerasOnly: boolean;
+  onCamerasOnly: () => void;
   activitiesOpen: boolean;
   setActivitiesOpen: React.Dispatch<React.SetStateAction<boolean>>;
   moreMenuOpen: boolean;
@@ -104,6 +109,8 @@ export function StageBottomBar({
   const tb = useToolbar("call");
   const moved = (id: string) => (tb.hidden(id) ? " tb-moved" : "");
   const moreItem = "vctrl-more-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] transition-colors text-left";
+  // With no camera on there is nothing to narrow down to; round the table everyone is a picture.
+  const canPickCameras = viewMode !== "table" && videoTiles.some((tile) => tile.videoKind === "camera");
   const moreMenuRef = useRef<HTMLDivElement>(null);
   useDismiss(moreMenuOpen, () => setMoreMenuOpen(false), moreMenuRef);
   if (simpleUi && joined) {
@@ -116,6 +123,8 @@ export function StageBottomBar({
             onShare={() => setScreenSharePopoverOpen((open) => !open)}
             activitiesOpen={activitiesOpen}
             onActivities={() => setActivitiesOpen((open) => !open)}
+            onCamerasOnly={canPickCameras ? onCamerasOnly : undefined}
+            camerasOnly={camerasOnly}
           />
           {screenSharePopoverOpen && !voice.screenSharing && (
             <ScreenShareSetup
@@ -680,6 +689,20 @@ export function StageBottomBar({
                 >
                   <LayoutGrid size={15} className="text-[var(--lavender)]" />
                   <span>{focused ? t("voiceStage.showEveryone") : t("voiceStage.focusTheStream")}</span>
+                </button>
+              )}
+              {canPickCameras && (
+                <button
+                  type="button"
+                  className={`${moreItem} vctrl-phone-only`}
+                  aria-pressed={camerasOnly}
+                  onClick={() => {
+                    onCamerasOnly();
+                    setMoreMenuOpen(false);
+                  }}
+                >
+                  <Webcam size={15} className="text-[var(--lavender)]" />
+                  <span>{camerasOnly ? t("voiceStage.showEveryone") : t("voiceStage.camerasOnly")}</span>
                 </button>
               )}
               <button

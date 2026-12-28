@@ -861,6 +861,24 @@ export const miscMore = {
   "music.player.djMoves": "Moves",
   "music.player.djPicks": "Picks",
 
+  // The full-window ASCII show
+  "ascii.upNext": "Up next: {title}",
+  "ascii.paused": "Paused",
+  "ascii.open": "ASCII show",
+  "ascii.openTitle": "Watch the song as pictures made of typed characters",
+  "ascii.aria": "ASCII show",
+  "ascii.close": "Close (Esc)",
+  "ascii.fullscreen": "Fullscreen (F)",
+  "ascii.exitFullscreen": "Leave fullscreen (F)",
+  "ascii.previous": "Previous picture",
+  "ascii.next": "Next picture",
+  "ascii.pictureOf": "Picture {at} of {of}",
+  "ascii.auto": "Auto",
+  "ascii.autoTitle": "Let the song choose the pictures",
+  "ascii.unsupported": "This browser can't draw the show: it needs WebGL, which is switched off or missing here.",
+  "ascii.lost": "The show stopped: the browser took back the graphics it was drawing with.",
+  "ascii.tryAgain": "Try again",
+
   // D&D SSO Handoff
   "dndSso.error": "Could not sign in to D&D Companion.",
   "dndSso.signingIn": "Signing in to D&D Companion…",

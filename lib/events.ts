@@ -128,7 +128,49 @@ export async function listEvents(
     )
     .bind(serverId, since)
     .all<EventRow>();
-  const events = rows.results || [];
+  return withAnswers(db, rows.results || [], serverId, viewerId);
+}
+
+/** One event whatever its date, or null. The caller checks membership. */
+export async function getEvent(db: D1Database, id: string, viewerId: string): Promise<PublicEvent | null> {
+  const row = await db
+    .prepare(
+      `SELECT e.id, e.server_id, e.channel_id, e.title, e.description, e.starts_at, e.ends_at,
+              e.created_by, u.display_name AS creator_name
+         FROM server_events e
+         LEFT JOIN users u ON u.id = e.created_by
+        WHERE e.id = ?`,
+    )
+    .bind(id)
+    .first<EventRow>();
+  if (!row) return null;
+  return (await withAnswers(db, [row], row.server_id, viewerId))[0];
+}
+
+/**
+ * The id an outside calendar event gets in a server. Made from its UID, so the
+ * same .ics posted twice, or answered by two people at once, is one event.
+ */
+export async function importedEventId(serverId: string, uid: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${serverId}\n${uid}`));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `ics-${hex.slice(0, 40)}`;
+}
+
+/** Where to look for an .ics event: ours by the id in its UID, then one added here. */
+export async function eventIdsForUid(uid: string, serverId: string | null): Promise<string[]> {
+  if (!uid) return [];
+  const own = /^([\w-]{1,64})@hoffle$/.exec(uid)?.[1];
+  return [...(own ? [own] : []), ...(serverId ? [await importedEventId(serverId, uid)] : [])];
+}
+
+/** Rows of one server, with who is coming. */
+async function withAnswers(
+  db: D1Database,
+  events: EventRow[],
+  serverId: string,
+  viewerId: string,
+): Promise<PublicEvent[]> {
   if (!events.length) return [];
 
   const placeholders = events.map(() => "?").join(",");
@@ -258,18 +300,21 @@ export async function collectDueEventNotices(
 
     const people = await db
       .prepare(
-        "SELECT user_id FROM event_rsvps WHERE event_id = ? AND status IN ('going', 'maybe')",
+        `SELECT user_id, (SELECT COUNT(*) FROM event_envelopes e WHERE e.event_id = event_rsvps.event_id) AS envelopes
+           FROM event_rsvps WHERE event_id = ? AND status IN ('going', 'maybe')`,
       )
       .bind(row.id)
-      .all<{ user_id: string }>();
+      .all<{ user_id: string; envelopes?: number }>();
     const userIds = (people.results || []).map((person) => person.user_id);
     if (!userIds.length) continue;
 
+    const envelopes = people.results?.[0]?.envelopes || 0;
+    const waiting = envelopes ? ` ${envelopes} sealed envelope${envelopes === 1 ? "" : "s"} waiting: yours only opens if you come.` : "";
     const minutes = Math.max(1, Math.round((start - now) / 60_000));
     notices.push({
       userIds,
       title: row.title,
-      body: startDue ? "Starting now. Come hang out!" : `Starts in ${minutes} minutes.`,
+      body: startDue ? `Starting now.${waiting || " Come hang out!"}` : `Starts in ${minutes} minutes.${waiting}`,
       url: "/hangout",
       tag: `event-${row.id}`,
     });

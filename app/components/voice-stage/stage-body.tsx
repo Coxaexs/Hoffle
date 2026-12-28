@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Megaphone, Crown, Hand, MicOff, Volume2, Volume1, VolumeX, Monitor, Maximize2, Minimize2, Users, EyeOff, Eye, Activity, Ear, Play, Pause, Square } from "lucide-react";
+import { Mic, Megaphone, Crown, Hand, MicOff, Volume2, Volume1, VolumeX, Monitor, Maximize2, Minimize2, Users, EyeOff, Eye, Activity, Ear, Play, Pause, Square, Video } from "lucide-react";
 import type { VoiceParticipant } from "@/lib/protocol";
 import { Avatar } from "../avatar";
 import { VoiceConnectionModal } from "../chat/voice-connection-modal";
@@ -57,6 +57,7 @@ export function StageBody({
   toggleTheater,
   toggleFullscreen,
   videoTiles,
+  camerasOnly,
   self,
   focusedKey,
   onOpenParticipantMenu,
@@ -107,6 +108,8 @@ export function StageBody({
   toggleTheater: () => void;
   toggleFullscreen: () => void;
   videoTiles: VideoTile[];
+  /** Leave out everyone whose camera is off (shared screens stay). */
+  camerasOnly: boolean;
   self: VoiceParticipant | null;
   focusedKey: string | null;
   onOpenParticipantMenu: ((event: React.MouseEvent, participant: VoiceParticipant) => void) | undefined;
@@ -151,6 +154,86 @@ export function StageBody({
     };
   };
   const { t } = useI18n();
+  // Someone on camera is shown by their camera, not by their picture as well.
+  const cameraOwners = new Set(
+    videoTiles.filter((tile) => tile.videoKind === "camera").map((tile) => (tile.self ? connectionId : tile.remoteId)),
+  );
+  const people = participants.filter((person) => !cameraOwners.has(person.connectionId));
+  // Nobody on camera: "cameras only" would leave an empty room, so show everyone.
+  const avatarPeople = camerasOnly && cameraOwners.size > 0 ? [] : people;
+  const cameraPerson = (tile: VideoTile) =>
+    tile.videoKind === "camera"
+      ? participants.find((p) => p.connectionId === (tile.self ? connectionId : tile.remoteId))
+      : undefined;
+  /** What a person's tile says after the name: time, muted, whisper, raised hand. */
+  const personBadges = (person: VoiceParticipant) => (
+    <>
+        {person.discord && (
+          <span className="bot-tag bridge-tag bridge-discord" title="In the Discord voice channel">
+            DISCORD
+          </span>
+        )}
+        {seatTime(person, "tile-voice-time")}
+        {person.important && !person.muted && !person.serverMuted && <span className="table-dm-badge" title="Speaking important"><Megaphone size={13} /> Important</span>}
+        {person.prioritySpeaker && !person.muted && !person.serverMuted && <span className="table-dm-badge" title="Priority Speaker: others are quieter while they talk"><Crown size={13} /> Priority</span>}
+        {person.muted && !person.bot && (
+          <span
+            className="tile-muted"
+            title={person.serverMuted ? "Muted for everyone" : "Muted"}
+          >
+            <MicOff size={14} />
+          </span>
+        )}
+        {voice.whisperedBy?.[person.connectionId] !== undefined && (
+          <span className="table-dm-badge" title="Only you can hear this"><Ear size={13} /> Whispering to you</span>
+        )}
+        {voice.whisperStart && person.connectionId !== connectionId && !person.bot && !person.recorder && (
+          <button
+            type="button"
+            onClick={(event) => event.stopPropagation()}
+              className={`tile-whisper ${voice.whisperRouted?.includes(person.connectionId) ? "is-live" : ""} ${voice.whisperLatched?.includes(person.connectionId) ? "is-latched" : ""}`}
+            title="Hold to whisper, or tap to keep whispering (tap more people to whisper to them together): only they hear you"
+            aria-label={`Whisper to ${person.displayName}`}
+            aria-pressed={Boolean(voice.whisperLatched?.includes(person.connectionId))}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture?.(event.pointerId);
+              whisperDownAt.current = Date.now();
+              // Tapping the one you are already whispering to ends it.
+              whisperEndedOnDown.current = Boolean(voice.whisperLatched?.includes(person.connectionId));
+              if (whisperEndedOnDown.current) voice.whisperLatch?.(person.connectionId);
+              else voice.whisperStart?.(person.connectionId);
+            }}
+            onPointerUp={() => {
+              // A quick tap leaves the whisper running; a longer press is a hold.
+              if (whisperEndedOnDown.current) {
+                whisperEndedOnDown.current = false;
+              } else if (Date.now() - whisperDownAt.current < 350) {
+                voice.whisperLatch?.(person.connectionId);
+              } else {
+                voice.whisperEnd?.();
+              }
+            }}
+            onPointerCancel={() => voice.whisperEnd?.()}
+            onKeyDown={(event) => {
+              if (event.key === " " || event.key === "Enter") {
+                event.preventDefault();
+                if (!event.repeat) voice.whisperLatch?.(person.connectionId);
+              }
+            }}
+          >
+            <Ear size={14} />
+          </button>
+        )}
+        {person.handRaised && (
+          // Shown next to the mute badge rather than replacing it:
+          // a hand up is always accompanied by a mute, so the two
+          // together are what "wants the floor" looks like.
+          <span className="tile-hand" title="Raised hand">
+            <Hand size={14} />
+          </span>
+        )}
+    </>
+  );
   return (
     <div className="voice-stage-body">
       {(voice.whisperRouted?.length || voice.whisperLatched?.length) && voice.whisperStop ? (
@@ -261,7 +344,9 @@ export function StageBody({
               className={`voice-video-streamer-pill ${!showFocusBar ? "is-hidden" : ""}`}
               onClick={(e) => e.stopPropagation()}
             >
-              <Monitor size={14} className="text-white/90" />
+              {focused.videoKind === "camera"
+                ? <Video size={14} className="text-white/90" />
+                : <Monitor size={14} className="text-white/90" />}
               <span>{streamerName}</span>
             </div>
 
@@ -274,7 +359,9 @@ export function StageBody({
             >
               <span className="voice-live-badge-red text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ed4245] text-white">LIVE</span>
               <span className="voice-focus-stream-title truncate max-w-[200px]">
-                {focused.videoKind === "watch" ? focused.watchTitle : `${streamerName}'s Screen`}
+                {focused.videoKind === "watch"
+                  ? focused.watchTitle
+                  : t(focused.videoKind === "camera" ? "voiceStage.camera" : "voiceStage.screenShare", { name: streamerName })}
               </span>
 
               {/* The watch party is everyone's: anyone may pause it or take it off the screen. */}
@@ -539,6 +626,11 @@ export function StageBody({
                   key={tile.key}
                   className={`film-tile video-film-tile ${tile.key === focusedKey ? "active" : ""} ${isStreamerSpeaking ? "is-speaking" : ""}`}
                   onClick={() => setFocusedKey(tile.key)}
+                  onContextMenu={(event) => {
+                    const person = cameraPerson(tile);
+                    if (!person || person.connectionId === connectionId) return;
+                    onOpenParticipantMenu?.(event, person);
+                  }}
                 >
                   <div className="film-video-wrap">
                     <TileVideo
@@ -558,14 +650,17 @@ export function StageBody({
                     </span>
                   )}
                   <span className="film-tile-label truncate">
-                    <Monitor size={11} className="inline mr-1" />
+                    {tile.videoKind === "camera"
+                      ? <Video size={11} className="inline mr-1" />
+                      : <Monitor size={11} className="inline mr-1" />}
+                    {cameraPerson(tile)?.muted && <MicOff size={11} className="film-person-muted-icon inline mr-1" />}
                     {tileName}
                   </span>
                 </button>
               );
             })}
 
-            {participants.map((person) => {
+            {avatarPeople.map((person) => {
               const isSpeaking = selfSpeaking(person);
               const look = voiceLook(person);
               return (
@@ -606,14 +701,20 @@ export function StageBody({
         <div
           ref={wrapperRef}
           className={`voice-grid tiles-${Math.min(
-            videoTiles.length + participants.length,
+            videoTiles.length + avatarPeople.length,
             6,
           )}`}
         >
-          {videoTiles.map((tile) => (
+          {videoTiles.map((tile) => {
+            const person = cameraPerson(tile);
+            return (
             <figure
               key={tile.key}
-              className={`stage-tile video-tile ${tile.connecting ? "tile-connecting" : ""}`}
+              className={`stage-tile video-tile ${tile.connecting ? "tile-connecting" : ""} ${person && selfSpeaking(person) ? "is-speaking" : ""}`}
+              onContextMenu={(event) => {
+                if (!person || person.connectionId === connectionId) return;
+                onOpenParticipantMenu?.(event, person);
+              }}
               onClick={() => {
                 if (tile.hidden) return;
                 if (needsTuneIn(tile)) onTuneIn(tile);
@@ -636,14 +737,25 @@ export function StageBody({
                 </span>
               )}
               <figcaption>
-                <span className="tile-live">
-                  <span className="live-dot" /> {tile.label}
-                </span>
+                {person ? (
+                  <>
+                    <span className="tile-live">
+                      <span className="live-dot" />{" "}
+                      {tile.self ? t("voiceStage.you") : <StyledName name={person.displayName} style={styleOf(person.id)} live />}
+                    </span>
+                    {personBadges(person)}
+                  </>
+                ) : (
+                  <span className="tile-live">
+                    <span className="live-dot" /> {tile.label}
+                  </span>
+                )}
               </figcaption>
             </figure>
-          ))}
+            );
+          })}
 
-          {participants.map((person) => {
+          {avatarPeople.map((person) => {
             const speaking = selfSpeaking(person);
             const look = voiceLook(person);
             return (
@@ -672,69 +784,7 @@ export function StageBody({
                       ? t("voiceStage.you")
                       : <StyledName name={person.displayName} style={look.style} live />}
                   </span>
-                  {person.discord && (
-                    <span className="bot-tag bridge-tag bridge-discord" title="In the Discord voice channel">
-                      DISCORD
-                    </span>
-                  )}
-                  {seatTime(person, "tile-voice-time")}
-                  {person.important && !person.muted && !person.serverMuted && <span className="table-dm-badge" title="Speaking important"><Megaphone size={13} /> Important</span>}
-                  {person.prioritySpeaker && !person.muted && !person.serverMuted && <span className="table-dm-badge" title="Priority Speaker: others are quieter while they talk"><Crown size={13} /> Priority</span>}
-                  {person.muted && !person.bot && (
-                    <span
-                      className="tile-muted"
-                      title={person.serverMuted ? "Muted for everyone" : "Muted"}
-                    >
-                      <MicOff size={14} />
-                    </span>
-                  )}
-                  {voice.whisperedBy?.[person.connectionId] !== undefined && (
-                    <span className="table-dm-badge" title="Only you can hear this"><Ear size={13} /> Whispering to you</span>
-                  )}
-                  {voice.whisperStart && person.connectionId !== connectionId && !person.bot && !person.recorder && (
-                    <button
-                      type="button"
-                      className={`tile-whisper ${voice.whisperRouted?.includes(person.connectionId) ? "is-live" : ""} ${voice.whisperLatched?.includes(person.connectionId) ? "is-latched" : ""}`}
-                      title="Hold to whisper, or tap to keep whispering (tap more people to whisper to them together): only they hear you"
-                      aria-label={`Whisper to ${person.displayName}`}
-                      aria-pressed={Boolean(voice.whisperLatched?.includes(person.connectionId))}
-                      onPointerDown={(event) => {
-                        event.currentTarget.setPointerCapture?.(event.pointerId);
-                        whisperDownAt.current = Date.now();
-                        // Tapping the one you are already whispering to ends it.
-                        whisperEndedOnDown.current = Boolean(voice.whisperLatched?.includes(person.connectionId));
-                        if (whisperEndedOnDown.current) voice.whisperLatch?.(person.connectionId);
-                        else voice.whisperStart?.(person.connectionId);
-                      }}
-                      onPointerUp={() => {
-                        // A quick tap leaves the whisper running; a longer press is a hold.
-                        if (whisperEndedOnDown.current) {
-                          whisperEndedOnDown.current = false;
-                        } else if (Date.now() - whisperDownAt.current < 350) {
-                          voice.whisperLatch?.(person.connectionId);
-                        } else {
-                          voice.whisperEnd?.();
-                        }
-                      }}
-                      onPointerCancel={() => voice.whisperEnd?.()}
-                      onKeyDown={(event) => {
-                        if (event.key === " " || event.key === "Enter") {
-                          event.preventDefault();
-                          if (!event.repeat) voice.whisperLatch?.(person.connectionId);
-                        }
-                      }}
-                    >
-                      <Ear size={14} />
-                    </button>
-                  )}
-                  {person.handRaised && (
-                    // Shown next to the mute badge rather than replacing it:
-                    // a hand up is always accompanied by a mute, so the two
-                    // together are what "wants the floor" looks like.
-                    <span className="tile-hand" title="Raised hand">
-                      <Hand size={14} />
-                    </span>
-                  )}
+                  {personBadges(person)}
                 </figcaption>
               </figure>
             );

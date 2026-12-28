@@ -226,6 +226,7 @@ export function renderChatMain(v: ShellRenderState) {
       setMembersOpen={setMembersOpen}
       voiceChatOpen={voiceChatOpen}
       setVoiceChatOpen={setVoiceChatOpen}
+      stageChatUnread={stageChannel ? v.unread[stageChannel.id] : undefined}
       onlineFaces={onlineMembers}
       onInvite={canCreateServerInvites ? () => setInviteDialog({ channelId: activeChannelId }) : null}
       tabletopDock={tabletopDockNode}
@@ -261,6 +262,7 @@ export function renderChatMain(v: ShellRenderState) {
               focusRequest={stageFocusRequest?.channelId === stageChannel.id ? stageFocusRequest : null}
               onFocusRequestDone={() => setStageFocusRequest(null)}
               tabletopDock={tabletopDockNode}
+              subscribeVoiceChat={subscribeVoiceChat}
               serverId={stageChannel.serverId}
               canManageSounds={canManageChannels}
               canProject={canManageChannels}
@@ -506,6 +508,7 @@ export function renderChatMain(v: ShellRenderState) {
       onOpenChannels={() => setMobileNav(true)}
       messagesScrollRef={messagesScrollRef}
       handleMessagesScroll={handleMessagesScroll}
+      rememberView={v.rememberView}
       activeChannelInfo={activeChannelInfo}
       inDmHome={inDmHome}
       unreadBarVisible={unreadBarVisible}

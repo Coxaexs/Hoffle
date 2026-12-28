@@ -691,6 +691,8 @@ export const loungeMore = {
   "lr.musicFromTv": "Music from the TV",
   "lr.musicTvLoungeDesc": "The music bot plays from the TV over the fireplace.",
   "lr.musicTvRoomDesc": "The music bot plays from the screen.",
+  "lr.tvAscii": "ASCII show on the screen",
+  "lr.tvAsciiDesc": "Pictures made of letters dance to the music. Off: the song's cover and name.",
   "lr.roomSounds": "Room sounds",
   "lr.roomSoundsDesc": "Recorded fire, rain, wind or city, depending on the theme. Only you hear them.",
   "lr.roomSoundVolume": "Room sound volume",

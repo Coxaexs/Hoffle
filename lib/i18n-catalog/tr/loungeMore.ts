@@ -693,6 +693,8 @@ export const loungeMore: Record<keyof typeof EnLoungeMore, string> = {
   "lr.musicFromTv": "TV'den müzik",
   "lr.musicTvLoungeDesc": "Müzik botu şöminenin üzerindeki TV'den çalar.",
   "lr.musicTvRoomDesc": "Müzik botu ekrandan çalar.",
+  "lr.tvAscii": "Ekranda ASCII şov",
+  "lr.tvAsciiDesc": "Harflerden yapılmış resimler müzikle dans eder. Kapalıyken: şarkının kapağı ve adı.",
   "lr.roomSounds": "Oda sesleri",
   "lr.roomSoundsDesc": "Temaya bağlı olarak kaydedilmiş ateş, yağmur, rüzgar veya şehir sesleri. Yalnızca siz duyarsınız.",
   "lr.roomSoundVolume": "Oda sesi düzeyi",

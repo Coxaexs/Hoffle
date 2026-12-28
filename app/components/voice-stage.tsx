@@ -32,12 +32,16 @@ const RoomActivities = deferred(() => import("./room-activities").then((m) => m.
 import { VoiceApi, VideoTile } from "./voice-stage/types";
 import { SoundboardDrawer } from "./voice-stage/soundboard-drawer";
 import { VoiceChangerPopover } from "./voice-changer";
+import { useCamerasOnly, toggleCamerasOnly } from "../lib/cameras-only";
 import { hasLiveVideo, type WatchPlayback } from "./voice-stage/tiles";
 import { StageRoster } from "./voice-stage/stage-roster";
 import { StageTopbar } from "./voice-stage/stage-topbar";
 import { StageBody } from "./voice-stage/stage-body";
 import { StageBottomBar } from "./voice-stage/stage-bottom-bar";
 import { useI18n } from "../lib/i18n-context";
+import type { Message } from "../lib/chat/types";
+import type { VoiceChatEvent } from "./voice-chat-panel";
+import type { RoomChatMessage } from "./living-room-chat";
 
 
 
@@ -121,6 +125,8 @@ interface VoiceStageProps {
   focusRequest?: StageFocusRequest | null;
   onFocusRequestDone?: () => void;
   tabletopDock?: React.ReactNode;
+  /** Live event subscriber for the voice room's text chat (powers Living Room HUD & 3D speech bubbles). */
+  subscribeVoiceChat?: (channelId: string, sink: (event: VoiceChatEvent) => void) => () => void;
 }
 
 
@@ -182,6 +188,7 @@ export function VoiceStage({
   onSetStreamVolume,
   onToggleStreamMute,
   tabletopDock,
+  subscribeVoiceChat,
 }: VoiceStageProps) {
   const speakingIds = useSpeaking(voice.speakingStore);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
@@ -247,6 +254,7 @@ export function VoiceStage({
   }, [activity, voice.channelId, onActivity]);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [cameraBgMenuOpen, setCameraBgMenuOpen] = useState(false);
+  const camerasOnly = useCamerasOnly();
   const [cameraTab, setCameraTab] = useState<"blur" | "images" | "fx">("blur");
   const [customBgs, setCustomBgs] = useState<CustomBackgroundItem[]>(() => loadCustomBackgrounds());
   const bgFileInputRef = useRef<HTMLInputElement>(null);
@@ -369,6 +377,86 @@ export function VoiceStage({
 
   // The room's watch party, unless the living room is open and already showing it on its screen.
   const livingRoomShowing = Boolean(livingRoom?.open && joined && !stageMode);
+  const [lrRawMessages, setLrRawMessages] = useState<Message[]>([]);
+  const lrChannelId = livingRoomShowing ? voice.channelId : null;
+
+  useEffect(() => {
+    if (!lrChannelId) {
+      setLrRawMessages([]);
+      return;
+    }
+    let cancelled = false;
+    apiFetch<{ messages: Message[] }>(`/api/messages?channelId=${encodeURIComponent(lrChannelId)}`)
+      .then((data) => {
+        if (!cancelled) setLrRawMessages(data.messages || []);
+      })
+      .catch(() => undefined);
+    const unsub = subscribeVoiceChat
+      ? subscribeVoiceChat(lrChannelId, (event) => {
+          if (event.type === "message") {
+            if (event.message.threadId) return;
+            setLrRawMessages((current) =>
+              current.some((m) => String(m.id) === String(event.message.id))
+                ? current
+                : [...current.slice(-79), event.message],
+            );
+          } else if (event.type === "deleted") {
+            setLrRawMessages((current) => current.filter((m) => String(m.id) !== event.id));
+          } else {
+            setLrRawMessages((current) =>
+              current.map((m) =>
+                String(m.id) === event.id
+                  ? { ...m, text: typeof event.content === "string" ? event.content : m.text, editedAt: event.editedAt }
+                  : m,
+              ),
+            );
+          }
+        })
+      : undefined;
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, [lrChannelId, subscribeVoiceChat]);
+
+  const lrChatMessages: RoomChatMessage[] = useMemo(
+    () =>
+      lrRawMessages.map((m) => {
+        const authorId = m.userId || m.senderId || m.author;
+        const person = participants.find((p) => p.id === authorId);
+        return {
+          id: String(m.id),
+          authorId,
+          authorName: m.author || person?.displayName || "User",
+          avatarUrl: person?.avatarUrl ?? null,
+          content: m.text || "",
+          createdAt: m.createdAt ? Date.parse(m.createdAt) || Date.now() : Date.now(),
+        };
+      }),
+    [lrRawMessages, participants],
+  );
+
+  const handleSendLivingRoomChat = useCallback(
+    async (text: string, opts?: { tts?: boolean }) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      if (opts?.tts && onRollCommand) {
+        onRollCommand(`/say ${trimmed}`);
+        return;
+      }
+      if (onRollCommand && /^\/[a-z0-9]/i.test(trimmed)) {
+        onRollCommand(trimmed);
+        return;
+      }
+      const chId = voice.channelId;
+      if (!chId) return;
+      await apiFetch("/api/messages", {
+        method: "POST",
+        body: JSON.stringify({ channelId: chId, content: trimmed }),
+      });
+    },
+    [onRollCommand, voice.channelId],
+  );
   const watchState = joined ? livingRoom?.shared?.watch ?? null : null;
   if (watchState?.url && !livingRoomShowing) {
     const w = watchState;
@@ -905,6 +993,7 @@ export function VoiceStage({
         toggleTheater={toggleTheater}
         toggleFullscreen={toggleFullscreen}
         videoTiles={videoTiles}
+        camerasOnly={camerasOnly}
         self={self}
         focusedKey={focusedKey}
         onOpenParticipantMenu={onOpenParticipantMenu}
@@ -942,6 +1031,9 @@ export function VoiceStage({
           boardGameId={activity?.kind === "deeppixel" ? String(activity.state.gameId || "") || null : null}
           onPlayBoardGame={() => void playBoardGame()}
           serverId={serverId}
+          chatMessages={lrChatMessages}
+          onSendChat={handleSendLivingRoomChat}
+          channelId={voice.channelId}
         />
       )}
       {captions?.showing && <LiveCaptionsOverlay lines={captions.lines} />}
@@ -993,6 +1085,8 @@ export function VoiceStage({
         focused={focused}
         setFocusedKey={setFocusedKey}
         videoTiles={videoTiles}
+        camerasOnly={camerasOnly}
+        onCamerasOnly={toggleCamerasOnly}
         activitiesOpen={activitiesOpen}
         setActivitiesOpen={setActivitiesOpen}
         moreMenuOpen={moreMenuOpen}

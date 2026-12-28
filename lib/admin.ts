@@ -17,15 +17,19 @@ export interface AdminOverview {
   signups24h: number;
   signups7d: number;
   active24h: number;
+  /** Written by people. Everything automatic is in the `botMessages` counts. */
   messages: number;
   messages24h: number;
   messages7d: number;
+  botMessages: number;
+  botMessages24h: number;
+  botMessages7d: number;
   servers: number;
   channels: number;
   storageBytes: number;
   storageFiles: number;
   /** Last 14 days, oldest first, including empty days. */
-  messagesPerDay: Array<{ day: string; count: number }>;
+  messagesPerDay: Array<{ day: string; count: number; bots: number }>;
   online: Array<{ id: string; name: string }>;
   voice: Array<{ channelId: string; channel: string; server: string; people: string[] }>;
 }
@@ -60,8 +64,11 @@ export interface AdminServer {
   createdAt: string;
   members: number;
   channels: number;
+  /** Written by people; the `botMessages` counts hold the rest. */
   messages: number;
   messages7d: number;
+  botMessages: number;
+  botMessages7d: number;
 }
 
 export interface AdminAuditEntry {
@@ -89,6 +96,25 @@ function since(ms: number): string {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * SQL: 1 for a message a person wrote, 0 for bots, ops alerts, digests and
+ * webhooks (`is_bot`) and for "pinned a message" style lines (`system-*`).
+ */
+const byPerson = (alias: string) => `(${alias}.is_bot = 0 AND COALESCE(${alias}.kind, '') NOT LIKE 'system-%')`;
+
+/** Live messages since a moment ("" for all time), split into people and bots. */
+async function messageSplit(db: D1Database, from: string): Promise<{ people: number; bots: number }> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(SUM(${byPerson("m")}), 0) AS people
+         FROM messages m WHERE m.deleted_at IS NULL AND m.created_at >= ?`,
+    )
+    .bind(from)
+    .first<{ n: number; people: number }>();
+  const people = Number(row?.people ?? 0);
+  return { people, bots: Number(row?.n ?? 0) - people };
+}
 
 async function count(db: D1Database, sql: string, ...args: unknown[]): Promise<number> {
   const row = await db.prepare(sql).bind(...args).first<{ n: number }>();
@@ -135,27 +161,29 @@ export async function adminOverview(db: D1Database, bucket?: R2Bucket): Promise<
     count(db, "SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", day),
     count(db, "SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", week),
     count(db, "SELECT COUNT(*) AS n FROM users WHERE last_seen_at >= ?", day),
-    count(db, "SELECT COUNT(*) AS n FROM messages WHERE deleted_at IS NULL"),
-    count(db, "SELECT COUNT(*) AS n FROM messages WHERE deleted_at IS NULL AND created_at >= ?", day),
-    count(db, "SELECT COUNT(*) AS n FROM messages WHERE deleted_at IS NULL AND created_at >= ?", week),
+    messageSplit(db, ""),
+    messageSplit(db, day),
+    messageSplit(db, week),
     count(db, "SELECT COUNT(*) AS n FROM servers"),
     count(db, "SELECT COUNT(*) AS n FROM channels WHERE kind != 'dm'"),
     db
       .prepare(
-        `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM messages
-          WHERE deleted_at IS NULL AND created_at >= ? GROUP BY day`,
+        `SELECT substr(m.created_at, 1, 10) AS day, COUNT(*) AS n, SUM(${byPerson("m")}) AS people FROM messages m
+          WHERE m.deleted_at IS NULL AND m.created_at >= ? GROUP BY day`,
       )
       .bind(fortnight)
-      .all<{ day: string; n: number }>(),
+      .all<{ day: string; n: number; people: number }>(),
     storageTotals(bucket),
     hubState(),
     db.prepare("SELECT id, display_name FROM users").all<{ id: string; display_name: string }>(),
   ]);
 
-  const byDay = new Map(perDay.results.map((row) => [row.day, Number(row.n)]));
+  const byDay = new Map(
+    perDay.results.map((row) => [row.day, { count: Number(row.people), bots: Number(row.n) - Number(row.people) }]),
+  );
   const messagesPerDay = Array.from({ length: 14 }, (_, index) => {
     const dayKey = new Date(Date.now() - (13 - index) * DAY).toISOString().slice(0, 10);
-    return { day: dayKey, count: byDay.get(dayKey) ?? 0 };
+    return { day: dayKey, ...(byDay.get(dayKey) ?? { count: 0, bots: 0 }) };
   });
 
   const nameOf = new Map(names.results.map((row) => [row.id, row.display_name]));
@@ -197,9 +225,12 @@ export async function adminOverview(db: D1Database, bucket?: R2Bucket): Promise<
     signups24h,
     signups7d,
     active24h,
-    messages,
-    messages24h,
-    messages7d,
+    messages: messages.people,
+    messages24h: messages24h.people,
+    messages7d: messages7d.people,
+    botMessages: messages.bots,
+    botMessages24h: messages24h.bots,
+    botMessages7d: messages7d.bots,
     servers,
     channels,
     storageBytes: storage.bytes,
@@ -278,11 +309,18 @@ export async function adminServers(db: D1Database): Promise<AdminServer[]> {
       `SELECT s.id, s.name, s.created_at, u.display_name AS owner,
               (SELECT COUNT(*) FROM server_members m WHERE m.server_id = s.id) AS members,
               (SELECT COUNT(*) FROM channels c WHERE c.server_id = s.id) AS channels,
-              (SELECT COUNT(*) FROM messages msg JOIN channels c ON c.id = msg.channel_id
-                WHERE c.server_id = s.id AND msg.deleted_at IS NULL) AS messages,
-              (SELECT COUNT(*) FROM messages msg JOIN channels c ON c.id = msg.channel_id
-                WHERE c.server_id = s.id AND msg.deleted_at IS NULL AND msg.created_at >= ?) AS messages7d
+              COALESCE(t.messages, 0) AS messages,
+              COALESCE(t.messages7d, 0) AS messages7d,
+              COALESCE(t.total, 0) - COALESCE(t.messages, 0) AS bot_messages,
+              COALESCE(t.total7d, 0) - COALESCE(t.messages7d, 0) AS bot_messages7d
          FROM servers s LEFT JOIN users u ON u.id = s.created_by
+         LEFT JOIN (
+           SELECT c.server_id, COUNT(*) AS total, SUM(${byPerson("msg")}) AS messages,
+                  SUM(msg.created_at >= ?1) AS total7d,
+                  SUM(msg.created_at >= ?1 AND ${byPerson("msg")}) AS messages7d
+             FROM messages msg JOIN channels c ON c.id = msg.channel_id
+            WHERE msg.deleted_at IS NULL GROUP BY c.server_id
+         ) t ON t.server_id = s.id
         WHERE s.id NOT IN (SELECT DISTINCT server_id FROM channels WHERE kind = 'dm')
         ORDER BY messages7d DESC, members DESC`,
     )
@@ -296,6 +334,8 @@ export async function adminServers(db: D1Database): Promise<AdminServer[]> {
       channels: number;
       messages: number;
       messages7d: number;
+      bot_messages: number;
+      bot_messages7d: number;
     }>();
   return rows.results.map((row) => ({
     id: row.id,
@@ -306,6 +346,8 @@ export async function adminServers(db: D1Database): Promise<AdminServer[]> {
     channels: Number(row.channels),
     messages: Number(row.messages),
     messages7d: Number(row.messages7d),
+    botMessages: Number(row.bot_messages),
+    botMessages7d: Number(row.bot_messages7d),
   }));
 }
 

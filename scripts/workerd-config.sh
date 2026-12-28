@@ -55,7 +55,7 @@ cat > "$tmp/workerd" <<EOF
 #!/bin/bash
 if printf '%s\n' "\$@" | grep -q -- --inspector-addr; then
   cat > "$tmp/config.bin.part" && mv "$tmp/config.bin.part" "$tmp/config.bin"
-  exec sleep 60
+  exec sleep 300
 fi
 exec "$WORKERD" "\$@"
 EOF
@@ -88,7 +88,8 @@ port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); 
 ) > "$tmp/wrangler.log" 2>&1 < /dev/null &
 wrangler_pid=$!
 
-for _ in $(seq 1 120); do
+# The VDS takes 30 s for this on a good day and has gone past 60 s.
+for _ in $(seq 1 480); do
   [[ -s "$tmp/config.bin" ]] && break
   if ! kill -0 "$wrangler_pid" 2>/dev/null; then
     echo "wrangler exited before writing a config:" >&2
@@ -97,7 +98,7 @@ for _ in $(seq 1 120); do
   fi
   sleep 0.5
 done
-[[ -s "$tmp/config.bin" ]] || { echo "No config from wrangler after 60 s:" >&2; cat "$tmp/wrangler.log" >&2; exit 1; }
+[[ -s "$tmp/config.bin" ]] || { echo "No config from wrangler after 4 min:" >&2; cat "$tmp/wrangler.log" >&2; exit 1; }
 
 stop_wrangler
 

@@ -31,6 +31,8 @@ export interface SpeechContext {
   voiceChannelId: string | null;
   /** A moderator server-muted this account: no speech is made at all. */
   serverMuted: boolean;
+  /** One of the few whose /say has no length limit (isLongSpeaker). */
+  long?: boolean;
   voice: Pick<ReturnType<typeof useVoice>, "forcedMute" | "canSpeak" | "speakIntoCall">;
   notify: (text: string) => void;
   /** Asks the sender Turkish or English; null when they close the question. */
@@ -80,7 +82,7 @@ export async function runSpeechCommand(name: SpeechCommand, value: string, ctx: 
   }
   if (name === "say") {
     const words = value.replace(/^(tr|en)\s+/i, "");
-    if (words.length > SAY_MAX_CHARS) {
+    if (!ctx.long && words.length > SAY_MAX_CHARS) {
       ctx.notify(`/say is limited to ${SAY_MAX_CHARS} characters (that was ${words.length}).`);
       return;
     }
@@ -88,7 +90,7 @@ export async function runSpeechCommand(name: SpeechCommand, value: string, ctx: 
       ctx.notify("A moderator muted you, so /say is off too.");
       return;
     }
-    if (!ctx.voice.canSpeak()) {
+    if (!ctx.long && !ctx.voice.canSpeak()) {
       ctx.notify("Too much /say is already queued; wait for some of it to play.");
       return;
     }
@@ -109,11 +111,11 @@ export async function runSpeechCommand(name: SpeechCommand, value: string, ctx: 
     return;
   }
 
-  const clean = speakableText(choice.text);
+  const clean = speakableText(choice.text, ctx.long);
   if (!clean) return;
   try {
     const speech = await synthesize(clean, choice.lang, getTtsVoice());
-    const result = await ctx.voice.speakIntoCall(speech.audio, speech.sampleRate);
+    const result = await ctx.voice.speakIntoCall(speech.audio, speech.sampleRate, ctx.long);
     if (result === "no-call") ctx.notify("Join a voice channel first, then /say speaks for you there.");
     if (result === "no-server") ctx.notify("/say needs the voice server, and this call is using direct connections right now.");
     if (result === "server-muted") ctx.notify("A moderator muted you, so /say is off too.");

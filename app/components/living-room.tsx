@@ -1,11 +1,12 @@
 "use client";
 
 import "../lib/canvas-polyfill";
+import { albumLook } from "@/app/lib/album-art";
 import { markAchievement } from "../lib/achievement-client";
 import { apiUrl } from "../lib/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Armchair, ChessPawn, Clapperboard, Crosshair, Crown, Disc3, DoorOpen, Dices, ExternalLink, Eye, EyeOff, Flame, Fish, Footprints, Gamepad2, Landmark, Music, Navigation, Map as MapIcon, Film, Maximize2, Minimize2, Settings2, SkipBack, SkipForward, SlidersHorizontal, Swords, Trees, UserRound, Users, X } from "lucide-react";
+import { Armchair, ChessPawn, ChevronDown, Clapperboard, Crosshair, Crown, Disc3, DoorOpen, Dices, ExternalLink, Eye, EyeOff, Flame, Fish, Footprints, Gamepad2, HelpCircle, Landmark, Music, Navigation, Map as MapIcon, Film, Maximize2, Minimize2, Pause, Play, Settings2, SkipBack, SkipForward, SlidersHorizontal, Subtitles, Swords, Trees, UserRound, Users, Volume2, VolumeX, X } from "lucide-react";
 import { playbackPosition, type DiceRollEvent, type PlayerState, type VoiceParticipant } from "@/lib/protocol";
 import { useClubSkin, useRoomDoodle, type LivingRoom, type RoomTheme } from "../hooks/use-living-room";
 import { CLUB_DJ_SEAT, CLUB_STAGE, GM_SEAT_ID, JUMP_SIGNAL, LOUNGE_EMOTES, TABLE_CENTRE, TABLE_RADIUS, VENUE_IDS, fishingSpot, headingTo, inAnnex, routeTo, seatById, stepTo, venueById, wrapHeading, type LoungePose, type VenueId } from "../lib/living-room";
@@ -24,7 +25,10 @@ import { buildBoardHall, type FloorBoard } from "./board-hall-scene";
 import { buildMeadow } from "./meadow-scene";
 import { buildClub, type ClubRig } from "./club-scene";
 import { SPECTRUM_BANDS } from "./club-skins";
-import { openMusicReader } from "../lib/music-tap";
+import { openMusicReader, type MusicReader } from "../lib/music-tap";
+import { ASCII_BANDS, ASCII_BAND_HIGH, ASCII_BAND_LOW, AsciiMusic } from "../lib/ascii-music";
+import { AsciiScreen } from "./ascii/ascii-screen";
+import { songLines } from "./ascii/ascii-stage";
 import { ClubBar, ClubDecksPanel, ClubLightDesk, ClubLightsPanel, type ClubLightSettings, type ClubStatus } from "./club-panel";
 import { ClubLights, watchClub, type ClubShow } from "../lib/club-lights";
 import { DEFAULT_DESK, type ClubDesk, type ClubFx } from "@/lib/club-desk";
@@ -59,10 +63,78 @@ import { SubtitleOverlay } from "./watch-subtitles";
 import { apiFetch } from "../lib/client";
 import { playCriticalFumbleSound, playCriticalSuccessSound, playDiceRollSound } from "../lib/dice-sounds";
 import { RoomAmbience } from "./living-room-ambience";
+import { LivingRoomWindow } from "./living-room-window";
+import { LivingRoomChat, type RoomChatMessage } from "./living-room-chat";
+import { SpeechBubbleManager } from "./living-room-bubbles";
 import { tNow } from "../lib/i18n-context";
+import {
+  FOLLOW_DEFAULT_DIST,
+  FOLLOW_DEFAULT_PITCH,
+  FOLLOW_SEATED_Y,
+  FOLLOW_SHOULDER_Y,
+  clampFollowDistance,
+  clampFollowPitch,
+  computeFollowDesired,
+  createFollowCameraState,
+  stepFollowCamera,
+} from "../lib/third-person-camera";
 
-/** Overhead, through your eyes, or (in the board hall) riding behind your pawn. */
-type CameraView = "overhead" | "eyes" | "pawn";
+const EMPTY_CHAT_MESSAGES: RoomChatMessage[] = [];
+const HINT_SEEN_KEY = "hoffle.lr.hintSeen.v1";
+
+function hasSeenHint(key: string): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = JSON.parse(localStorage.getItem(HINT_SEEN_KEY) || "{}") as Record<string, boolean> | string[];
+    return Array.isArray(raw) ? raw.includes(key) : Boolean(raw[key]);
+  } catch {
+    return false;
+  }
+}
+
+function markHintSeen(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(HINT_SEEN_KEY) || "{}") as Record<string, boolean> | string[];
+    const next: Record<string, boolean> = Array.isArray(raw)
+      ? Object.fromEntries(raw.map((k) => [k, true]))
+      : { ...raw };
+    next[key] = true;
+    localStorage.setItem(HINT_SEEN_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode */
+  }
+}
+
+type TtrpgWindowId = "initiative" | "character" | "gm" | "pawns" | "bard";
+
+function defaultTtrpgWindowPos(id: TtrpgWindowId): { x: number; y: number } {
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const rightX = Math.max(12, vw - 360);
+  switch (id) {
+    case "initiative":
+      return { x: 12, y: 60 };
+    case "pawns":
+      return { x: 24, y: 108 };
+    case "bard":
+      return { x: 36, y: 156 };
+    case "character":
+      return { x: rightX, y: 60 };
+    case "gm":
+      return { x: Math.max(12, rightX - 24), y: 108 };
+  }
+}
+
+function formatClockSec(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/** 3rd-person follow, overhead, through your eyes, or (in the board hall) riding behind your pawn. */
+type CameraView = "follow" | "overhead" | "eyes" | "pawn";
 
 interface Props {
   room: LivingRoom;
@@ -92,6 +164,12 @@ interface Props {
   onPlayBoardGame?: () => void;
   /** The call's server: its game system decides the tabletop's sheet and screen pages. */
   serverId?: string | null;
+  /** Optional in-room chat messages shown in the HUD overlay and 3D speech bubbles. */
+  chatMessages?: RoomChatMessage[];
+  /** Optional callback to send a chat message from the Living Room HUD. */
+  onSendChat?: (text: string, opts?: { tts?: boolean }) => void | Promise<void>;
+  /** Voice channel id for fallback chat posting and region switching. */
+  channelId?: string | null;
 }
 
 const VENUE_ICONS: Record<VenueId, typeof Armchair> = { lounge: Armchair, cinema: Clapperboard, tabletop: Dices, boardhall: Landmark, meadow: Trees, club: Disc3 };
@@ -138,16 +216,17 @@ const formatTime = (ms: number) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 };
 
-const TV_COLOURS: Record<RoomTheme, { bg: [string, string]; ink: string; dim: string; accent: string; font: string }> = {
-  cozy: { bg: ["#2a1810", "#120a06"], ink: "#fff4e3", dim: "#d9b98f", accent: "#ffb35c", font: "system-ui, sans-serif" },
-  vampire: { bg: ["#2a0610", "#0b0205"], ink: "#f6e3e0", dim: "#c79a9a", accent: "#e0233f", font: "Georgia, serif" },
-  matrix: { bg: ["#021a0a", "#000500"], ink: "#b9ffcf", dim: "#4fbf78", accent: "#00ff66", font: "ui-monospace, monospace" },
-  cyberpunk: { bg: ["#1c0a3a", "#05020f"], ink: "#e6f9ff", dim: "#9fb4ff", accent: "#ff2fb4", font: "system-ui, sans-serif" },
-  academia: { bg: ["#1d2a1e", "#0e130f"], ink: "#ebdfc4", dim: "#b09f7e", accent: "#c9a45c", font: "'EB Garamond', Garamond, Georgia, serif" },
-  minecraft: { bg: ["#3b2a1a", "#1a120a"], ink: "#ffffff", dim: "#a0a0a0", accent: "#55ff55", font: "ui-monospace, monospace" },
-  zombie: { bg: ["#151c10", "#070906"], ink: "#dfe8d2", dim: "#8f9c80", accent: "#9ad53b", font: "'Special Elite', 'Courier New', monospace" },
-  y2k: { bg: ["#2a5bd8", "#0b1c5a"], ink: "#ffffff", dim: "#b9ccff", accent: "#ff7ad9", font: "Tahoma, Verdana, sans-serif" },
-  galaxy: { bg: ["#0a1020", "#02030a"], ink: "#e6ecf7", dim: "#8d99b3", accent: "#ffe81f", font: "'News Cycle', 'Franklin Gothic Medium', sans-serif" },
+/** The screen's colours with music on: the cover card's, and the ASCII show's three (the bass's, the chords', the voice's). */
+const TV_COLOURS: Record<RoomTheme, { bg: [string, string]; ink: string; dim: string; accent: string; font: string; ascii: [string, string, string] }> = {
+  cozy: { bg: ["#2a1810", "#120a06"], ink: "#fff4e3", dim: "#d9b98f", accent: "#ffb35c", font: "system-ui, sans-serif", ascii: ["#ff8a3c", "#ffd08a", "#ff5e7a"] },
+  vampire: { bg: ["#2a0610", "#0b0205"], ink: "#f6e3e0", dim: "#c79a9a", accent: "#e0233f", font: "Georgia, serif", ascii: ["#e0233f", "#ff8a7a", "#c9a45c"] },
+  matrix: { bg: ["#021a0a", "#000500"], ink: "#b9ffcf", dim: "#4fbf78", accent: "#00ff66", font: "ui-monospace, monospace", ascii: ["#00c853", "#00ff66", "#b9ffcf"] },
+  cyberpunk: { bg: ["#1c0a3a", "#05020f"], ink: "#e6f9ff", dim: "#9fb4ff", accent: "#ff2fb4", font: "system-ui, sans-serif", ascii: ["#ff2fb4", "#00f0ff", "#ffe14d"] },
+  academia: { bg: ["#1d2a1e", "#0e130f"], ink: "#ebdfc4", dim: "#b09f7e", accent: "#c9a45c", font: "'EB Garamond', Garamond, Georgia, serif", ascii: ["#c9a45c", "#7fbf8a", "#ebdfc4"] },
+  minecraft: { bg: ["#3b2a1a", "#1a120a"], ink: "#ffffff", dim: "#a0a0a0", accent: "#55ff55", font: "ui-monospace, monospace", ascii: ["#55ff55", "#55ffff", "#ffff55"] },
+  zombie: { bg: ["#151c10", "#070906"], ink: "#dfe8d2", dim: "#8f9c80", accent: "#9ad53b", font: "'Special Elite', 'Courier New', monospace", ascii: ["#9ad53b", "#d5c53b", "#e06a3b"] },
+  y2k: { bg: ["#2a5bd8", "#0b1c5a"], ink: "#ffffff", dim: "#b9ccff", accent: "#ff7ad9", font: "Tahoma, Verdana, sans-serif", ascii: ["#ff7ad9", "#7ad9ff", "#fffd7a"] },
+  galaxy: { bg: ["#0a1020", "#02030a"], ink: "#e6ecf7", dim: "#8d99b3", accent: "#ffe81f", font: "'News Cycle', 'Franklin Gothic Medium', sans-serif", ascii: ["#4fa3ff", "#ffe81f", "#ff5a4f"] },
 };
 
 /** The TV's "now playing" screen: cover, title, artist, a progress bar and the time. */
@@ -518,9 +597,14 @@ function useScreenNotes(role: ScreenRole) {
 const rollLine = (roll: DiceRollEvent) =>
   roll.summary ? `${roll.expression}: ${roll.summary.toLowerCase()}` : `${roll.expression} = ${roll.total}`;
 
-export function LivingRoomView({ room, participants, connectionId, speaking, screens, cameras = [], deafened, nowPlaying = null, serverNow, diceRoll = null, onDiceRollDone, onCommand, canProject = false, boardGameId = null, onPlayBoardGame, serverId = null }: Props) {
+export function LivingRoomView({ room, participants, connectionId, speaking, screens, cameras = [], deafened, nowPlaying = null, serverNow, diceRoll = null, onDiceRollDone, onCommand, canProject = false, boardGameId = null, onPlayBoardGame, serverId = null, chatMessages, onSendChat, channelId = null }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [view, setView] = useState<CameraView>("overhead");
+  const [view, setView] = useState<CameraView>(() => (room.venue === "tabletop" ? "overhead" : "follow"));
+  const userPickedViewRef = useRef(false);
+  const selectView = useCallback((next: CameraView) => {
+    userPickedViewRef.current = true;
+    setView(next);
+  }, []);
   const theme = room.theme;
   const venueId = room.venue;
   // The living room is the server's choice of home: the classic room or a whole apartment (lib/lounge-layouts.ts).
@@ -559,16 +643,99 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   // Falls back to filling the window (and the window itself) where the webview has no Fullscreen API.
   const toggleFullscreen = () => void toggleElementFullscreen(shellRef.current);
   const venueHint = (apartment ? APARTMENT_HINT : VENUE_HINTS[venueId]) + (venueId === "cinema" && canProject ? " You can run the show from the projection booth: the door at the back of the hall, on the left." : "");
-  const [hint, setHint] = useState<string | null>(venueHint);
+  const hintKey = apartment ? "apartment" : venueId;
+  const [hint, setHint] = useState<string | null>(null);
   useEffect(() => {
+    if (hasSeenHint(hintKey)) {
+      setHint(null);
+      return;
+    }
+    markHintSeen(hintKey);
     setHint(venueHint);
-    const t = setTimeout(() => setHint(null), 9000);
+    const t = setTimeout(() => setHint((cur) => (cur === venueHint ? null : cur)), 9000);
     return () => clearTimeout(t);
-  }, [venueId]);
+  }, [hintKey, venueHint]);
+  const [venueMenuOpen, setVenueMenuOpen] = useState(false);
+  const venueMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!venueMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (venueMenuRef.current && !venueMenuRef.current.contains(e.target as Node)) {
+        setVenueMenuOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setVenueMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [venueMenuOpen]);
   /** The tabletop's table, once built: dice are thrown through it. */
   const diceRef = useRef<TableDice | null>(null);
   const overlayRef = useRef<TableOverlay | null>(null);
+  const speechBubblesRef = useRef<SpeechBubbleManager | null>(null);
+  const pokeRef = useRef<() => void>(() => undefined);
   const [panel, setPanel] = useState<"watch" | "seats" | "initiative" | "character" | "booth" | "gm" | "pawns" | "bard" | "decks" | "lights" | null>(null);
+  const [openWindows, setOpenWindows] = useState<TtrpgWindowId[]>([]);
+  const [windowOrder, setWindowOrder] = useState<TtrpgWindowId[]>([]);
+  const focusWindow = useCallback((id: TtrpgWindowId) => {
+    setWindowOrder((order) => [...order.filter((item) => item !== id), id]);
+  }, []);
+  const openAndFocusWindow = useCallback((id: TtrpgWindowId) => {
+    setOpenWindows((list) => (list.includes(id) ? list : [...list, id]));
+    setWindowOrder((order) => [...order.filter((item) => item !== id), id]);
+  }, []);
+  const closeWindow = useCallback((id: TtrpgWindowId) => {
+    setOpenWindows((list) => list.filter((item) => item !== id));
+    setWindowOrder((order) => order.filter((item) => item !== id));
+  }, []);
+  const toggleWindow = useCallback((id: TtrpgWindowId) => {
+    setOpenWindows((list) => {
+      if (list.includes(id)) {
+        setWindowOrder((order) => order.filter((item) => item !== id));
+        return list.filter((item) => item !== id);
+      }
+      setWindowOrder((order) => [...order.filter((item) => item !== id), id]);
+      return [...list, id];
+    });
+  }, []);
+  const [cinemaIdle, setCinemaIdle] = useState(false);
+  const [chatInputFocused, setChatInputFocused] = useState(false);
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(true);
+  const cinemaFadeEligible =
+    venueId === "cinema" &&
+    Boolean(room.shared.watch && !room.shared.watch.paused) &&
+    !panel &&
+    !settingsOpen &&
+    !chatInputFocused &&
+    !venueMenuOpen;
+  useEffect(() => {
+    if (!cinemaFadeEligible) {
+      setCinemaIdle(false);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const reset = () => {
+      setCinemaIdle(false);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setCinemaIdle(true), 3000);
+    };
+    reset();
+    const el = shellRef.current;
+    el?.addEventListener("pointermove", reset);
+    el?.addEventListener("pointerdown", reset);
+    window.addEventListener("keydown", reset);
+    return () => {
+      if (timer) clearTimeout(timer);
+      el?.removeEventListener("pointermove", reset);
+      el?.removeEventListener("pointerdown", reset);
+      window.removeEventListener("keydown", reset);
+    };
+  }, [cinemaFadeEligible]);
   const [pingMode, setPingMode] = useState(false);
   const [drawingFog, setDrawingFog] = useState(false);
   const fogCornerRef = useRef<{ x: number; y: number } | null>(null);
@@ -712,7 +879,14 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   /** A tile clicked on the floor board: its card shows in the game menu. */
   const [pickedTile, setPickedTile] = useState<number | null>(null);
   useEffect(() => { if (venueId !== "boardhall") setPickedTile(null); }, [venueId]);
-  useEffect(() => { if (venueId !== "boardhall" && view === "pawn") setView("overhead"); }, [venueId, view]);
+  useEffect(() => {
+    if (venueId !== "boardhall" && view === "pawn") {
+      setView(venueId === "tabletop" ? "overhead" : "follow");
+    } else if (!userPickedViewRef.current) {
+      const preferred: CameraView = venueId === "tabletop" ? "overhead" : "follow";
+      if (view !== preferred) setView(preferred);
+    }
+  }, [venueId, view]);
   useEffect(() => {
     boardFeed.current = { game: null, version: boardFeed.current.version + 1 };
     setBoardGame(null);
@@ -725,7 +899,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   }, [venueId, boardGameId]);
   /** Set when I press "Roll my initiative": the next roll of mine goes into the order. */
   const pendingInitiative = useRef(false);
-  useEffect(() => { setPanel(null); setHoverSeat(null); }, [venueId]);
+  useEffect(() => { setPanel(null); setOpenWindows([]); setWindowOrder([]); setHoverSeat(null); setVenueMenuOpen(false); }, [venueId]);
 
   // Everything the render loop reads lives in one ref, refreshed every React render.
   // What the inside of the game master's screen shows if that is me, and my own screen if I stood it up (built further down).
@@ -818,6 +992,13 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
                 : buildRoom(theme);
     parts.club?.calm(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
     if (parts.cinemaLights) { cinemaLightsRef.current = parts.cinemaLights; applyHouse(parts.cinemaLights, live.current.room.shared.house); }
+    // Collect only solid Mesh objects for 3rd-person wall collision raycasting.
+    // Intersecting parts.root directly hits THREE.Sprite lights (e.g. Cinema glows),
+    // which throws when Raycaster.camera is unset and slows down every frame.
+    const followColliders: THREE.Object3D[] = [];
+    parts.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) followColliders.push(obj);
+    });
     house.add(parts.root);
     // Apple's WebKit (the Mac app, Safari) renders point-light cube shadow maps as speckle across every lit surface; skip them there.
     if (/Mac/i.test(navigator.platform) && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent)) {
@@ -878,10 +1059,17 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
 
     const bodies = new Map<string, Body>();
     const bubbles = new Map<number, THREE.Sprite>();
+    const speechBubbles = new SpeechBubbleManager(house);
+    speechBubblesRef.current = speechBubbles;
     let video: HTMLVideoElement | null = null;
     let videoTexture: THREE.VideoTexture | null = null;
     let videoStream: MediaStream | null = null;
 
+    // 3rd-person follow camera state and reusable collision raycaster.
+    const follow = createFollowCameraState(0, FOLLOW_DEFAULT_PITCH, FOLLOW_DEFAULT_DIST);
+    const followRaycaster = new THREE.Raycaster();
+    const followOrigin = new THREE.Vector3();
+    const followDir = new THREE.Vector3();
     // Overhead orbit.
     const orbit = { yaw: 0.0, pitch: venueId === "club" ? 0.62 : 0.82, distance: venueId === "cinema" ? 12 : venueId === "tabletop" ? 5.6 : venueId === "boardhall" ? 13 : venueId === "meadow" ? 9 : venueId === "club" ? 12 : 6.2 };
     const maxDistance = venueId === "cinema" || venueId === "boardhall" || venueId === "club" ? 26 : venueId === "meadow" ? 32 : venueId === "lounge" ? 19 : 15;
@@ -897,6 +1085,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
     // The room draws at half rate once nothing has moved for a moment (or behind other windows).
     let lastActive = performance.now();
     const poke = () => { lastActive = performance.now(); };
+    pokeRef.current = poke;
     /** Eyes above the floor the person stands on, which rises in the cinema's tiers. */
     // The DJ stands at the decks.
     const eyeAt = (pose: LoungePose) => venue.floorY(pose.x, pose.z) + (pose.seat === "floor" ? EYE_FLOOR : pose.seat && pose.seat !== CLUB_DJ_SEAT ? (venueId === "tabletop" ? EYE_AT_TABLE : EYE_SEATED) : EYE_STANDING);
@@ -925,6 +1114,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
     let pinch: number | null = null;
     const zoom = (factor: number) => {
       if (live.current.view === "pawn") pawnDistance = Math.max(1.8, Math.min(10, pawnDistance * factor));
+      else if (live.current.view === "follow") follow.distance = clampFollowDistance(follow.distance * factor);
       else if (live.current.view === "overhead") orbit.distance = Math.max(2.2, Math.min(maxDistance, orbit.distance * factor));
       else eyeFov = Math.max(EYE_FOV_MIN, Math.min(EYE_FOV_MAX, eyeFov * factor));
     };
@@ -1214,6 +1404,10 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
         // Behind the pawn, dragging looks around it.
         pawnYaw -= dx * 0.006;
         pawnPitch = Math.max(0.15, Math.min(1.2, pawnPitch + dy * 0.004));
+      } else if (live.current.view === "follow") {
+        // 3rd person: dragging orbits smoothly around the player.
+        follow.yaw -= dx * 0.006;
+        follow.pitch = clampFollowPitch(follow.pitch + dy * 0.004);
       } else if (live.current.view === "overhead") {
         orbit.yaw -= dx * 0.006;
         orbit.pitch = Math.max(0.25, Math.min(1.45, orbit.pitch + dy * 0.004));
@@ -1459,17 +1653,80 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       parts.screenMaterial.color.set(parts.idleScreen ? "#ffffff" : "#0f0c16");
       parts.screenMaterial.needsUpdate = true;
     };
+    // Or, as it is unless turned off, the ASCII show of it (ascii/): the song danced to in letters, its name typed underneath.
+    let asciiTv: { screen: AsciiScreen; music: AsciiMusic; reader: MusicReader; bands: Float32Array; wave: Float32Array; song: string; since: number; at: number; painted: string } | null = null;
+    let asciiTvBroken = false;
+    const dropAsciiTv = () => {
+      if (!asciiTv) return;
+      if (parts.screenMaterial.map === asciiTv.screen.texture) blankScreen();
+      asciiTv.reader.close();
+      asciiTv.screen.dispose();
+      asciiTv = null;
+    };
+    /** True when the ASCII show has the screen (the cover card has it until the first picture is ready). */
+    const syncAsciiTv = (state: PlayerState): boolean => {
+      if (asciiTvBroken || !live.current.room.settings.tvAscii || post.quality === "low") { dropAsciiTv(); return false; }
+      try {
+        const big = venueId === "cinema";
+        if (!asciiTv) {
+          asciiTv = {
+            screen: new AsciiScreen(big ? { cols: 176, rows: 50, width: 1600, height: 900 } : { cols: 144, rows: 40, width: 1344, height: 756 }),
+            music: new AsciiMusic(), reader: openMusicReader(), bands: new Float32Array(ASCII_BANDS), wave: new Float32Array(256), song: "", since: 0, at: performance.now(), painted: "",
+          };
+        }
+        const tv = asciiTv;
+        const { show } = tv.screen;
+        const track = state.track!;
+        const now = performance.now();
+        const dt = Math.min(0.1, (now - tv.at) / 1000);
+        tv.at = now;
+        if (tv.song !== track.title) { tv.song = track.title; tv.since = now; }
+        const heard = !state.paused && tv.reader.bands(tv.bands, ASCII_BAND_LOW, ASCII_BAND_HIGH);
+        const frame = tv.music.step(now / 1000, dt, heard ? tv.bands : null, heard && tv.reader.wave(tv.wave) ? tv.wave : null, !state.paused);
+        show.setDetail(post.quality === "high" ? 2 : 1);
+        show.cover(coverFor(track.thumbnail));
+        // An album made ready for the show brings its cover's own colours; anything else has the room's.
+        const album = albumLook(track.title, track.artist || null);
+        show.album(album);
+        const colours = album?.colours ?? TV_COLOURS[theme].ascii;
+        if (tv.painted !== colours.join()) {
+          tv.painted = colours.join();
+          show.colours(new THREE.Color(colours[0]), new THREE.Color(colours[1]), new THREE.Color(colours[2]));
+        }
+        const lines = songLines({
+          title: track.title, artist: track.artist || null, cover: null, positionMs: playbackPosition(state, (live.current.serverNow ?? Date.now)()),
+          durationMs: track.duration ? track.duration * 1000 : 0, playing: !state.paused, nothing: "", next: null, paused: "||",
+        }, show.cols, show.rows, 1, Math.floor(((now - tv.since) / 1000) * 34));
+        tv.screen.render(renderer, { ...frame, title: track.title, artist: track.artist || null, calm: lessMotion }, lines);
+        if (!tv.screen.ready) return false;
+        if (parts.screenMaterial.map !== tv.screen.texture) {
+          parts.screenMaterial.map = tv.screen.texture;
+          parts.screenMaterial.color.set("#ffffff");
+          parts.screenMaterial.needsUpdate = true;
+        }
+        return true;
+      } catch (error) {
+        // Whatever this graphics card made of it, the cover card still works.
+        console.warn("The screen's ASCII show stopped:", error);
+        asciiTvBroken = true;
+        dropAsciiTv();
+        return false;
+      }
+    };
+    const lessMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const syncMusicTv = () => {
       const state = live.current.nowPlaying;
       const showing = Boolean(state?.track) && !videoStream && !watchShowing;
       if (!showing) {
+        dropAsciiTv();
         if (parts.screenMaterial.map === tvTexture) {
           blankScreen();
         }
         return;
       }
+      if (syncAsciiTv(state!)) return;
       const now = performance.now();
-      if (now - tvDrawn < 500) return;
+      if (now - tvDrawn < 500 && parts.screenMaterial.map === tvTexture) return;
       tvDrawn = now;
       drawNowPlaying(tvContext, state!, (live.current.serverNow ?? Date.now)(), coverFor(state!.track!.thumbnail), theme);
       tvTexture.needsUpdate = true;
@@ -1767,9 +2024,9 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       }
     };
 
-    // The club: this frame's show, who stands where, who has the decks and what is playing; and for a theme's
-    // own club, the music as heard here.
-    const musicReader = parts.club && clubSkin !== "plain" ? openMusicReader() : null;
+    // The club: this frame's show, who stands where, who has the decks and what is playing; and for the ASCII wall
+    // and a theme's own club, the music as heard here.
+    const musicReader = parts.club ? openMusicReader() : null;
     const heardBands = new Float32Array(SPECTRUM_BANDS);
     const heardWave = new Float32Array(256);
     const syncClub = () => {
@@ -1792,14 +2049,20 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       club.people(spots);
       club.dj(dj);
       const track = live.current.nowPlaying?.track;
-      club.track(track?.title ?? null, track?.artist || null);
+      club.track(track?.title ?? null, track?.artist || null, coverFor(track?.thumbnail ?? null));
     };
 
     // Which way your ears point: overhead (and behind a pawn) the camera's way, so voices sit where their speakers are
     // on the screen and don't swing round when your avatar turns to walk; through your eyes, the way you face.
     let earSent: number | null | undefined;
     const syncEar = () => {
-      const ear = live.current.view === "overhead" ? wrapHeading(-orbit.yaw) : live.current.view === "pawn" ? wrapHeading(pawnBasis) : null;
+      const ear = live.current.view === "overhead"
+        ? wrapHeading(-orbit.yaw)
+        : live.current.view === "follow"
+          ? wrapHeading(-follow.yaw)
+          : live.current.view === "pawn"
+            ? wrapHeading(pawnBasis)
+            : null;
       if (earSent !== undefined && (ear === earSent || (ear !== null && earSent !== null && Math.abs(wrapHeading(ear - earSent)) < 0.03))) return;
       earSent = ear;
       live.current.room.setEar(ear);
@@ -1817,8 +2080,14 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       if (keys.has("d")) strafe += 1;
       if (keys.has("q") || keys.has("arrowleft")) facing -= dt * 2;
       if (keys.has("e") || keys.has("arrowright")) facing += dt * 2;
-      // Overhead, keys move relative to the camera, not your body.
-      const basis = live.current.view === "overhead" ? -orbit.yaw : live.current.view === "pawn" ? pawnBasis : facing;
+      // Overhead and 3rd-person follow: keys move relative to the camera, not your body.
+      const basis = live.current.view === "overhead"
+        ? -orbit.yaw
+        : live.current.view === "follow"
+          ? -follow.yaw
+          : live.current.view === "pawn"
+            ? pawnBasis
+            : facing;
       let next: LoungePose | null = null;
       if (forward || strafe) {
         const step = WALK_SPEED * dt * (shiftDown || doubleTap ? SPRINT : 1);
@@ -1849,11 +2118,12 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       camera.fov = fov;
       camera.updateProjectionMatrix();
     };
-    const placeCamera = () => {
+    const placeCamera = (dt: number) => {
       const pose = myPose();
       const me = live.current.participants.find((p) => p.connectionId === live.current.connectionId);
       const pawn = live.current.view === "pawn" && parts.board && me ? parts.board.pawnView(deepPixelPlayerId(me.id)) : null;
       if (pawn) {
+        follow.ready = false;
         // Riding along behind my pawn, looking the way it travels round the board.
         const heading = Math.atan2(pawn.dir.x, pawn.dir.z) + pawnYaw;
         pawnBasis = Math.atan2(Math.sin(heading), -Math.cos(heading));
@@ -1872,6 +2142,43 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
         return;
       }
       pawnEye.ready = false;
+      if (live.current.view === "follow" && pose) {
+        const floorY = venue.floorY(pose.x, pose.z);
+        const anchorY = floorY + (pose.seat && pose.seat !== CLUB_DJ_SEAT ? FOLLOW_SEATED_Y : FOLLOW_SHOULDER_Y) + jumpLift(performance.now() - jumpedAt);
+        const anchor = { x: pose.x, y: anchorY, z: pose.z };
+        const ideal = computeFollowDesired(anchor, follow.yaw, follow.pitch, follow.distance);
+        followOrigin.set(anchor.x, anchor.y, anchor.z);
+        followDir.set(ideal.desiredPos.x - anchor.x, ideal.desiredPos.y - anchor.y, ideal.desiredPos.z - anchor.z);
+        const rayLen = followDir.length();
+        let hitDistance: number | null = null;
+        if (rayLen > 1e-4 && followColliders.length > 0) {
+          followDir.divideScalar(rayLen);
+          followRaycaster.camera = camera;
+          followRaycaster.set(followOrigin, followDir);
+          followRaycaster.near = 0.05;
+          followRaycaster.far = rayLen;
+          const hits = followRaycaster.intersectObjects(followColliders, false);
+          for (const hit of hits) {
+            if (!hit.object.visible) continue;
+            let visible = true;
+            for (let p = hit.object.parent; p && p !== scene; p = p.parent) {
+              if (!p.visible) { visible = false; break; }
+            }
+            if (!visible) continue;
+            hitDistance = hit.distance;
+            break;
+          }
+        }
+        const { desiredPos, desiredTarget } = computeFollowDesired(anchor, follow.yaw, follow.pitch, follow.distance, hitDistance);
+        stepFollowCamera(follow, desiredPos, desiredTarget, dt);
+        if (Math.hypot(follow.posX - desiredPos.x, follow.posY - desiredPos.y, follow.posZ - desiredPos.z) > 0.005) poke();
+        camera.position.set(follow.posX, follow.posY, follow.posZ);
+        target.set(follow.targetX, follow.targetY, follow.targetZ);
+        camera.lookAt(target);
+        setFov(OVERHEAD_FOV);
+        return;
+      }
+      follow.ready = false;
       if (live.current.view === "eyes" && pose) {
         const eye = eyeAt(pose) + jumpLift(performance.now() - jumpedAt);
         const yaw = pose.facing;
@@ -1982,6 +2289,15 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       walk(dt);
       clubShowRef.current = clubLightsRef.current?.sample() ?? null;
       syncBodies();
+      speechBubbles.update(Date.now(), (uid) => {
+        const person = live.current.participants.find((p) => p.id === uid);
+        if (!person) return null;
+        const body = bodies.get(person.connectionId);
+        if (!body || !body.group.visible) return null;
+        const top = (body.group.userData.top as number | undefined) ?? 1.4;
+        return new THREE.Vector3(body.group.position.x, body.group.position.y + top, body.group.position.z);
+      });
+      if (speechBubbles.size > 0) poke();
       syncTv();
       syncWatch();
       // The club's wall shows the music itself; the TV's "now playing" card is for the other rooms.
@@ -2008,8 +2324,9 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
         parts.shark.rotation.z = Math.sin(t * 0.8) * 0.03;
       }
       // Beams and pendant only show from inside; overhead they would hide the room.
-      parts.ceiling.visible = live.current.view === "eyes";
-      placeCamera();
+      parts.ceiling.visible = live.current.view === "eyes" || live.current.view === "follow";
+      placeCamera(dt);
+      parts.prerender?.(renderer, camera);
       const me = myPose();
       if (me) ambience.current?.setListener(me, eyeAt(me));
       if (steadyShadows) {
@@ -2032,6 +2349,8 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       post.dispose();
       probe.dispose();
       if (thingsRef.current === things) thingsRef.current = null;
+      speechBubbles.dispose();
+      if (speechBubblesRef.current === speechBubbles) speechBubblesRef.current = null;
       canvas.removeEventListener("pointerleave", hideThingTip);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
@@ -2042,6 +2361,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       window.removeEventListener("keyup", onKey);
       if (video) { video.pause(); video.srcObject = null; }
       videoTexture?.dispose();
+      dropAsciiTv();
       tvTexture.dispose();
       disposeTree(scene);
       dice?.dispose();
@@ -2161,7 +2481,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
       myLastPawn.current = pawn.id;
       sendPawn({ op: "put", id: pawn.id, kind: pawn.kind, colour: pawn.colour, x: spot.x, z: spot.z, facing, label: pawn.label });
     },
-    openCabinet: () => setPanel("pawns"),
+    openCabinet: () => openAndFocusWindow("pawns"),
     landed: (id, terrain) => {
       if (id !== myLastPawn.current) return;
       myLastPawn.current = null;
@@ -2648,9 +2968,63 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
   };
   const seatName = me?.seat ? seatById(me.seat, venue)?.label : null;
   const tvShowing = screens[0]?.name ?? (nowPlaying?.track && venueId !== "club" ? `♫ ${nowPlaying.track.title}` : null);
+  const resolvedChannelId = channelId ?? room.roomId ?? null;
+  const resolvedChatMessages = chatMessages ?? EMPTY_CHAT_MESSAGES;
+  const seenChatIdsRef = useRef<Set<string> | null>(null);
+  const seenChatChannelRef = useRef<string | null>(resolvedChannelId);
+  useEffect(() => {
+    if (seenChatChannelRef.current !== resolvedChannelId) {
+      seenChatChannelRef.current = resolvedChannelId;
+      seenChatIdsRef.current = null;
+    }
+    if (seenChatIdsRef.current === null) {
+      seenChatIdsRef.current = new Set(resolvedChatMessages.map((m) => m.id));
+      return;
+    }
+    const seen = seenChatIdsRef.current;
+    for (const msg of resolvedChatMessages) {
+      if (!seen.has(msg.id)) {
+        seen.add(msg.id);
+        speechBubblesRef.current?.show(msg.authorId, msg.content);
+        pokeRef.current();
+      }
+    }
+  }, [resolvedChatMessages, resolvedChannelId]);
+
+  const handleSendChat = useCallback(
+    async (text: string, opts?: { tts?: boolean }) => {
+      if (onSendChat) {
+        await onSendChat(text, opts);
+        return;
+      }
+      if (opts?.tts && onCommand) {
+        onCommand(`/say ${text}`);
+        return;
+      }
+      if (onCommand && /^\/[a-z0-9]/i.test(text)) {
+        onCommand(text);
+        return;
+      }
+      if (resolvedChannelId) {
+        await apiFetch("/api/messages", {
+          method: "POST",
+          body: JSON.stringify({ channelId: resolvedChannelId, content: text }),
+        });
+      }
+    },
+    [onSendChat, onCommand, resolvedChannelId],
+  );
+
+  const activeWatch = room.shared.watch;
+  const activeWatchHere = activeWatch ? watchPosition(activeWatch, (serverNow ?? Date.now)()) : 0;
+  const activeWatchQualityBadge = activeWatch?.maxBitrateMbps
+    ? `${activeWatch.maxBitrateMbps}M`
+    : activeWatch?.quality
+      ? (activeWatch.quality === "original" ? "Orig" : `${activeWatch.quality}M`)
+      : "HD";
 
   return (
-    <div ref={shellRef} className={`living-room living-room-${theme}`} role="region" aria-label={apartment ? venue.label : VENUE_NAMES[venueId]}>
+    <div ref={shellRef} className={`living-room living-room-${theme}${cinemaIdle ? " cinema-idle" : ""}`} role="region" aria-label={apartment ? venue.label : VENUE_NAMES[venueId]}>
       <style>{LIVING_ROOM_CSS}</style>
       <div ref={mountRef} className="living-room-canvas" />
       {controlsHidden && (
@@ -2664,17 +3038,48 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
           {tvShowing && <small>· {venueId === "lounge" ? tNow("lr.tvLabel") : tNow("lr.screenLabel")}: {tvShowing}</small>}
         </div>
         <div className="living-room-tools">
-          {VENUE_IDS.map((id) => {
-            const Icon = VENUE_ICONS[id];
-            return (
-              <button key={id} type="button" className={venueId === id ? "active" : ""} onClick={() => room.setVenue(id)} title={VENUE_NAMES[id]} aria-label={tNow("lr.goToVenueAria", { venue: VENUE_NAMES[id].toLowerCase() })} aria-pressed={venueId === id}>
-                <Icon size={16} />
-              </button>
-            );
-          })}
+          <div ref={venueMenuRef} className="lr-venue-switcher">
+            <button
+              type="button"
+              className={`lr-venue-pill${venueMenuOpen ? " active" : ""}`}
+              onClick={() => setVenueMenuOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={venueMenuOpen}
+              aria-label="Switch venue"
+              title="Switch venue"
+            >
+              {(() => { const Icon = VENUE_ICONS[venueId]; return <Icon size={15} />; })()}
+              <span>{apartment ? venue.label : VENUE_NAMES[venueId]}</span>
+              <ChevronDown size={13} />
+            </button>
+            {venueMenuOpen && (
+              <div className="lr-venue-dropdown" role="menu" aria-label="Venues">
+                {VENUE_IDS.map((id) => {
+                  const Icon = VENUE_ICONS[id];
+                  const active = venueId === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={active ? "active" : ""}
+                      onClick={() => {
+                        room.setVenue(id);
+                        setVenueMenuOpen(false);
+                      }}
+                    >
+                      <Icon size={15} />
+                      <span>{VENUE_NAMES[id]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <span className="living-room-sep" aria-hidden="true" />
           {/* A film plays on whichever screen the room is in, so anyone can start or stop it from any room. */}
-          <button type="button" className={panel === "watch" || room.shared.watch ? "active" : ""} onClick={() => setPanel(panel === "watch" ? null : "watch")} title={tNow("lr.watchTogether")} aria-label={tNow("lr.watchTogether")} aria-expanded={panel === "watch"}><Film size={16} /></button>
+          <button type="button" className={panel === "watch" || room.shared.watch ? "active" : ""} onClick={() => setPanel(panel === "watch" ? null : "watch")} title={tNow("lr.watchTogether")} aria-label={tNow("lr.watchTogether")} aria-expanded={panel === "watch"}><Film size={15} /><span>Watch</span></button>
           {venueId === "cinema" && canProject && (inBooth
             ? <button type="button" className={panel === "booth" ? "active" : ""} onClick={() => setPanel(panel === "booth" ? null : "booth")} title={tNow("lr.boothControls")} aria-label={tNow("lr.boothControls")} aria-expanded={panel === "booth"}><SlidersHorizontal size={16} /></button>
             : <button type="button" onClick={goToBooth} title={tNow("lr.goToBoothTitle")} aria-label={tNow("lr.goToBoothAria")}><DoorOpen size={16} /></button>)}
@@ -2686,12 +3091,12 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
             : !djHolder && <button type="button" onClick={takeDecks} title={tNow("lr.takeDecks")} aria-label={tNow("lr.takeDecks")}><Disc3 size={16} /></button>)}
           {venueId === "tabletop" && (
             <>
-              <button type="button" className={panel === "initiative" || room.shared.initiative ? "active" : ""} onClick={() => setPanel(panel === "initiative" ? null : "initiative")} title={tNow("lr.initiative")} aria-label={tNow("lr.initiative")} aria-expanded={panel === "initiative"}><Swords size={16} /></button>
-              <button type="button" className={panel === "character" ? "active" : ""} onClick={() => setPanel(panel === "character" ? null : "character")} title={tNow("livingRoom.myCharacter")} aria-label={tNow("livingRoom.myCharacter")} aria-expanded={panel === "character"}><UserRound size={16} /></button>
-              <button type="button" className={panel === "gm" || isGm ? "active" : ""} onClick={() => setPanel(panel === "gm" ? null : "gm")} title={tNow("lr.gmTitle")} aria-label={tNow("livingRoom.gameMaster")} aria-expanded={panel === "gm"}><Crown size={16} /></button>
-              <button type="button" className={panel === "pawns" || heldPawn ? "active" : ""} onClick={() => setPanel(panel === "pawns" ? null : "pawns")} title={tNow("lr.miniaturesTitle")} aria-label={tNow("livingRoom.miniatures")} aria-expanded={panel === "pawns"}><ChessPawn size={16} /></button>
+              <button type="button" className={openWindows.includes("initiative") || room.shared.initiative ? "active" : ""} onClick={() => toggleWindow("initiative")} title={tNow("lr.initiative")} aria-label={tNow("lr.initiative")} aria-expanded={openWindows.includes("initiative")}><Swords size={16} /></button>
+              <button type="button" className={openWindows.includes("character") ? "active" : ""} onClick={() => toggleWindow("character")} title={tNow("livingRoom.myCharacter")} aria-label={tNow("livingRoom.myCharacter")} aria-expanded={openWindows.includes("character")}><UserRound size={16} /></button>
+              <button type="button" className={openWindows.includes("gm") || isGm ? "active" : ""} onClick={() => toggleWindow("gm")} title={tNow("lr.gmTitle")} aria-label={tNow("livingRoom.gameMaster")} aria-expanded={openWindows.includes("gm")}><Crown size={16} /></button>
+              <button type="button" className={openWindows.includes("pawns") || heldPawn ? "active" : ""} onClick={() => toggleWindow("pawns")} title={tNow("lr.miniaturesTitle")} aria-label={tNow("livingRoom.miniatures")} aria-expanded={openWindows.includes("pawns")}><ChessPawn size={16} /></button>
               <button type="button" className={pingMode ? "active" : ""} onClick={() => { setPingMode(!pingMode); if (!pingMode) flashHint(tNow("lr.pingHint"), 4000); }} title={tNow("lr.pingMapTitle")} aria-label={tNow("lr.pingMapAria")} aria-pressed={pingMode}><Crosshair size={16} /></button>
-              <button type="button" className={panel === "bard" ? "active" : ""} onClick={() => setPanel(panel === "bard" ? null : "bard")} title={tNow("lr.bardAtmosphere")} aria-label={tNow("lr.bardAtmosphere")} aria-expanded={panel === "bard"}><Music size={16} /></button>
+              <button type="button" className={openWindows.includes("bard") ? "active" : ""} onClick={() => toggleWindow("bard")} title={tNow("lr.bardAtmosphere")} aria-label={tNow("lr.bardAtmosphere")} aria-expanded={openWindows.includes("bard")}><Music size={16} /></button>
               <button type="button" onClick={() => void openDndCompanion("/vtt", serverId)} title={tNow("lr.openTavernTitle")} aria-label={tNow("lr.openTavernAria")}><ExternalLink size={16} /></button>
             </>
           )}
@@ -2702,10 +3107,12 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
             </>
           )}
           <span className="living-room-sep" aria-hidden="true" />
-          <button type="button" className={view === "overhead" ? "active" : ""} onClick={() => setView("overhead")} title={tNow("livingRoom.overheadView")} aria-label={tNow("livingRoom.overheadView")}><MapIcon size={16} /></button>
-          <button type="button" className={view === "eyes" ? "active" : ""} onClick={() => setView("eyes")} title={tNow("livingRoom.throughYourEyes")} aria-label={tNow("livingRoom.firstPersonView")}><Eye size={16} /></button>
-          {venueId === "boardhall" && <button type="button" className={view === "pawn" ? "active" : ""} onClick={() => setView("pawn")} title={tNow("livingRoom.behindPawn")} aria-label={tNow("livingRoom.behindPawn")}><Navigation size={16} /></button>}
+          <button type="button" className={view === "follow" ? "active" : ""} onClick={() => selectView("follow")} title="3rd person" aria-label="3rd person view"><UserRound size={16} /></button>
+          <button type="button" className={view === "overhead" ? "active" : ""} onClick={() => selectView("overhead")} title={tNow("livingRoom.overheadView")} aria-label={tNow("livingRoom.overheadView")}><MapIcon size={16} /></button>
+          <button type="button" className={view === "eyes" ? "active" : ""} onClick={() => selectView("eyes")} title={tNow("livingRoom.throughYourEyes")} aria-label={tNow("livingRoom.firstPersonView")}><Eye size={16} /></button>
+          {venueId === "boardhall" && <button type="button" className={view === "pawn" ? "active" : ""} onClick={() => selectView("pawn")} title={tNow("livingRoom.behindPawn")} aria-label={tNow("livingRoom.behindPawn")}><Navigation size={16} /></button>}
           {venueId === "lounge" && !apartment && <button type="button" className={room.settings.ambience ? "active" : ""} onClick={() => room.setSettings({ ambience: !room.settings.ambience })} title={tNow("livingRoom.roomSounds")} aria-label={tNow("livingRoom.roomSounds")} aria-pressed={room.settings.ambience}><Flame size={16} /></button>}
+          <button type="button" className={hint ? "active" : ""} onClick={() => setHint((cur) => (cur ? null : venueHint))} title="Room tips" aria-label="Show room help" aria-pressed={Boolean(hint)}><HelpCircle size={16} /></button>
           <button type="button" className={settingsOpen ? "active" : ""} onClick={() => setSettingsOpen((open) => !open)} title={tNow("livingRoom.settings")} aria-label={tNow("livingRoom.settings")} aria-expanded={settingsOpen}><Settings2 size={16} /></button>
           <button type="button" onClick={toggleFullscreen} title={fullscreen ? tNow("livingRoom.exitFullScreen") : tNow("livingRoom.fullScreen")} aria-label={fullscreen ? tNow("livingRoom.exitFullScreen") : tNow("livingRoom.fullScreen")}>{fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button type="button" onClick={() => { setControlsHidden(true); setSettingsOpen(false); }} title={tNow("livingRoom.hideControls")} aria-label={tNow("livingRoom.hideControls")}><EyeOff size={16} /></button>
@@ -2723,7 +3130,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
           )}
         </div>
       )}
-      {room.shared.watch?.url && <SubtitleOverlay url={room.shared.watch.url} time={() => watchApi.current.time()} className="watch-subtitles-room" />}
+      {subtitlesEnabled && room.shared.watch?.url && <SubtitleOverlay url={room.shared.watch.url} time={() => watchApi.current.time()} className="watch-subtitles-room" />}
       {watchInfo.error && <div className="watch-surface-problem watch-room-note">{watchInfo.error}</div>}
       {watchInfo.buffering && !watchInfo.error && <div className="watch-surface-note watch-room-note">{tNow("livingRoom.loadingFilm")}</div>}
       {!controlsHidden && venueId === "meadow" && (canFish || fishing.phase !== "idle" || lastCatch) && (
@@ -2750,7 +3157,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
         />
       )}
       {!controlsHidden && panel && (
-        <div className="living-room-panels">
+        <div className={`living-room-panels${panel === "watch" ? " lr-panel-wide" : ""}`}>
           {panel === "watch" && (
             <WatchPanel
               watch={room.shared.watch} hubNow={() => (serverNow ?? Date.now)()} info={watchInfo} volume={watchVolume} onVolume={setWatchVolume}
@@ -2758,6 +3165,7 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
               onYoutube={onCommand ? () => { onCommand("/watch"); setPanel(null); } : undefined} onClose={() => setPanel(null)}
               queue={room.shared.queue} myUserId={myUserId} sendQueue={(op) => room.setShared("queue", op)}
               roomSize={new Set(participants.filter((p) => !p.bot && !p.recorder).map((p) => p.id)).size}
+              channelId={resolvedChannelId}
             />
           )}
           {panel === "booth" && inBooth && (
@@ -2772,103 +3180,176 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
           )}
           {panel === "lights" && venueId === "club" && !atDecks && <ClubLightsPanel onClose={() => setPanel(null)}>{lightDesk}</ClubLightsPanel>}
           {panel === "seats" && <SeatFinder participants={participants} poses={room.poses} myId={connectionId} onSitNear={sitNear} onClose={() => setPanel(null)} />}
-          {panel === "initiative" && (
-            <InitiativePanel
-              initiative={room.shared.initiative} gm={room.shared.gm} myId={connectionId} myName={myName}
-              setInitiative={(value) => room.setShared("initiative", value)} setGm={(value) => room.setShared("gm", value)}
-              onRollMine={() => {
-                pendingInitiative.current = true;
-                const bonus = myCharacterNow?.initiativeBonus ?? Math.floor(((myCharacterNow?.abilities?.[1] ?? 10) - 10) / 2);
-                onCommand?.(`/roll 1d20${bonus >= 0 ? `+${bonus}` : bonus} Initiative`);
-              }}
-              onClose={() => setPanel(null)}
-            />
-          )}
-          {panel === "gm" && (
-            <GameMasterPanel
-              gm={room.shared.gm} myId={connectionId} myName={myName} inGmChair={inGmChair}
-              onTakeChair={() => { const refused = room.sit(GM_SEAT_ID); if (refused) setHint(refused); }}
-              setGm={(value) => room.setShared("gm", value)}
-              map={room.shared.tablemap} canEditMap={canEditMap} setMap={(value) => room.setShared("tablemap", value)}
-              squares={squares} setSquares={(value) => room.setShared("grid", { squares: value })}
-              fog={room.shared.fog}
-              setFog={(value) => room.setShared("fog", value)}
-              drawingFog={drawingFog}
-              onToggleDrawFog={() => {
-                setDrawingFog((v) => {
-                  fogCornerRef.current = null;
-                  if (!v) flashHint("Click two opposite corners on the map to hide a fog zone.", 5000);
-                  return !v;
-                });
-              }}
-              onOpenCompanion={(route) => void openDndCompanion(route, serverId)}
-              choice={gmPages} setChoice={setScreenChoice} notes={gmNotes} setNotes={setGmNotes} system={gameSystem}
-              folded={Boolean(room.shared.gm?.folded)} setFolded={(folded) => room.shared.gm && room.setShared("gm", { ...room.shared.gm, folded })}
-              onClose={() => setPanel(null)}
-            />
-          )}
-          {panel === "pawns" && venueId === "tabletop" && (
-            <PawnsPanel
-              pawns={room.shared.pawns} myUserId={myUserId} isGm={isGm} held={heldPawn} channelId={room.roomId}
-              onTake={takePawn}
-              onSpawnMonster={(spec) => {
-                const id = `m${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-3)}`;
-                const count = Object.values(room.shared.pawns).length;
-                const angle = (count % 10) * (Math.PI / 5);
-                const x = Math.round(Math.sin(angle) * 0.45 * 1000) / 1000;
-                const z = Math.round(Math.cos(angle) * 0.45 * 1000) / 1000;
-                myLastPawn.current = id;
-                sendPawn({
-                  op: "put",
-                  id,
-                  kind: spec.kind,
-                  colour: spec.colour,
-                  x,
-                  z,
-                  facing: Math.atan2(-x, z),
-                  label: spec.name.slice(0, 24),
-                  size: spec.size,
-                  ...(spec.hp > 0 ? { hp: spec.hp, maxHp: spec.hp } : {}),
-                  ...(spec.portraitUrl ? { portraitUrl: spec.portraitUrl } : {}),
-                });
-                setHeldPawn(id);
-                flashHint(`${spec.name} (${spec.hp} HP) spawned. Click the map to move it.`, 5000);
-              }}
-              onHold={(id) => { if (id) pawnRef.current.tap(id); else setHeldPawn(null); }}
-              onPutBack={(id) => sendPawn({ op: "remove", id })} onClear={() => sendPawn({ op: "clear" })} onClose={() => setPanel(null)}
-            />
-          )}
-          {panel === "bard" && venueId === "tabletop" && (
-            <BardPanel
-              channelId={room.roomId}
-              mood={switchesOf(room.shared.lounge).mood}
-              onMood={(mood: TableMood) => {
-                const cur = switchesOf(room.shared.lounge);
-                room.setShared("lounge", { ...cur, mood });
-              }}
-              onOpenCompanion={(route) => void openDndCompanion(route, serverId)}
-              onClose={() => setPanel(null)}
-            />
-          )}
-          {panel === "character" && vampire && (
-            <V5CharacterPanel
-              character={myVampire} fallbackName={myName} onChange={updateVampire} onClear={() => updateVampire(null)}
-              onCommand={onCommand} onClose={() => setPanel(null)}
-              screen={{ open: playerScreenOpen, setOpen: setPlayerScreenOpen, choice: playerPages, setChoice: setPlayerChoice, notes: playerNotes, setNotes: setPlayerNotes }}
-            />
-          )}
-          {panel === "character" && !vampire && (
-            <CharacterPanel
-              mine={myPerson ? room.shared.characters[myPerson.id] ?? null : null} fallbackName={myName}
-              setMine={(value) => room.setShared("character", value)} onClose={() => setPanel(null)}
-              legacy={legacySheet}
-              edition={dndEdition}
-              onOpenCompanion={(route) => void openDndCompanion(route, serverId)}
-              screen={{ open: playerScreenOpen, setOpen: setPlayerScreenOpen, choice: playerChoice, setChoice: setPlayerChoice, notes: playerNotes, setNotes: setPlayerNotes }}
-            />
-          )}
         </div>
       )}
+      {!controlsHidden && venueId === "tabletop" && openWindows.map((winId) => {
+        const orderIndex = windowOrder.indexOf(winId);
+        const zIndex = 12 + (orderIndex >= 0 ? orderIndex : 0);
+        if (winId === "initiative") {
+          return (
+            <LivingRoomWindow
+              key="initiative"
+              id="initiative"
+              title={tNow("lr.initiative")}
+              icon={<Swords size={14} />}
+              defaultPos={defaultTtrpgWindowPos("initiative")}
+              width={320}
+              zIndex={zIndex}
+              onFocus={() => focusWindow("initiative")}
+              onClose={() => closeWindow("initiative")}
+            >
+              <InitiativePanel
+                initiative={room.shared.initiative} gm={room.shared.gm} myId={connectionId} myName={myName}
+                setInitiative={(value) => room.setShared("initiative", value)} setGm={(value) => room.setShared("gm", value)}
+                onRollMine={() => {
+                  pendingInitiative.current = true;
+                  const bonus = myCharacterNow?.initiativeBonus ?? Math.floor(((myCharacterNow?.abilities?.[1] ?? 10) - 10) / 2);
+                  onCommand?.(`/roll 1d20${bonus >= 0 ? `+${bonus}` : bonus} Initiative`);
+                }}
+                onClose={() => closeWindow("initiative")}
+              />
+            </LivingRoomWindow>
+          );
+        }
+        if (winId === "gm") {
+          return (
+            <LivingRoomWindow
+              key="gm"
+              id="gm"
+              title={tNow("livingRoom.gameMaster")}
+              icon={<Crown size={14} />}
+              defaultPos={defaultTtrpgWindowPos("gm")}
+              width={340}
+              zIndex={zIndex}
+              onFocus={() => focusWindow("gm")}
+              onClose={() => closeWindow("gm")}
+            >
+              <GameMasterPanel
+                gm={room.shared.gm} myId={connectionId} myName={myName} inGmChair={inGmChair}
+                onTakeChair={() => { const refused = room.sit(GM_SEAT_ID); if (refused) setHint(refused); }}
+                setGm={(value) => room.setShared("gm", value)}
+                map={room.shared.tablemap} canEditMap={canEditMap} setMap={(value) => room.setShared("tablemap", value)}
+                squares={squares} setSquares={(value) => room.setShared("grid", { squares: value })}
+                fog={room.shared.fog}
+                setFog={(value) => room.setShared("fog", value)}
+                drawingFog={drawingFog}
+                onToggleDrawFog={() => {
+                  setDrawingFog((v) => {
+                    fogCornerRef.current = null;
+                    if (!v) flashHint("Click two opposite corners on the map to hide a fog zone.", 5000);
+                    return !v;
+                  });
+                }}
+                onOpenCompanion={(route) => void openDndCompanion(route, serverId)}
+                choice={gmPages} setChoice={setScreenChoice} notes={gmNotes} setNotes={setGmNotes} system={gameSystem}
+                folded={Boolean(room.shared.gm?.folded)} setFolded={(folded) => room.shared.gm && room.setShared("gm", { ...room.shared.gm, folded })}
+                onClose={() => closeWindow("gm")}
+              />
+            </LivingRoomWindow>
+          );
+        }
+        if (winId === "pawns") {
+          return (
+            <LivingRoomWindow
+              key="pawns"
+              id="pawns"
+              title={tNow("livingRoom.miniatures")}
+              icon={<ChessPawn size={14} />}
+              defaultPos={defaultTtrpgWindowPos("pawns")}
+              width={330}
+              zIndex={zIndex}
+              onFocus={() => focusWindow("pawns")}
+              onClose={() => closeWindow("pawns")}
+            >
+              <PawnsPanel
+                pawns={room.shared.pawns} myUserId={myUserId} isGm={isGm} held={heldPawn} channelId={room.roomId}
+                onTake={takePawn}
+                onSpawnMonster={(spec) => {
+                  const id = `m${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-3)}`;
+                  const count = Object.values(room.shared.pawns).length;
+                  const angle = (count % 10) * (Math.PI / 5);
+                  const x = Math.round(Math.sin(angle) * 0.45 * 1000) / 1000;
+                  const z = Math.round(Math.cos(angle) * 0.45 * 1000) / 1000;
+                  myLastPawn.current = id;
+                  sendPawn({
+                    op: "put",
+                    id,
+                    kind: spec.kind,
+                    colour: spec.colour,
+                    x,
+                    z,
+                    facing: Math.atan2(-x, z),
+                    label: spec.name.slice(0, 24),
+                    size: spec.size,
+                    ...(spec.hp > 0 ? { hp: spec.hp, maxHp: spec.hp } : {}),
+                    ...(spec.portraitUrl ? { portraitUrl: spec.portraitUrl } : {}),
+                  });
+                  setHeldPawn(id);
+                  flashHint(`${spec.name} (${spec.hp} HP) spawned. Click the map to move it.`, 5000);
+                }}
+                onHold={(id) => { if (id) pawnRef.current.tap(id); else setHeldPawn(null); }}
+                onPutBack={(id) => sendPawn({ op: "remove", id })} onClear={() => sendPawn({ op: "clear" })} onClose={() => closeWindow("pawns")}
+              />
+            </LivingRoomWindow>
+          );
+        }
+        if (winId === "bard") {
+          return (
+            <LivingRoomWindow
+              key="bard"
+              id="bard"
+              title={tNow("lr.bardAtmosphere")}
+              icon={<Music size={14} />}
+              defaultPos={defaultTtrpgWindowPos("bard")}
+              width={320}
+              zIndex={zIndex}
+              onFocus={() => focusWindow("bard")}
+              onClose={() => closeWindow("bard")}
+            >
+              <BardPanel
+                channelId={room.roomId}
+                mood={switchesOf(room.shared.lounge).mood}
+                onMood={(mood: TableMood) => {
+                  const cur = switchesOf(room.shared.lounge);
+                  room.setShared("lounge", { ...cur, mood });
+                }}
+                onOpenCompanion={(route) => void openDndCompanion(route, serverId)}
+                onClose={() => closeWindow("bard")}
+              />
+            </LivingRoomWindow>
+          );
+        }
+        return (
+          <LivingRoomWindow
+            key="character"
+            id="character"
+            title={tNow("livingRoom.myCharacter")}
+            icon={<UserRound size={14} />}
+            defaultPos={defaultTtrpgWindowPos("character")}
+            width={340}
+            zIndex={zIndex}
+            onFocus={() => focusWindow("character")}
+            onClose={() => closeWindow("character")}
+          >
+            {vampire ? (
+              <V5CharacterPanel
+                character={myVampire} fallbackName={myName} onChange={updateVampire} onClear={() => updateVampire(null)}
+                onCommand={onCommand} onClose={() => closeWindow("character")}
+                screen={{ open: playerScreenOpen, setOpen: setPlayerScreenOpen, choice: playerPages, setChoice: setPlayerChoice, notes: playerNotes, setNotes: setPlayerNotes }}
+              />
+            ) : (
+              <CharacterPanel
+                mine={myPerson ? room.shared.characters[myPerson.id] ?? null : null} fallbackName={myName}
+                setMine={(value) => room.setShared("character", value)} onClose={() => closeWindow("character")}
+                legacy={legacySheet}
+                edition={dndEdition}
+                onOpenCompanion={(route) => void openDndCompanion(route, serverId)}
+                screen={{ open: playerScreenOpen, setOpen: setPlayerScreenOpen, choice: playerChoice, setChoice: setPlayerChoice, notes: playerNotes, setNotes: setPlayerNotes }}
+              />
+            )}
+          </LivingRoomWindow>
+        );
+      })}
       <div ref={thingTipRef} className="living-room-tip" hidden />
       {hoverSeat && venueId === "cinema" && (() => {
         const seat = seatById(hoverSeat.id, venue);
@@ -2918,20 +3399,20 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
           onRemove={(id) => sendArea({ op: "remove", id })} onClear={() => sendArea({ op: "clear" })}
         />
         {vampire ? (myVampire?.v5 ? (
-          <V5HeroCard character={myVampire} onChange={updateVampire} onEdit={() => setPanel("character")} onCommand={onCommand} />
-        ) : !isGm && panel !== "character" ? (
-          <button type="button" className="lr-hero-make" onClick={() => setPanel("character")}><UserRound size={14} /> Make my Vampire</button>
+          <V5HeroCard character={myVampire} onChange={updateVampire} onEdit={() => openAndFocusWindow("character")} onCommand={onCommand} />
+        ) : !isGm && !openWindows.includes("character") ? (
+          <button type="button" className="lr-hero-make" onClick={() => openAndFocusWindow("character")}><UserRound size={14} /> Make my Vampire</button>
         ) : null) : (myCharacterNow?.maxHp || myCharacterNow?.cls ? (
           <HeroCard
-            character={myCharacterNow} onChange={setMine} onEdit={() => setPanel("character")}
+            character={myCharacterNow} onChange={setMine} onEdit={() => openAndFocusWindow("character")}
             onCast={castSpell} onStopAiming={() => { setAimingState(null); setTargeting(null); }}
             aiming={aiming ? { name: aiming.spell.name, what: "click the map where it goes" } : targeting ? { name: targeting.spell.name, what: /^(misty step|dimension door|thunder step)$/i.test(targeting.spell.name) ? "click where you go" : "click a pawn or a spot" } : null}
             cast={cast ? { ...cast, areaId: cast.areaId && visibleAreas[cast.areaId] ? cast.areaId : null, inIt: cast.areaId ? areaHits.byArea.get(cast.areaId) ?? castHits.current.get(cast.areaId) : undefined } : null}
             onRoll={(dice) => onCommand?.(`/roll ${dice}`)} onCommand={onCommand} onOpenCompanion={(route) => void openDndCompanion(route, serverId)} edition={dndEdition}
             onTakeOff={(id) => sendArea({ op: "remove", id })} onDismissCast={() => setCast(null)}
           />
-        ) : !isGm && panel !== "character" ? (
-          <button type="button" className="lr-hero-make" onClick={() => setPanel("character")}><UserRound size={14} /> Make my character</button>
+        ) : !isGm && !openWindows.includes("character") ? (
+          <button type="button" className="lr-hero-make" onClick={() => openAndFocusWindow("character")}><UserRound size={14} /> Make my character</button>
         ) : null)}
       </div>}
       {hint && !settingsOpen && !controlsHidden && (
@@ -2975,6 +3456,10 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
             <span><strong>{tNow("lr.musicFromTv")}</strong><small>{venueId === "lounge" ? tNow("lr.musicTvLoungeDesc") : tNow("lr.musicTvRoomDesc")}</small></span>
             <input type="checkbox" checked={room.settings.tvMusic} onChange={(event) => room.setSettings({ tvMusic: event.target.checked })} />
           </label>
+          {venueId !== "club" && <label className="living-room-switch">
+            <span><strong>{tNow("lr.tvAscii")}</strong><small>{tNow("lr.tvAsciiDesc")}</small></span>
+            <input type="checkbox" checked={room.settings.tvAscii} onChange={(event) => room.setSettings({ tvAscii: event.target.checked })} />
+          </label>}
           {venueId === "lounge" && <label className="living-room-switch">
             <span><strong>{tNow("lr.roomSounds")}</strong><small>{tNow("lr.roomSoundsDesc")}</small></span>
             <input type="checkbox" checked={room.settings.ambience} onChange={(event) => room.setSettings({ ambience: event.target.checked })} />
@@ -3035,6 +3520,80 @@ export function LivingRoomView({ room, participants, connectionId, speaking, scr
           </form>
         </div>
       )}
+      {!controlsHidden && activeWatch && (
+        <div className="lr-cinema-bar" role="region" aria-label="Cinema player controls">
+          <button
+            type="button"
+            className="lr-cinema-btn"
+            onClick={() => room.setShared("watch", { url: activeWatch.url, title: activeWatch.title, position: activeWatchHere, paused: !activeWatch.paused })}
+            aria-label={activeWatch.paused ? "Play video" : "Pause video"}
+            title={activeWatch.paused ? "Play" : "Pause"}
+          >
+            {activeWatch.paused ? <Play size={14} /> : <Pause size={14} />}
+          </button>
+          <input
+            type="range"
+            className="lr-cinema-seek"
+            min={0}
+            max={Math.max(1, Math.floor(watchInfo.duration || 1))}
+            step={1}
+            value={Math.min(Math.floor(activeWatchHere), Math.floor(watchInfo.duration || 1))}
+            disabled={!watchInfo.duration}
+            aria-label="Seek video"
+            onChange={(event) => room.setShared("watch", { url: activeWatch.url, title: activeWatch.title, position: Number(event.target.value), paused: activeWatch.paused })}
+          />
+          <span className="lr-cinema-time">
+            {formatClockSec(activeWatchHere)} / {watchInfo.duration ? formatClockSec(watchInfo.duration) : "--:--"}
+          </span>
+          <div className="lr-cinema-vol">
+            <button
+              type="button"
+              className="lr-cinema-btn"
+              onClick={() => setWatchVolume((v) => (v > 0 ? 0 : 0.8))}
+              aria-label={watchVolume > 0 ? "Mute video" : "Unmute video"}
+              title={watchVolume > 0 ? "Mute" : "Unmute"}
+            >
+              {watchVolume > 0 ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.02}
+              value={watchVolume}
+              aria-label="Video volume"
+              onChange={(event) => setWatchVolume(Number(event.target.value))}
+            />
+          </div>
+          <button
+            type="button"
+            className={`lr-cinema-btn${subtitlesEnabled ? " active" : ""}`}
+            onClick={() => setSubtitlesEnabled((on) => !on)}
+            aria-pressed={subtitlesEnabled}
+            aria-label={subtitlesEnabled ? "Hide subtitles" : "Show subtitles"}
+            title={subtitlesEnabled ? "Subtitles on" : "Subtitles off"}
+          >
+            <Subtitles size={14} />
+          </button>
+          <span className="lr-cinema-badge" title="Stream quality">{activeWatchQualityBadge}</span>
+          <button
+            type="button"
+            className={`lr-cinema-queue-btn${panel === "watch" ? " active" : ""}`}
+            onClick={() => setPanel(panel === "watch" ? null : "watch")}
+            aria-expanded={panel === "watch"}
+          >
+            <Film size={13} />
+            <span>Watch / Queue</span>
+          </button>
+        </div>
+      )}
+      <LivingRoomChat
+        messages={resolvedChatMessages}
+        onSend={handleSendChat}
+        myUserId={myUserId}
+        controlsHidden={controlsHidden}
+        onInputFocusChange={setChatInputFocused}
+      />
       {!controlsHidden && <div className="living-room-emotes" role="toolbar" aria-label={tNow("lr.emotesAria")}>
         {LOUNGE_EMOTES.map((emoji) => (
           <button key={emoji} type="button" onClick={() => room.emote(emoji)} aria-label={tNow("lr.emoteAria", { emoji })}>{emoji}</button>
@@ -3125,7 +3684,27 @@ const LIVING_ROOM_CSS = `
 .living-room:fullscreen { border-radius: 0; }
 .living-room-canvas { position: absolute; inset: 0; touch-action: none; }
 .living-room-canvas canvas { width: 100% !important; height: 100% !important; display: block; cursor: pointer; }
-.living-room-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+.living-room-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; pointer-events: none; transition: opacity 0.35s ease; z-index: 6; }
+.living-room.cinema-idle .living-room-top,
+.living-room.cinema-idle .lr-cinema-bar { opacity: 0; pointer-events: none; }
+.lr-venue-switcher { position: relative; display: inline-flex; align-items: center; }
+.lr-venue-pill { padding: 0 10px !important; gap: 6px !important; }
+.lr-venue-dropdown { position: absolute; top: calc(100% + 8px); left: 0; min-width: 170px; display: grid; gap: 3px; padding: 6px; border-radius: 12px; background: rgba(15, 16, 22, 0.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45); z-index: 30; }
+.lr-venue-dropdown button { width: 100%; justify-content: flex-start !important; padding: 0 10px !important; height: 32px; border-radius: 8px !important; font-size: 12.5px; }
+.lr-floating-window-body > .living-room-panel { background: transparent; border: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 10px 12px; }
+.lr-floating-window-body > .living-room-panel > .living-room-panel-head { display: none; }
+.lr-cinema-bar { position: absolute; left: 50%; bottom: 136px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; background: rgba(15, 16, 22, 0.84); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4); color: var(--lr-ink, #f4f5f8); font-size: 12px; transition: opacity 0.35s ease; }
+.lr-cinema-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; flex: none; }
+.lr-cinema-btn:hover { background: rgba(255, 255, 255, 0.18); }
+.lr-cinema-btn.active { background: var(--lr-accent); color: #1b1530; }
+.lr-cinema-seek { width: min(210px, 28vw); accent-color: var(--lr-accent); cursor: pointer; }
+.lr-cinema-time { font-variant-numeric: tabular-nums; font-size: 11.5px; opacity: 0.85; white-space: nowrap; }
+.lr-cinema-vol { display: inline-flex; align-items: center; gap: 4px; }
+.lr-cinema-vol input[type="range"] { width: 62px; accent-color: var(--lr-accent); cursor: pointer; }
+.lr-cinema-badge { padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; }
+.lr-cinema-queue-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.1); color: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; flex: none; }
+.lr-cinema-queue-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.lr-cinema-queue-btn.active { background: var(--lr-accent); color: #1b1530; }
 .living-room-title, .living-room-tools { pointer-events: auto; display: flex; align-items: center; gap: 6px; background: var(--lr-panel); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--lr-ink); border: 1px solid var(--lr-edge); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
 .living-room-title small { font-weight: 400; opacity: 0.75; }
 .living-room-tools { padding: 4px; }
@@ -3185,12 +3764,13 @@ const LIVING_ROOM_CSS = `
 .lr-fish-log li.legendary { color: #ffd43b; }
 .lr-fish-log li.junk { opacity: 0.6; }
 .living-room-panels { position: absolute; top: 58px; left: 10px; width: min(340px, calc(100% - 20px)); max-height: calc(100% - 200px); overflow-y: auto; z-index: 3; }
+.living-room-panels.lr-panel-wide { left: 50%; transform: translateX(-50%); width: min(860px, calc(100% - 28px)); max-height: calc(100% - 120px); }
 .living-room-panel { display: grid; gap: 8px; padding: 10px 12px; background: var(--lr-panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--lr-ink); border: 1px solid var(--lr-edge); border-radius: 14px; font-size: 13px; }
 .living-room-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .living-room-panel-head strong { display: inline-flex; align-items: center; gap: 6px; }
 .living-room-panel-head button { color: inherit; opacity: 0.7; }
-.living-room-panel button:not(.living-room-panel-head button) { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: inherit; background: rgba(255, 220, 170, 0.1); }
-.living-room-panel button:hover:not(:disabled) { background: rgba(255, 220, 170, 0.22); }
+.living-room-panel button:not(.living-room-panel-head button):not(.lr-media-card-btn) { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: inherit; background: rgba(255, 220, 170, 0.1); }
+.living-room-panel button:not(.lr-media-card-btn):hover:not(:disabled) { background: rgba(255, 220, 170, 0.22); }
 .living-room-panel button.primary { background: var(--lr-accent); color: #1b1530; }
 .living-room-panel button:disabled { opacity: 0.45; }
 .living-room-panel input[type="text"], .living-room-panel input:not([type]) { flex: 1; min-width: 0; height: 30px; padding: 0 9px; border-radius: 9px; font-size: 13px; color: inherit; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--lr-edge); }

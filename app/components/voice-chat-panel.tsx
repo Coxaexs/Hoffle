@@ -12,6 +12,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MessageCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { NORMAL_UPLOAD_MAX_BYTES } from "@/lib/big-upload-key";
+import { uploadBigFile } from "../lib/big-upload";
 import { apiFetch } from "../lib/client";
 import { useI18n } from "../lib/i18n-context";
 import type { Message } from "../lib/chat/types";
@@ -183,7 +185,13 @@ export function VoiceChatPanel({
     try {
       const keys: string[] = [];
       for (const file of Array.from(files).slice(0, 10)) {
+        if (file.size > NORMAL_UPLOAD_MAX_BYTES) {
+          // Refused by the server unless an admin allowed this account.
+          keys.push(await uploadBigFile(file, () => undefined));
+          continue;
+        }
         const form = new FormData();
+        form.append("purpose", "chat");
         form.append("file", file);
         const upload = await apiFetch<{ key: string }>("/api/uploads", { method: "POST", body: form });
         keys.push(upload.key);

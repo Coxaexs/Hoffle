@@ -134,6 +134,35 @@ describe("/admin", () => {
     expect(data.servers).toEqual([expect.objectContaining({ id: "s1", members: 1, messages: 2 })]);
   });
 
+  it("counts bot and system messages apart from people's", async () => {
+    const add = (id: string, isBot: number, kind: string | null, createdAt = NOW) =>
+      db
+        .prepare(
+          `INSERT INTO messages (id, channel, channel_id, user_id, author, avatar, color, content, is_bot, kind, created_at)
+           VALUES (?, 'general', 'c1', NULL, 'Hoffle ops', '1', '#fff', 'disk', ?, ?, ?)`,
+        )
+        .bind(id, isBot, kind, createdAt)
+        .run();
+    await add("b1", 1, null);
+    await add("b2", 1, "nowplaying");
+    await add("sys", 0, "system-pin");
+    await add("old", 1, null, "2020-01-01T00:00:00.000Z");
+    const response = await overview(new Request(URL_BASE, { headers: { cookie: await session("kiwi") } }));
+    const data = (await response.json()) as { overview: { messagesPerDay: unknown[] }; servers: unknown[] };
+    expect(data.overview).toMatchObject({
+      messages: 2,
+      messages24h: 2,
+      messages7d: 2,
+      botMessages: 4,
+      botMessages24h: 3,
+      botMessages7d: 3,
+    });
+    expect(data.overview.messagesPerDay.at(-1)).toMatchObject({ count: 2, bots: 3 });
+    expect(data.servers).toEqual([
+      expect.objectContaining({ id: "s1", messages: 2, messages7d: 2, botMessages: 4, botMessages7d: 3 }),
+    ]);
+  });
+
   it("switches side features off and on at runtime, keeping config ones off", async () => {
     const cookie = await session("kiwi");
     const off = await setFeatures(post("/features", cookie, { disabled: ["games", "messages", "bogus"] }));

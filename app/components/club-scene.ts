@@ -27,6 +27,7 @@
  * a gobo where they hit the floor rather than real volumetrics; a handful of
  * real lights wash the floor and the crowd, none with shadows.
  */
+import { albumLook, type AlbumLook } from "@/app/lib/album-art";
 import "../lib/canvas-polyfill";
 import * as THREE from "three";
 import type { RoomTheme } from "../hooks/use-living-room";
@@ -40,6 +41,8 @@ import { dress, fabric } from "./room-surfaces";
 import { residentDj, type ClubSkin } from "@/lib/club-skins";
 import { SPECTRUM_BANDS, dressClub, type FanBeam, type SkinFrame } from "./club-skins";
 import { ThingKit } from "./room-things";
+import { AsciiShow, type TypedLine } from "./ascii/ascii-show";
+import { ASCII_DISPLAY } from "./ascii/glyphs";
 
 /** What the room's lights are told each frame, and who and what is on. */
 export interface ClubRig {
@@ -49,8 +52,8 @@ export interface ClubRig {
   people: (spots: Array<{ x: number; z: number }>) => void;
   /** Who has the decks (null: nobody, the resident DJ plays). */
   dj: (name: string | null) => void;
-  /** What is playing, for the wall. */
-  track: (title: string | null, artist: string | null) => void;
+  /** What is playing, for the wall; its cover, once it has loaded, as an image a texture may be made of. */
+  track: (title: string | null, artist: string | null, cover?: HTMLImageElement | null) => void;
   /** Less motion: slower beams, no flashing at all. */
   calm: (on: boolean) => void;
   /** This listener's own brightness for the whole show (0.3..1.5; 1 as the desk has it). */
@@ -90,6 +93,14 @@ const STAGE_Y = CLUB_STAGE.height;
 const TRUSS_Y = 5.35;
 const BALL = new THREE.Vector3(0, 4.9, -0.9);
 const WALL = { x0: -6, x1: 6, y0: 1.1, y1: 5.5, z: -CLUB_HALF_Z + 0.1 };
+/**
+ * The ASCII show on the wall: how many characters across and down (each about twice as tall as it is wide). The
+ * wall takes the most that leaves a letter wide enough to read from where the camera is: few and big from
+ * overhead, a finer picture up close.
+ */
+const ASCII_GRIDS = [[118, 22], [152, 28], [184, 34], [236, 44], [288, 54], [352, 66]] as const;
+const ASCII_LETTER_PX = 6;
+const ASCII_COVER_PX = 3;
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -104,8 +115,9 @@ uniform float uHistW, uHead, uMaster, uMix;
 uniform vec4 uWeights;
 uniform vec3 uColA, uColB, uColC;
 uniform sampler2D uText, uHistory, uSkin;
-uniform float uSkinW, uCrisp, uSkinGain;
+uniform float uSkinW, uCrisp, uSkinGain, uAsciiW;
 varying vec2 vUv;
+${ASCII_DISPLAY}
 const vec2 GRID = vec2(192.0, 70.0);
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
@@ -158,11 +170,14 @@ void main() {
   }
   // A dress paints the whole wall itself (club-skins.ts): through the LEDs, or crisp, as a screen.
   if (uSkinW > 0.0) col = mix(col, texture2D(uSkin, uCrisp > 0.5 ? vUv : p).rgb * uSkinGain, uSkinW);
+  // The ASCII show (ascii/ascii-show.ts), at full sharpness: letters, not LEDs.
+  if (uAsciiW > 0.0) col = mix(col, asciiAt(vUv) * 1.25, uAsciiW);
   col *= uMaster;
-  col += vec3(uFlash * 1.6);
+  // A flash lights the letters up more than the dark between them, so the picture holds.
+  col += vec3(uFlash * mix(1.6, 0.35, uAsciiW)) + col * uFlash * 2.0 * uAsciiW;
   vec4 text = texture2D(uText, p);
-  col = mix(col, text.rgb * 1.7 * max(uMaster, 0.15), text.a);
-  gl_FragColor = vec4(col * mix(led * 1.9 + 0.05, 1.0, uCrisp), 1.0);
+  col = mix(col, text.rgb * 1.7 * max(uMaster, 0.15), text.a * (1.0 - uAsciiW));
+  gl_FragColor = vec4(col * mix(led * 1.9 + 0.05, 1.0, max(uCrisp, uAsciiW)), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -387,7 +402,16 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
     uColA: { value: new THREE.Color() }, uColB: { value: new THREE.Color() }, uColC: { value: new THREE.Color() },
     uText: { value: textTexture }, uHistory: { value: history },
     uSkin: { value: dressed?.wall.texture ?? textTexture }, uSkinW: { value: dressed ? 1 : 0 }, uCrisp: { value: dressed?.wall.crisp ? 1 : 0 }, uSkinGain: { value: dressed?.wall.gain ?? 1.5 },
+    uAsciiW: { value: 0 }, uAsciiCells: { value: null as THREE.Texture | null }, uAsciiAtlas: { value: null as THREE.Texture | null }, uAsciiScene: { value: null as THREE.Texture | null },
+    uAsciiGrid: { value: new THREE.Vector2(1, 1) }, uAsciiUnder: { value: 0.1 },
   };
+  /** The ASCII show, made the first time the wall wants it; its frame waits for the renderer (prerender). */
+  let ascii: AsciiShow | null = null;
+  let asciiGrid = 0;
+  let albumColoursOf: AlbumLook | null = null;
+  const albumColours: [THREE.Color, THREE.Color, THREE.Color] = [new THREE.Color(), new THREE.Color(), new THREE.Color()];
+  let asciiFrame: Parameters<AsciiShow["render"]>[1] | null = null;
+  let asciiFor: SkinFrame | null = null;
   const ledWallMaterial = track(new THREE.ShaderMaterial({ uniforms: wallUniforms, vertexShader: WALL_VERTEX, fragmentShader: WALL_FRAGMENT, toneMapped: false }));
   const ledWall = new THREE.Mesh(new THREE.PlaneGeometry(WALL.x1 - WALL.x0, WALL.y1 - WALL.y0), ledWallMaterial);
   ledWall.position.set(0, (WALL.y0 + WALL.y1) / 2, WALL.z);
@@ -979,6 +1003,7 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
   let djName: string | null = null;
   let title: string | null = null;
   let artist: string | null = null;
+  let cover: HTMLImageElement | null = null;
   let textKey = "";
   let panelKey = "";
   const weights = new THREE.Vector4(1, 0, 0, 0);
@@ -1075,6 +1100,75 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
   };
   drawText(false, null, null);
 
+  const clip = (text: string, room: number) => ([...text].length > room ? `${[...text].slice(0, room - 3).join("")}...` : text);
+  /** The lines typed over the ASCII wall: what is on, who plays, and a mix's progress. */
+  const wallLines = (f: SkinFrame, cols: number, rows: number): TypedLine[] => {
+    const lines: TypedLine[] = [];
+    if (!f.live) {
+      // At the top: the booth stands in front of the middle of the wall's foot.
+      lines.push({ text: "HOFFLE CLUB", row: 1, col: 0, align: "center" });
+      lines.push({ text: `start the night from the decks${Math.floor(f.t * 1.5) % 2 ? "_" : " "}`, row: 2, col: 0, align: "center", tone: 3, light: 0.8 });
+      return lines;
+    }
+    if (f.title) lines.push({ text: clip(`> ${f.title.toUpperCase()}${f.artist ? `  ${f.artist}` : ""}`, cols - 20), row: rows - 2, col: 3 });
+    if (f.bpm) lines.push({ text: `${Math.round(f.bpm)} BPM`, row: rows - 2, col: 3, align: "right", tone: 3 });
+    lines.push({ text: clip(`DJ ${f.dj.toUpperCase()}`, 28), row: 1, col: 3, align: "right" });
+    const loop = f.show?.info?.loop;
+    if (f.next) {
+      const done = Math.round((f.show?.mix ?? 0) * 20);
+      lines.push({ text: `${clip(`MIXING INTO ${f.next.toUpperCase()}`, cols - 62)} [${"#".repeat(done)}${".".repeat(20 - done)}]`, row: 1, col: 3, tone: 2 });
+    }
+    // A part borrowed from another song over the mix.
+    if (loop) lines.push({ text: clip(`+ ${loop.part.toUpperCase()}${loop.title ? ` FROM ${loop.title.toUpperCase()}` : ""}`, cols - 40), row: f.next ? 2 : 1, col: 3, tone: 3, light: 0.85 });
+    return lines;
+  };
+  /** Gets the ASCII show's next frame ready, and fades it in or out. */
+  const typeWall = (typing: boolean, f: SkinFrame | null, desk: { asciiFx: string; colour: string }, blackout: number) => {
+    const u = wallUniforms;
+    asciiFrame = null;
+    asciiFor = f;
+    if (typing && f && blackout < 1) {
+      ascii ??= new AsciiShow({ cols: ASCII_GRIDS[asciiGrid][0], rows: ASCII_GRIDS[asciiGrid][1], aspect: (WALL.x1 - WALL.x0) / (WALL.y1 - WALL.y0), detail: tier === "high" ? 2 : 1 });
+      ascii.choose(desk.asciiFx);
+      // An album made ready for the show brings its cover's own colours, unless the DJ has picked the room's.
+      const album = f.live ? albumLook(f.title, f.artist) : null;
+      ascii.album(album);
+      if (album && desk.colour === "mood") {
+        if (albumColoursOf !== album) { albumColoursOf = album; album.colours.forEach((colour, i) => albumColours[i].set(colour)); }
+        ascii.colours(...albumColours);
+      } else ascii.colours(u.uColA.value, u.uColB.value, u.uColC.value);
+      ascii.cover(cover);
+      const s = f.show;
+      asciiFrame = {
+        t: f.t, dt: f.dt, live: f.live, section: f.section, beat: f.beat, calm: f.calm,
+        kick: f.live ? Math.max(s!.kick, f.kickHit) : 0, snare: s?.snare ?? 0, bass: s?.bass ?? 0, vocals: s?.vocals ?? 0, melody: s?.melody ?? 0, level: s?.level ?? 0,
+        energy: f.energy, kickHit: f.kickHit, snareHit: s?.snareHit ?? 0, build: f.build, sinceDrop: f.sinceDrop,
+        spectrum: f.spectrum, wave: f.wave, title: f.live ? f.title : null, artist: f.live ? f.artist : null,
+      };
+    }
+    // Not until its first picture is ready: until then the wall is as it was.
+    const want = typing && ascii?.playing ? 1 : 0;
+    u.uAsciiW.value += (want - u.uAsciiW.value) * Math.min(1, f ? f.dt * 4 : 0.1);
+    if (Math.abs(want - u.uAsciiW.value) < 0.01) u.uAsciiW.value = want;
+  };
+  const wallMiddle = new THREE.Vector3(0, (WALL.y0 + WALL.y1) / 2, WALL.z);
+  const viewSize = new THREE.Vector2();
+  const prerender = (renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => {
+    if (!ascii || !asciiFrame) return;
+    // How wide a letter is on this screen from here. It has to beat its size by a fair bit to change, so it doesn't flicker between two.
+    const wide = ((WALL.x1 - WALL.x0) / Math.max(1, camera.position.distanceTo(wallMiddle))) * (renderer.getSize(viewSize).y / (2 * Math.tan((camera.fov * Math.PI) / 360)));
+    const fits = (grid: number, px: number) => wide / ASCII_GRIDS[grid][0] >= px;
+    // An album's cover is there to be recognised: its letters may be smaller than ones meant to be read.
+    const letter = ascii.picture ? ASCII_COVER_PX : ASCII_LETTER_PX;
+    if (asciiGrid > 0 && !fits(asciiGrid, letter * 0.85)) asciiGrid--;
+    else if (asciiGrid < ASCII_GRIDS.length - 1 && fits(asciiGrid + 1, letter * 1.1)) asciiGrid++;
+    ascii.setGrid(ASCII_GRIDS[asciiGrid][0], ASCII_GRIDS[asciiGrid][1]);
+    if (asciiFor) ascii.type(wallLines(asciiFor, ascii.cols, ascii.rows));
+    ascii.render(renderer, asciiFrame);
+    for (const key of ["uAsciiCells", "uAsciiAtlas", "uAsciiScene"] as const) wallUniforms[key].value = ascii.uniforms[key].value as THREE.Texture;
+    wallUniforms.uAsciiGrid.value.set(ascii.cols, ascii.rows);
+  };
+
   const drawPanel = (level: number) => {
     const keyNow = `${djName}|${colourMode}|${Math.round(hueNow * 48)}|${Math.round(level * 10)}`;
     if (keyNow === panelKey) return;
@@ -1144,6 +1238,7 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
     for (const cloud of haze) cloud.visible = tier !== "low";
     speckGeometry.setDrawRange(0, tier === "low" ? SPECKS / 2 : SPECKS);
     confetti.count = tier === "low" ? CONFETTI / 2 : CONFETTI;
+    ascii?.setDetail(tier === "high" ? 2 : 1);
   };
 
   const update = (t: number, dt = 1 / 60) => {
@@ -1192,7 +1287,9 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
 
     // The dress: this frame as it sees it, the spectrum heard or guessed.
     let frame: SkinFrame | null = null;
-    if (dressed) {
+    // The ASCII show is the wall's own look; a dressed wall keeps its dress unless the desk asks for it.
+    const typing = desk.wallFx === "ascii" || (desk.wallFx === "auto" && !dressed);
+    if (dressed || typing) {
       const real = live && performance.now() - heardAt < 250;
       if (real) spectrum.set(heard);
       else if (live) {
@@ -1211,8 +1308,8 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
         dj: djName ?? residentDj(skin), resident: !djName, bpm: s?.bpm ?? null, next: live && s?.mix != null ? s.info?.next ?? null : null,
         beat: beatClock, phase: s?.beatPhase ?? beatClock % 1, section, kickHit, energy, build: s?.build ?? 0, sinceDrop, M, calm,
       };
-      dressed.update(frame);
-      kit.update(t, dt);
+      dressed?.update(frame);
+      if (dressed) kit.update(t, dt);
     }
 
     // The wall.
@@ -1235,6 +1332,7 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
     const phrase = Math.floor(beatClock / 32);
     let wantHistory = 0;
     switch (desk.wallFx) {
+      case "ascii": wantWeights.set(0, 0, 0, 0); break;
       case "bars": wantWeights.set(1, 0, 0, 0); break;
       case "rings": wantWeights.set(0, 1, 0, 0); break;
       case "tunnel": wantWeights.set(0, 0, 1, 0); break;
@@ -1269,6 +1367,7 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
       history.needsUpdate = true;
       u.uHead.value = historyHead / HISTORY;
     }
+    typeWall(typing, frame, desk, blackout);
     drawText(live, s?.bpm ?? null, live && s?.mix != null ? s.info?.next ?? null : null, live ? s?.info?.loop ?? null : null);
     drawPanel(live ? s!.level : 0);
     // A share (or a film) on the screen covers the middle of the wall.
@@ -1768,13 +1867,14 @@ export function buildClub(theme: RoomTheme, skin: ClubSkin = "plain"): BuiltRoom
     fog: new THREE.Fog("#040308", 16, 40),
     exposure: 1.0,
     update,
+    prerender,
     things: dressed ? kit.api({ label: (id) => dressed.labels[id] ?? null, sounds: dressed.sounds }) : undefined,
-    dispose: () => { dressed?.dispose(); for (const thing of disposables) thing.dispose(); },
+    dispose: () => { dressed?.dispose(); ascii?.dispose(); for (const thing of disposables) thing.dispose(); },
     club: {
       show: (next) => { show = next; },
       people: (spots) => { crowd = spots; },
       dj: (name) => { djName = name; },
-      track: (nextTitle, nextArtist) => { title = nextTitle; artist = nextArtist; },
+      track: (nextTitle, nextArtist, nextCover) => { title = nextTitle; artist = nextArtist; cover = nextCover ?? null; },
       calm: (on) => { calm = on; },
       brightness: (level) => { personal = Math.max(0.3, Math.min(1.5, level)); },
       quality: (next) => { if (next !== tier) { tier = next; applyQuality(); } },

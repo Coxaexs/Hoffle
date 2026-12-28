@@ -11,7 +11,7 @@ const tx = (key: string, vars?: Record<string, string | number>) => createTransl
 
 interface ListResponse {
   feeds: PublicFeed[];
-  channels: Array<{ id: string; name: string }>;
+  channels: Array<{ id: string; name: string; categoryName?: string | null }>;
   max: number;
 }
 
@@ -22,6 +22,7 @@ const KIND_ICON: Record<FeedKind, string> = {
   bluesky: "🦋",
   mastodon: "🐘",
   github: "🐙",
+  curseforge: "🔥",
 };
 
 /** Ideas under the box, each one a working example. */
@@ -79,7 +80,12 @@ export function FeedsPanel({
   }, [serverId]);
 
   if (!data) return null;
-  const channelName = (id: string) => data.channels.find((c) => c.id === id)?.name ?? tk("intg.feeds.deletedChannel");
+  const channelLabel = (c: { name: string; categoryName?: string | null }) =>
+    c.categoryName ? `${c.categoryName} / #${c.name}` : `#${c.name}`;
+  const channelName = (id: string) => {
+    const ch = data.channels.find((c) => c.id === id);
+    return ch ? (ch.categoryName ? `${ch.categoryName} / #${ch.name}` : ch.name) : tk("intg.feeds.deletedChannel");
+  };
   const full = data.feeds.length >= data.max;
 
   async function follow() {
@@ -151,7 +157,7 @@ export function FeedsPanel({
           <select value={channelId} onChange={(e) => setChannelId(e.target.value)} aria-label={tk("intg.feeds.postInto")}>
             {data.channels.map((c) => (
               <option key={c.id} value={c.id}>
-                #{c.name}
+                {channelLabel(c)}
               </option>
             ))}
           </select>
@@ -196,7 +202,7 @@ export function FeedsPanel({
                     {!data.channels.some((c) => c.id === feed.channelId) && <option value="">{tk("intg.feeds.deletedChannel")}</option>}
                     {data.channels.map((c) => (
                       <option key={c.id} value={c.id}>
-                        #{c.name}
+                        {channelLabel(c)}
                       </option>
                     ))}
                   </select>

@@ -35,6 +35,8 @@ interface AuthGateProps {
   oauth?: { google: boolean; discord: boolean };
   /** `defaultTheme` is the invite's starting theme id, on signup only. */
   onSignedIn: (user: PublicUser, defaultTheme?: string | null) => void;
+  /** Set when a reset link was opened while signed in: goes back to the app, link unused. */
+  onLeaveReset?: () => void;
 }
 
 interface TurnstileApi {
@@ -92,6 +94,7 @@ export function AuthGate({
   turnstileSiteKey = null,
   oauth = { google: false, discord: false },
   onSignedIn,
+  onLeaveReset,
 }: AuthGateProps) {
   const { t } = useI18n();
   const open = openSignup && !bootstrap;
@@ -127,7 +130,7 @@ export function AuthGate({
   const [busy, setBusy] = useState(false);
   const [savedAccounts, setSavedAccounts] = useState<AccountSummary[]>([]);
   // Set once the password was right on an account with two-factor on.
-  // The "Other Hoffle" tab: sign in with an account on another Hoffle.
+  // The "other Hoffle" link at the bottom: sign in with an account on another Hoffle.
   const federation = useFederationEnabled(bootstrap);
   const [home, setHome] = useState("");
   const [twoFactor, setTwoFactor] = useState<{ ticket: string; passkey: boolean } | null>(null);
@@ -306,8 +309,8 @@ export function AuthGate({
     setPassword("");
   }
 
-  function pickTab(tab: "create" | "signin" | "invite" | "federated") {
-    switchMode(tab === "signin" ? "signin" : tab === "federated" ? "federated" : "signup");
+  function pickTab(tab: "create" | "signin" | "invite") {
+    switchMode(tab === "signin" ? "signin" : "signup");
     setHaveInvite(tab === "invite");
   }
 
@@ -605,24 +608,21 @@ export function AuthGate({
     );
   }
 
-  const entry = mode === "signin" || mode === "signup" || mode === "federated";
-  // Create account only exists with open signup; Other Hoffle only with federation on.
+  const entry = mode === "signin" || mode === "signup";
+  // Create account only exists with open signup.
   const tabs = (
     [
       open ? (["create", t("gate.tab.create")] as const) : null,
       ["signin", t("gate.tab.signIn")] as const,
       ["invite", t("gate.tab.invite")] as const,
-      federation ? (["federated", t("gate.tab.federated")] as const) : null,
     ] as const
   ).filter((tab) => tab !== null);
   const tabActive = (tab: (typeof tabs)[number][0]) =>
     tab === "signin"
       ? mode === "signin"
-      : tab === "federated"
-        ? mode === "federated"
-        : tab === "invite"
-          ? mode === "signup" && (!open || (haveInvite && !serverInvite))
-          : mode === "signup" && !(haveInvite && !serverInvite);
+      : tab === "invite"
+        ? mode === "signup" && (!open || (haveInvite && !serverInvite))
+        : mode === "signup" && !(haveInvite && !serverInvite);
   const inviteQuery = invite.trim() ? `?invite=${encodeURIComponent(invite.trim())}` : "";
 
   return (
@@ -684,7 +684,6 @@ export function AuthGate({
                   className={`auth-tab${active ? " active" : ""}`}
                   onClick={() => pickTab(tab)}
                 >
-                  {tab === "federated" && <Globe size={13} aria-hidden />}
                   {label}
                 </button>
               );
@@ -888,18 +887,27 @@ export function AuthGate({
           </div>
         )}
 
+        {/* Few people need this, so it stays out of the tabs. */}
+        {entry && federation && (
+          <button type="button" className="auth-switch auth-federated-link" onClick={() => switchMode("federated")}>
+            <Globe size={13} aria-hidden /> {t("federation.gate.title")}
+          </button>
+        )}
+
         {mode !== "signup" && (
           <footer className="auth-foot">
             {mode === "signin" ? (
               <button type="button" className="auth-switch" onClick={() => switchMode("forgot")}>
                 {t("gate.link.forgot")}
               </button>
-            ) : mode === "forgot" || mode === "reset" ? (
+            ) : mode === "reset" && onLeaveReset ? (
+              <button type="button" className="auth-switch" onClick={onLeaveReset}>
+                {t("gate.link.backToApp")}
+              </button>
+            ) : (
               <button type="button" className="auth-switch" onClick={() => switchMode("signin")}>
                 {t("gate.link.back")}
               </button>
-            ) : (
-              <span />
             )}
             <p className="auth-legal">
               <a href={`${SITE}/terms`} target="_blank" rel="noopener noreferrer">{t("gate.legal.terms")}</a>

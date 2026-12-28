@@ -373,6 +373,7 @@ export function useShellMessaging(s: ReturnType<typeof useShellCommands>) {
           continue;
         }
         const form = new FormData();
+        form.append("purpose", "chat");
         form.append("file", file);
         const upload = await apiFetch<{ key: string }>("/api/uploads", {
           method: "POST",
@@ -411,6 +412,7 @@ export function useShellMessaging(s: ReturnType<typeof useShellCommands>) {
   // Posts a file (e.g. a filled-in PDF copy) straight to the current channel.
   async function sendFileCopy(file: File) {
     const form = new FormData();
+    form.append("purpose", "chat");
     form.append("file", file);
     const upload = await apiFetch<{ key: string }>("/api/uploads", {
       method: "POST",
