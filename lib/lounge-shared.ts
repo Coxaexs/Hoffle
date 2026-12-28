@@ -680,13 +680,17 @@ const str = (value: unknown, max: number): string => (typeof value === "string" 
 const num = (value: unknown, min: number, max: number, fallback = 0): number =>
   typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 
-/** Where a shared video or portrait may load from: https links, or this server's own uploads. */
+/** Where a shared video or portrait may load from: https links, or this server's own uploads and film streams. */
 export function safeMediaUrl(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 600) return null;
   if (/^\/hangout\/api\/uploads\/[\w%.\-]+$/.test(value)) return value;
   if (/^(?:\/hangout)?\/api\/integrations\/dnd\/token\?[a-zA-Z0-9_%.\-=&+]+$/.test(value)) return value;
   // Videos the server downloaded with yt-dlp (the id is YouTube's 11 characters).
   if (/^\/hangout\/api\/youtube\/stream\/[\w\-]{11}\.mp4$/.test(value)) return value;
+  // The same, played while it downloads (the id is the helper's session).
+  if (/^\/hangout\/api\/youtube\/hls\/[\w\-]{4,64}\/index\.m3u8$/.test(value)) return value;
+  // A film from someone's own Jellyfin or Emby; the signed token in it says which.
+  if (/^\/hangout\/api\/watch\/personal\/stream\/[\w\-]+\.[\w\-]+\/master\.m3u8$/.test(value)) return value;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && url.hostname.includes(".") ? url.toString() : null;

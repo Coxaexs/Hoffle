@@ -13,6 +13,20 @@ describe("safeMediaUrl", () => {
     expect(safeMediaUrl("/hangout/api/uploads/../secret")).toBeNull();
     expect(safeMediaUrl("https://example.com/" + "a".repeat(700))).toBeNull();
   });
+
+  it("allows the streams this server makes itself, and nothing around them", () => {
+    for (const url of [
+      "/hangout/api/youtube/hls/a1b2c3d4e5/index.m3u8",
+      "/hangout/api/watch/personal/stream/eyJpIjoxfQ.c2ln-_x/master.m3u8",
+    ]) {
+      expect(safeMediaUrl(url)).toBe(url);
+      expect(sanitizeShared("watch", { url, title: "Film" }, "Aria", 1)).toMatchObject({ url });
+      expect(safeMediaUrl(`${url}?api_key=x`)).toBeNull();
+    }
+    expect(safeMediaUrl("/hangout/api/youtube/hls/../index.m3u8")).toBeNull();
+    expect(safeMediaUrl("/hangout/api/watch/personal/stream/a.b/../../library")).toBeNull();
+    expect(safeMediaUrl("/hangout/api/watch/personal/library")).toBeNull();
+  });
 });
 
 describe("sanitizeShared", () => {

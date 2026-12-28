@@ -13,6 +13,7 @@ import { setBindings } from "@/lib/storage";
 import { sqliteAvailable, sqliteD1 } from "./stubs/sqlite-d1";
 import * as personalRoute from "@/app/api/(features)/watch/personal/route";
 import * as libraryRoute from "@/app/api/(features)/watch/personal/library/route";
+import { safeMediaUrl } from "@/lib/lounge-shared";
 import * as streamRoute from "@/app/api/(features)/watch/personal/stream/[token]/[...rest]/route";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -277,6 +278,8 @@ describe.skipIf(!sqliteAvailable)("Personal media API routes", () => {
     const shareData = (await shareRes.json()) as { streamUrl: string; title: string };
     expect(shareData.streamUrl).toMatch(/^\/hangout\/api\/watch\/personal\/stream\/[^/]+\/master\.m3u8$/);
     expect(shareData.streamUrl).not.toContain("SECRET_API_KEY");
+    // The room has to accept the link, or picking a film does nothing at all.
+    expect(safeMediaUrl(shareData.streamUrl)).toBe(shareData.streamUrl);
 
     // 4. Another signed-in room viewer fetches the proxied playlist
     mockUser.current = { id: "viewer-2", is_admin: 0 };
