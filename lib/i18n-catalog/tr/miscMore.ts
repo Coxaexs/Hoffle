@@ -863,6 +863,24 @@ export const miscMore: Record<keyof typeof enMiscMore, string> = {
   "music.player.djMoves": "Hamleler",
   "music.player.djPicks": "Seçimler",
 
+  // The full-window ASCII show
+  "ascii.upNext": "Sırada: {title}",
+  "ascii.paused": "Duraklatıldı",
+  "ascii.open": "ASCII gösterisi",
+  "ascii.openTitle": "Şarkıyı harflerden oluşan görüntülerle izle",
+  "ascii.aria": "ASCII gösterisi",
+  "ascii.close": "Kapat (Esc)",
+  "ascii.fullscreen": "Tam ekran (F)",
+  "ascii.exitFullscreen": "Tam ekrandan çık (F)",
+  "ascii.previous": "Önceki görüntü",
+  "ascii.next": "Sonraki görüntü",
+  "ascii.pictureOf": "Görüntü {at} / {of}",
+  "ascii.auto": "Otomatik",
+  "ascii.autoTitle": "Görüntüleri şarkı seçsin",
+  "ascii.unsupported": "Bu tarayıcı gösteriyi çizemiyor: WebGL gerekiyor, ama burada kapalı ya da desteklenmiyor.",
+  "ascii.lost": "Gösteri durdu: tarayıcı, çizim için kullandığı grafik belleğini geri aldı.",
+  "ascii.tryAgain": "Tekrar dene",
+
   // D&D SSO Handoff
   "dndSso.error": "D&D Companion'a giriş yapılamadı.",
   "dndSso.signingIn": "D&D Companion'a giriş yapılıyor…",

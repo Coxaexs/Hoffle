@@ -42,6 +42,21 @@ Birlikte İzle panelinin sağ üstünde:
 
 [3D Oturma Odası](/help/oturma-odasi)'nda **Watch together** düğmesine basarsan aynı video salondaki televizyonda ya da sinemanın perdesinde oynar.
 
+## Aramada film izleme
+
+Birlikte film izlemek için müzik botuna gerek yok. Bir ses odasında alt çubuktaki **film düğmesine** bas (Basit arayüzde **İzle**), bir YouTube videosu, kendi arşivinden bir film, bir bağlantı ya da bir dosya seç; film, izlemeyi kabul eden herkeste doğrudan aramanın içinde oynar. Oturma odasındaki televizyon ve sinema da aynı filmi gösterir.
+
+**Kontrol kimde?** Zaman çubuğunu herkes görür, sesi de herkes kendine göre ayarlar. Oynatmak, duraklatmak, sarmak, filmi değiştirmek ve durdurmak ise filmi başlatan kişiye ve moderatörlere (sunucuyu ya da kanalları yönetebilen, üyeleri denetleyebilen kişilere) aittir. Başlatmadan önce ya da sonradan çubuktaki dişliden:
+
+- **Herkes**'i seçersen aramadaki herkes kontrolleri kullanabilir,
+- **Başlatan**'da bırakıp kontrolü vermek istediğin kişileri işaretleyebilirsin.
+
+Filmi başlatan kişi aramadan ayrılırsa, biri devralana kadar kontrolleri herkes kullanabilir.
+
+**Sıra.** Kontrolü olmayanlar da sıraya film ekleyebilir ve oy verebilir.
+
+**Başka bir kanaldayken.** Başka bir kanala geçtiğinde film küçük bir pencerede seninle gelir. İstediğin yere sürükle; ok seni aramaya geri götürür, **×** pencereyi kapatır. Bunu kapatmak ve başlattığın filmlerde kontrolün kimde olacağını seçmek için **Ayarlar → Ses ve Görüntü → Birlikte film izleme** bölümüne bak.
+
 ## Birlikte Reels
 
 Birlikte Reels, kısa dikey videoları (YouTube Shorts) bir grup olarak kaydırmanızı sağlar. Herkes aynı videoyu aynı anda görür, biri kaydırınca grup da bir sonrakine geçer. Akış zamanla odanın neyi sevdiğini öğrenir.

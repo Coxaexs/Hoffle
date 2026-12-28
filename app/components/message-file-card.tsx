@@ -8,6 +8,7 @@ import {
   getFileExtensionBadge,
 } from "@/lib/upload-sniff";
 import { bigUploadExpiryFromUrl, describeBigUploadExpiry } from "@/lib/big-upload-key";
+import { EventFileCards, isIcsFile } from "./event-file-card";
 import { useI18n } from "../lib/i18n-context";
 
 export interface MessageFileItem {
@@ -367,7 +368,7 @@ export function MessageAttachmentFiles({
           );
         }
 
-        return (
+        const card = (
           <a
             key={fileKey}
             href={f.url}
@@ -384,6 +385,7 @@ export function MessageAttachmentFiles({
             <b aria-hidden="true">{t("common.download")}</b>
           </a>
         );
+        return isIcsFile(f.name) ? <EventFileCards key={fileKey} url={f.url} name={f.name} fallback={card} /> : card;
       })}
     </>
   );

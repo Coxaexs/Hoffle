@@ -7246,6 +7246,12 @@ body:not([data-theme=light]):not([data-theme=legacy]):not([data-theme=dark]) *:h
   box-shadow: 0 0 0 2px #23a55a;
 }
 
+/* On camera there is no picture tile to light up, so the video does it. */
+.video-tile.is-speaking {
+  border-color: #23a55a;
+  box-shadow: 0 0 0 2px #23a55a;
+}
+
 .avatar-tile-inner {
   display: flex;
   align-items: center;
@@ -11081,6 +11087,13 @@ body.reordering * {
 /* ---------------------------------------------------------------------------
    Reactions, replies, edit, mentions, search.
 --------------------------------------------------------------------------- */
+/* The Mac app was seen with pills lying over the next message, on a message
+   that had no reaction any more. "auto" is what the row had anyway; the change
+   of value makes the browser lay the row out again as pills come and go. */
+.message.has-reactions {
+  grid-template-rows: auto;
+}
+
 .reactions {
   display: flex;
   flex-wrap: wrap;
@@ -15750,7 +15763,6 @@ button.drag-dots:focus-visible {
   padding: 2px 6px;
   opacity: 0.7;
   cursor: pointer;
-  transition: opacity 0.15s ease, background 0.15s ease;
 }
 
 .reaction.add-reaction-btn:hover {
@@ -22200,7 +22212,9 @@ html[data-motion="reduced"] .bat-wing {
   border-radius: 6px !important;
   padding: 2px 8px !important;
   color: var(--accent-hi) !important;
-  transition: all 0.15s ease !important;
+  /* Colours only: fading opacity gives a pill a layer of its own, which can
+     outlive the pill on screen. */
+  transition: background-color 0.15s ease, border-color 0.15s ease !important;
 }
 
 .outline-reaction-pill:hover {

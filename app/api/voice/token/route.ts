@@ -1,5 +1,11 @@
 import { loadVoiceRegions } from "@/lib/voice-region-store";
-import { resolveRegion, type VoiceRegion } from "@/lib/voice-regions";
+import {
+  effectiveMaxBitrateBps,
+  LARGE_AUDIENCE_THRESHOLD,
+  resolveRegion,
+  toPublicVoiceRegion,
+  type VoiceRegion,
+} from "@/lib/voice-regions";
 import { currentUser, unauthorized, userColumns, type User } from "@/lib/auth";
 import { bindings } from "@/lib/storage";
 import { findChannel, isServerMember } from "@/lib/servers";
@@ -138,8 +144,22 @@ export async function GET(request: Request) {
 
   // An explicit switch, else the channel's setting, else the first region. One
   // that no longer exists falls back to the first as well.
+  //
+  // Never by how many people are in the room: a call lives on one server, so
+  // sending only the 51st person to a bigger one cuts them off from the rest. A
+  // big show moves by changing the channel's setting (AudienceLaunchPicker does
+  // when it starts), which takes everyone along.
   const asked = searchParams.get("region")?.trim();
   const region = resolveRegion(regions, asked || channel?.rtc_region)!;
+
+  // The crowd only lowers the screen-share bitrate.
+  const rawExpected = Number(searchParams.get("expectedAudience"));
+  const expectedAudience = Number.isFinite(rawExpected) && rawExpected > 0 ? Math.floor(rawExpected) : 0;
+  let liveCount = 0;
+  if (expectedAudience < LARGE_AUDIENCE_THRESHOLD) {
+    const state = await hubState().catch(() => null);
+    liveCount = state?.voice[channelId]?.length ?? 0;
+  }
 
   // A timed-out member may listen but not speak or share.
   const timedOut = db && user ? await timeoutInChannel(db, channelId, user.id) : null;
@@ -199,7 +219,8 @@ export async function GET(request: Request) {
     enabled: true,
     url: region.url,
     region: region.id,
-    regions: regions.map(({ id, name }) => ({ id, name })),
+    regions: regions.map(toPublicVoiceRegion),
+    maxBitrateBps: effectiveMaxBitrateBps(expectedAudience, liveCount),
     token,
     identity,
     room: channelId,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { RtcRegion } from "@/lib/voice-regions";
 import type { VoiceApi } from "../../../hooks/use-voice";
 import { GameServerWidget } from "../../game-server-widget";
 import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
@@ -302,6 +303,7 @@ export function ChannelSidebar({
   roomPlayer,
   player,
   voice,
+  moveCallToRegion,
   servers,
   dmCall,
   quickSoundboardOpen,
@@ -370,6 +372,8 @@ export function ChannelSidebar({
   roomPlayer: PlayerState | null;
   player: { position: number; blocked: boolean; unblock: () => void; prime: () => void; };
   voice: VoiceApi;
+  /** Moves the whole call; missing without the right to change the room. */
+  moveCallToRegion?: (region: RtcRegion) => Promise<void>;
   servers: PublicServer[];
   dmCall: { channelId: string; otherUser: { id: string; displayName: string; avatar?: string; avatarUrl?: string | null; color?: string; }; status: "calling" | "connected"; startTime: number; isVideo?: boolean; seenOther?: boolean; } | null;
   quickSoundboardOpen: boolean;
@@ -959,6 +963,7 @@ export function ChannelSidebar({
       {voice.channelId && (
         <MiniVoiceBar
           voice={voice}
+          onSwitchRegion={moveCallToRegion}
           roomName={
             servers.flatMap((s) => s.channels).find((c) => c.id === voice.channelId)?.name ||
             (dmCall && dmCall.channelId === voice.channelId
@@ -1176,6 +1181,7 @@ export function ThreadPanel({
                   emojis={emojiMap}
                   linkPreviews
                   channels={activeServer?.channels}
+                  categories={activeServer?.categories}
                   roles={activeServer?.roles}
                   onChannel={openMentionedChannel}
                 />
@@ -1277,6 +1283,7 @@ export function ThreadPanel({
                         emojis={emojiMap}
                         linkPreviews
                         channels={activeServer?.channels}
+                        categories={activeServer?.categories}
                         roles={activeServer?.roles}
                         onChannel={openMentionedChannel}
                       />
@@ -1563,6 +1570,12 @@ export function MemberPanel({
                 audio={voice.screenShareAudio}
                 onAudio={voice.setScreenShareAudio}
                 onClose={() => setSidebarShareSetupOpen(false)}
+                monitor={voice.captureMonitor}
+                onMonitor={voice.setCaptureMonitor}
+                onStartCapture={(capture) => {
+                  setSidebarShareSetupOpen(false);
+                  void voice.startCaptureShare(capture);
+                }}
                 onStart={() => {
                   setSidebarShareSetupOpen(false);
                   void voice.startScreenShare(voice.screenQuality, voice.screenShareAudio, voice.screenFilm);

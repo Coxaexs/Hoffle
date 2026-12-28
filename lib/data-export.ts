@@ -130,6 +130,8 @@ export async function buildDataExport(db: D1Database, user: User, currentSession
     pollVotes: await rows("SELECT poll_id, choice FROM poll_votes WHERE user_id = ?", id),
     questions: await rows("SELECT channel_id, text, created_at, answered_at FROM qa_questions WHERE user_id = ?", id),
     eventReplies: await rows("SELECT event_id, status, updated_at FROM event_rsvps WHERE user_id = ?", id),
+    eventEnvelopes: await rows("SELECT event_id, kind, text, created_at FROM event_envelopes WHERE user_id = ?", id),
+    eventNights: await rows("SELECT event_id, arrived_at FROM event_arrivals WHERE user_id = ?", id),
     notesAboutOthers: await rows("SELECT target_id, note, updated_at FROM user_notes WHERE owner_id = ?", id),
     requests: await rows(
       "SELECT title, category, details, status, response_note, created_at, updated_at FROM user_requests WHERE user_id = ?",

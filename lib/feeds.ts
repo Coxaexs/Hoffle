@@ -17,7 +17,7 @@ import { postableChannelKindsSql } from "./channel-kinds";
 import type { StoredMessage } from "./storage";
 import { decodeEntities, imageProxyKey, isSafePublicUrl, safeFetch, signImageUrl } from "./unfurl";
 
-export const MAX_FEEDS_PER_SERVER = 10;
+export const MAX_FEEDS_PER_SERVER = 25;
 export const POLL_MS = 15 * 60_000;
 /** A failing feed backs off to this, and keeps trying. */
 const MAX_BACKOFF_MS = 6 * 60 * 60_000;
@@ -27,11 +27,11 @@ const MAX_NEW_PER_POLL = 3;
 const SEEN_CAP = 200;
 const MAX_FEED_BYTES = 1_500_000;
 const FEED_ACCEPT =
-  "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.3";
+  "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, application/json;q=0.8, text/html;q=0.5, */*;q=0.3";
 /** YouTube answers EU servers with a consent page unless this is set. */
 const YOUTUBE_CONSENT = { cookie: "SOCS=CAI; CONSENT=YES+" };
 
-export type FeedKind = "rss" | "youtube" | "reddit" | "bluesky" | "mastodon" | "github";
+export type FeedKind = "rss" | "youtube" | "reddit" | "bluesky" | "mastodon" | "github" | "curseforge";
 
 /** How each kind is dressed: the poster's emoji and the card's colour bar. */
 export const FEED_STYLE: Record<FeedKind, { avatar: string; color: number; label: string }> = {
@@ -41,6 +41,7 @@ export const FEED_STYLE: Record<FeedKind, { avatar: string; color: number; label
   bluesky: { avatar: "🦋", color: 0x0085ff, label: "Bluesky" },
   mastodon: { avatar: "🐘", color: 0x6364ff, label: "Mastodon" },
   github: { avatar: "🐙", color: 0x8b949e, label: "GitHub" },
+  curseforge: { avatar: "🔥", color: 0xf16436, label: "CurseForge" },
 };
 
 export interface FeedItem {
@@ -185,8 +186,98 @@ function firstImage(block: string, base: string): string | null {
   return img ? absolute(img[1], base) : null;
 }
 
-/** Reads RSS 2.0, RSS 1.0 (RDF) and Atom. Null when it is not a feed. */
+interface CfWidgetFile {
+  id?: number;
+  url?: string;
+  display?: string;
+  name?: string;
+  type?: string;
+  version?: string;
+  versions?: string[];
+  filesize?: number;
+  uploaded_at?: string;
+}
+
+interface CfWidgetProject {
+  id?: number;
+  title?: string;
+  summary?: string;
+  thumbnail?: string;
+  urls?: { curseforge?: string };
+  members?: Array<{ username?: string; title?: string }>;
+  files?: CfWidgetFile[];
+  download?: CfWidgetFile;
+}
+
+function formatFileSize(bytes: number | undefined): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+}
+
+/** Reads a CFWidget JSON project response as a release feed (newest file first). */
+export function parseCurseForgeFeed(jsonText: string, feedUrl: string): ParsedFeed | null {
+  let data: CfWidgetProject;
+  try {
+    data = JSON.parse(jsonText) as CfWidgetProject;
+  } catch {
+    return null;
+  }
+  if (!data || typeof data.id !== "number" || typeof data.title !== "string") return null;
+
+  const byId = new Map<number, CfWidgetFile>();
+  for (const file of Array.isArray(data.files) ? data.files : []) {
+    if (file && typeof file.id === "number") byId.set(file.id, file);
+  }
+  if (data.download && typeof data.download.id === "number" && !byId.has(data.download.id)) {
+    byId.set(data.download.id, data.download);
+  }
+  const files = [...byId.values()].sort((a, b) => {
+    const timeDiff = (Date.parse(b.uploaded_at || "") || 0) - (Date.parse(a.uploaded_at || "") || 0);
+    return timeDiff || (b.id || 0) - (a.id || 0);
+  });
+
+  const owner =
+    data.members?.find((member) => /^owner$/i.test(member.title || ""))?.username ||
+    data.members?.[0]?.username ||
+    "";
+  const siteUrl = absolute(data.urls?.curseforge || "", feedUrl);
+  const thumbnail = absolute(data.thumbnail || "", feedUrl);
+
+  const items: FeedItem[] = files.slice(0, 40).map((file) => {
+    const label = (file.display || file.name || data.title || "New release").trim().slice(0, 256);
+    const kindLabel = file.type ? `${file.type[0].toUpperCase()}${file.type.slice(1).toLowerCase()}` : "";
+    const versions = Array.isArray(file.versions) && file.versions.length
+      ? file.versions.join(" · ")
+      : file.version || "";
+    const size = formatFileSize(file.filesize);
+    const meta = [kindLabel, versions, size].filter(Boolean).join(" · ");
+    const fileNote = file.name && file.display && file.name !== file.display ? file.name : "";
+    const summary = [meta, fileNote].filter(Boolean).join("\n").slice(0, 600);
+    return {
+      id: `cf:${data.id}:${file.id}`,
+      title: label,
+      link: absolute(file.url || "", feedUrl) || siteUrl || "",
+      summary,
+      image: thumbnail,
+      author: owner.slice(0, 100),
+      publishedAt: isoDate(file.uploaded_at || ""),
+    };
+  });
+
+  return {
+    title: data.title.trim().slice(0, 100),
+    siteUrl,
+    items,
+  };
+}
+
+/** Reads RSS 2.0, RSS 1.0 (RDF), Atom and CFWidget CurseForge JSON. Null when it is not a feed. */
 export function parseFeed(xml: string, feedUrl: string): ParsedFeed | null {
+  if (xml.trimStart().startsWith("{")) {
+    return parseCurseForgeFeed(xml, feedUrl);
+  }
   const head = xml.slice(0, 4000);
   const atom = /<feed[\s>]/i.test(head);
   const rss = /<(rss|rdf:RDF)[\s>]/i.test(head) || /<channel[\s>]/i.test(head);
@@ -268,6 +359,7 @@ function kindOfHost(host: string): FeedKind {
   if (/(^|\.)reddit\.com$/.test(host)) return "reddit";
   if (host === "bsky.app") return "bluesky";
   if (host === "github.com") return "github";
+  if (host === "curseforge.com" || host === "api.cfwidget.com") return "curseforge";
   return "rss";
 }
 
@@ -315,6 +407,21 @@ export function feedUrlFor(raw: string): { url: string; kind: FeedKind } | null 
       const what = repo[3] === "/tags" ? "tags" : repo[3]?.startsWith("/commits/") ? repo[3].slice(1) : "releases";
       return { url: `https://github.com/${repo[1]}/${repo[2]}/${what}.atom`, kind: "github" };
     }
+    return null;
+  }
+  if (host === "curseforge.com") {
+    const project = path.match(/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)(?:\/.*)?$/i);
+    if (project && !["members", "search", "comments", "about"].includes(project[1].toLowerCase())) {
+      return {
+        url: `https://api.cfwidget.com/${project[1].toLowerCase()}/${project[2].toLowerCase()}/${project[3].toLowerCase()}`,
+        kind: "curseforge",
+      };
+    }
+    return null;
+  }
+  if (host === "api.cfwidget.com") {
+    const project = path.match(/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/i);
+    if (project) return { url: `https://api.cfwidget.com${path.toLowerCase()}`, kind: "curseforge" };
     return null;
   }
   if (host === "medium.com") {
@@ -536,8 +643,8 @@ export async function feedItemMessage(
       timestamp: item.publishedAt || undefined,
       footer: { text: [style.label === "Feed" ? hostOf(item.link || feed.url) : style.label, !social && item.author ? item.author : ""].filter(Boolean).join(" · ") },
     };
-    // Pictures in social posts and articles read best large; Reddit's are thumbnails.
-    if (image) embed[feed.kind === "reddit" || feed.kind === "github" ? "thumbnail" : "image"] = { url: image };
+    // Pictures in social posts and articles read best large; Reddit, GitHub and CurseForge are thumbnails.
+    if (image) embed[feed.kind === "reddit" || feed.kind === "github" || feed.kind === "curseforge" ? "thumbnail" : "image"] = { url: image };
     for (const key of Object.keys(embed)) if (embed[key] === undefined) delete embed[key];
     embeds = [embed];
   }

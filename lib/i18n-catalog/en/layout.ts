@@ -76,6 +76,7 @@ export const layout = {
   "tb.call.deafen": "Deafen",
   "tb.call.camera": "Camera",
   "tb.call.screen": "Share screen",
+  "tb.call.watch": "Watch a film",
   "tb.call.focus": "Focus / grid",
   "tb.call.activities": "Activities",
   "tb.call.more": "More",

@@ -911,6 +911,8 @@ export interface BuiltRoom {
   fog: THREE.Fog;
   exposure: number;
   update: (t: number, dt: number) => void;
+  /** After update and before the room is drawn: pictures drawn on the graphics card for the room to show (the club's ASCII wall). */
+  prerender?: (renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => void;
   /** Where I am and how I look at the room, for scenery that changes with it (the meadow cabin's roof). */
   viewer?: (x: number, z: number, view: string) => void;
   /** Where everyone is, each frame, for scenery that answers them (the apartments' doors). */

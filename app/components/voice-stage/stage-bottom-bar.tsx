@@ -1,7 +1,7 @@
 "use client";
 
 import { useModuleOn } from "@/app/lib/modules";
-import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, MessageCircleQuestionMark } from "lucide-react";
+import { AudioLines, Mic, Megaphone, Crown, SlidersHorizontal, MicOff, Headphones, Volume2, Volume1, VolumeX, Video, VideoOff, Webcam, Monitor, Map, Sparkles, Maximize2, Minimize2, PhoneOff, X, ExternalLink, LayoutGrid, Gamepad2, MoreHorizontal, Captions, Armchair, Ear, Film, MessageCircleQuestionMark } from "lucide-react";
 import { BUILTIN_BACKGROUND_IMAGES, type CustomBackgroundItem } from "../../lib/virtual-background";
 import { ScreenShareSetup } from "../screen-share-setup";
 import type { LivingRoom } from "../../hooks/use-living-room";
@@ -36,8 +36,12 @@ export function StageBottomBar({
   focused,
   setFocusedKey,
   videoTiles,
+  camerasOnly,
+  onCamerasOnly,
   activitiesOpen,
   setActivitiesOpen,
+  onWatch,
+  watchOpen,
   moreMenuOpen,
   setMoreMenuOpen,
   soundboardAllowed,
@@ -76,8 +80,14 @@ export function StageBottomBar({
   focused: VideoTile | null;
   setFocusedKey: React.Dispatch<React.SetStateAction<string | null>>;
   videoTiles: VideoTile[];
+  /** Only the people on camera are shown. */
+  camerasOnly: boolean;
+  onCamerasOnly: () => void;
   activitiesOpen: boolean;
   setActivitiesOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  /** Opens the film picker; absent when this person cannot put one on. */
+  onWatch?: () => void;
+  watchOpen: boolean;
   moreMenuOpen: boolean;
   setMoreMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
   soundboardAllowed: boolean;
@@ -104,6 +114,8 @@ export function StageBottomBar({
   const tb = useToolbar("call");
   const moved = (id: string) => (tb.hidden(id) ? " tb-moved" : "");
   const moreItem = "vctrl-more-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] transition-colors text-left";
+  // With no camera on there is nothing to narrow down to; round the table everyone is a picture.
+  const canPickCameras = viewMode !== "table" && videoTiles.some((tile) => tile.videoKind === "camera");
   const moreMenuRef = useRef<HTMLDivElement>(null);
   useDismiss(moreMenuOpen, () => setMoreMenuOpen(false), moreMenuRef);
   if (simpleUi && joined) {
@@ -116,6 +128,10 @@ export function StageBottomBar({
             onShare={() => setScreenSharePopoverOpen((open) => !open)}
             activitiesOpen={activitiesOpen}
             onActivities={() => setActivitiesOpen((open) => !open)}
+            onWatch={onWatch}
+            watchOpen={watchOpen}
+            onCamerasOnly={canPickCameras ? onCamerasOnly : undefined}
+            camerasOnly={camerasOnly}
           />
           {screenSharePopoverOpen && !voice.screenSharing && (
             <ScreenShareSetup
@@ -127,6 +143,12 @@ export function StageBottomBar({
               audio={voice.screenShareAudio ?? true}
               onAudio={(audio) => voice.setScreenShareAudio?.(audio)}
               onClose={() => setScreenSharePopoverOpen(false)}
+              monitor={voice.captureMonitor}
+              onMonitor={voice.setCaptureMonitor}
+              onStartCapture={(capture) => {
+                setScreenSharePopoverOpen(false);
+                void voice.startCaptureShare?.(capture);
+              }}
               onStart={() => {
                 setScreenSharePopoverOpen(false);
                 void voice.startScreenShare(voice.screenQuality, voice.screenShareAudio ?? true, voice.screenFilm ?? false);
@@ -536,6 +558,17 @@ export function StageBottomBar({
               {voice.screenAudioMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
             </button>
           )}
+          {voice.captureSharing && voice.hasScreenAudio && (
+            <button
+              type="button"
+              className={`vctrl-btn ml-1 ${voice.captureMonitor ? "active" : ""}`}
+              aria-pressed={Boolean(voice.captureMonitor)}
+              onClick={() => voice.setCaptureMonitor?.(!voice.captureMonitor)}
+              title={t("voice.captureSetup.monitor")}
+            >
+              <Ear size={18} />
+            </button>
+          )}
 
           {/* Screen share setup popover when starting to share */}
           {screenSharePopoverOpen && !voice.screenSharing && (
@@ -548,6 +581,12 @@ export function StageBottomBar({
               audio={voice.screenShareAudio ?? true}
               onAudio={(audio) => voice.setScreenShareAudio?.(audio)}
               onClose={() => setScreenSharePopoverOpen(false)}
+              monitor={voice.captureMonitor}
+              onMonitor={voice.setCaptureMonitor}
+              onStartCapture={(capture) => {
+                setScreenSharePopoverOpen(false);
+                void voice.startCaptureShare?.(capture);
+              }}
               onStart={() => {
                 setScreenSharePopoverOpen(false);
                 void voice.startScreenShare(voice.screenQuality, voice.screenShareAudio ?? true, voice.screenFilm ?? false);
@@ -555,6 +594,18 @@ export function StageBottomBar({
             />
           )}
         </div>
+
+        {onWatch && (
+          <button
+            type="button"
+            {...tb.item("watch", `vctrl-btn vctrl-wide-only ${watchOpen ? "active" : ""}`)}
+            onClick={onWatch}
+            aria-label={t("wp.watchFilm")}
+            title={t("wp.watchFilm")}
+          >
+            <Film size={18} />
+          </button>
+        )}
 
         <div {...tb.item("sep2", "vctrl-divider")} />
 
@@ -681,6 +732,33 @@ export function StageBottomBar({
                   <LayoutGrid size={15} className="text-[var(--lavender)]" />
                   <span>{focused ? t("voiceStage.showEveryone") : t("voiceStage.focusTheStream")}</span>
                 </button>
+              )}
+              {canPickCameras && (
+                <button
+                  type="button"
+                  className={`${moreItem} vctrl-phone-only`}
+                  aria-pressed={camerasOnly}
+                  onClick={() => {
+                    onCamerasOnly();
+                    setMoreMenuOpen(false);
+                  }}
+                >
+                  <Webcam size={15} className="text-[var(--lavender)]" />
+                  <span>{camerasOnly ? t("voiceStage.showEveryone") : t("voiceStage.camerasOnly")}</span>
+                </button>
+              )}
+              {onWatch && (
+              <button
+                type="button"
+                className={`vctrl-more-item vctrl-phone-only flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] transition-colors text-left${moved("watch")}`}
+                onClick={() => {
+                  onWatch();
+                  setMoreMenuOpen(false);
+                }}
+              >
+                <Film size={15} className="text-[var(--coral)]" />
+                <span>{t("wp.watchFilm")}</span>
+              </button>
               )}
               <button
                 type="button"

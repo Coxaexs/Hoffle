@@ -70,6 +70,8 @@ huddle/
 │   │   ├── voice-stage/          # Voice stage, tiles, soundboard drawer & bottom bar
 │   │   ├── widgets/              # Customizable toolbar & pinnable bot/music widgets
 │   │   ├── battlemap.tsx         # Shared tabletop canvas with tokens & fog
+│   │   ├── ascii/                # ASCII show: letter-made pictures for the club wall, room TVs and a full window; album scenes read
+│   │   │                         #   public/ascii-albums/ (generated, not in git; without it the ordinary scenes play)
 │   │   ├── club-scene.ts         # Beat-synced 3D nightclub venue & lighting rig
 │   │   ├── club-skins.ts         # Theme-specific 3D club skins (Winamp, Star Wars, Matrix, Blocks)
 │   │   ├── dice-overlay.tsx      # 3D Three.js + Cannon-es physics dice roller

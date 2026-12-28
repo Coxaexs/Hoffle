@@ -2,7 +2,7 @@
 
 import type { VoiceApi } from "../../../hooks/use-voice";
 import { useStableFns } from "../../../hooks/use-stable-fns";
-import { type MouseEvent } from "react";
+import { useLayoutEffect, type MouseEvent } from "react";
 import type { PlayerState } from "@/lib/protocol";
 import { type GameKind } from "@/lib/games";
 import type { PublicChannel, PublicServer } from "@/lib/servers";
@@ -27,6 +27,7 @@ import { useI18n } from "../../../lib/i18n-context";
 export function MessageList({
   messagesScrollRef,
   handleMessagesScroll,
+  rememberView,
   activeChannelInfo,
   inDmHome,
   unreadBarVisible,
@@ -127,6 +128,8 @@ export function MessageList({
 }: {
   messagesScrollRef: RefObject<HTMLDivElement | null>;
   handleMessagesScroll: () => void;
+  /** Notes the scroll position when the list leaves the screen. */
+  rememberView: () => void;
   activeChannelInfo: ChannelKindInfo;
   inDmHome: boolean;
   unreadBarVisible: boolean;
@@ -324,6 +327,8 @@ export function MessageList({
     ["roleColorFor", "prefFor"],
   );
   const { t } = useI18n();
+  // This cleanup runs while the list is still on the page, so its place can be read.
+  useLayoutEffect(() => rememberView, [rememberView]);
   return (
     <div
                 ref={messagesScrollRef}

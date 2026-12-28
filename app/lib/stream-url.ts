@@ -62,7 +62,7 @@ export const JELLYFIN_NEEDS_KEY =
 export async function jellyfinTitle(link: JellyfinLink): Promise<string | null> {
   try {
     const response = await fetch(
-      `${link.base}/Items?ids=${encodeURIComponent(link.itemId)}&api_key=${encodeURIComponent(link.apiKey)}`,
+      `${link.base}/Items?ids=${encodeURIComponent(link.itemId)}&ApiKey=${encodeURIComponent(link.apiKey)}`,
     );
     if (!response.ok) return null;
     const data = (await response.json()) as {

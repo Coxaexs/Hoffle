@@ -321,7 +321,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   {
     name: "tts",
     args: "<message>",
-    description: "Send a message read aloud to everyone in the channel (/tts off to mute)",
+    description: "Send a message read aloud to everyone in the channel (/tts off to mute). Turkish can act: [gülme], [iç çekme]",
     group: "Hoffle",
   },
   {

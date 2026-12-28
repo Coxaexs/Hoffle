@@ -1,6 +1,7 @@
 "use client";
 
 import type { PublicVoiceRegion } from "@/lib/voice-regions";
+import type { CaptureChoice } from "../../lib/capture-card";
 import type { SpeakingStore } from "../../lib/speaking-store";
 import { type BackgroundMode } from "../../lib/virtual-background";
 import { type ScreenShareQuality } from "../../hooks/use-voice";
@@ -48,6 +49,13 @@ export interface VoiceApi extends TableControls {
   screenFilm?: boolean;
   setScreenFilm?: (film: boolean) => void;
   stopScreenShare: () => void;
+  /** Shares a capture card's picture and sound in place of the screen. */
+  startCaptureShare?: (choice: CaptureChoice, quality?: ScreenShareQuality) => void | Promise<void>;
+  /** What is being shared is a capture card, not the screen. */
+  captureSharing?: boolean;
+  /** Whether you hear the capture card yourself. */
+  captureMonitor?: boolean;
+  setCaptureMonitor?: (on: boolean) => void;
   cameraOn: boolean;
   cameraBackground?: BackgroundMode;
   setCameraBackground?: (mode: BackgroundMode) => void;

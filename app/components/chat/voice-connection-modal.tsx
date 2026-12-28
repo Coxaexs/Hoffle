@@ -30,7 +30,8 @@ export interface VoiceConnectionModalProps {
   voiceRegion?: RtcRegion | null;
   /** Every voice server, for the name and the switch button. */
   voiceRegions?: PublicVoiceRegion[];
-  onSwitchRegion?: (region?: RtcRegion) => void | Promise<void>;
+  /** Moves the whole call, not just this connection. */
+  onSwitchRegion?: (region: RtcRegion) => void | Promise<void>;
 }
 
 export function VoiceConnectionModal({

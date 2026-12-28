@@ -130,11 +130,13 @@ export function captureVideoSnapshot(video: HTMLVideoElement): string | null {
 
 /**
  * Captures preview frames of your own screen share: one shortly after it
- * starts, then every SNAPSHOT_INTERVAL_MS. Returns a stop function.
+ * starts, then every SNAPSHOT_INTERVAL_MS. Returns a stop function. `titled`
+ * false leaves the title out, for a source whose name means nothing to viewers.
  */
 export function startScreenPreviewCapture(
   stream: MediaStream,
   onFrame: (image: string, title: string | null) => void,
+  titled = true,
 ): () => void {
   const video = document.createElement("video");
   video.muted = true;
@@ -144,7 +146,7 @@ export function startScreenPreviewCapture(
   const track = stream.getVideoTracks()[0];
   // Chromium labels a window share with the window's title; a whole screen is just "screen:0:0".
   const label = track?.label?.trim() ?? "";
-  const title = label && !/^(screen|window|web-contents-media-stream):/i.test(label) && !/^(screen|entire screen)\b/i.test(label)
+  const title = titled && label && !/^(screen|window|web-contents-media-stream):/i.test(label) && !/^(screen|entire screen)\b/i.test(label)
     ? label.slice(0, 80)
     : null;
   const snap = () => {

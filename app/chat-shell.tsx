@@ -1,4 +1,5 @@
 "use client";
+import { useMemo, useRef, useState } from "react";
 import { basePath } from "./lib/client";
 import { AuthGate } from "./components/auth-gate";
 import { findThemeById } from "@/lib/themes";
@@ -18,6 +19,7 @@ import { renderChatShell } from "./components/chat/shell/chat-shell-view";
 import { AiAgeGate } from "./components/ai-age-gate";
 import { TermsConsent } from "./components/terms-consent";
 import { Hoffy } from "./components/hoffy";
+import { EventCardProvider, type EventCardHost } from "./components/event-file-card";
 import { GuestBanner } from "./components/guest-banner";
 
 // The app's main screen. Its state and handlers live in a chain of hooks
@@ -37,6 +39,30 @@ export function ChatShell() {
   const {
     applyTheme, bootstrap, oauth, openSignup, ready, setBootstrap, setUser, turnstileSiteKey, user,
   } = shell;
+  // Read before the sign-in form takes the token out of the address bar. The
+  // first render is the boot screen either way, so this cannot upset hydration.
+  const [resetLink, setResetLink] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("reset"),
+  );
+  // For event cards (.ics files in chat). The ref keeps the value steady, so
+  // messages do not all render again with every change in the shell.
+  const shellRef = useRef(shell);
+  shellRef.current = shell;
+  const eventServerId = shell.inDmHome ? null : shell.activeServer?.id ?? null;
+  const eventCards = useMemo<EventCardHost>(() => {
+    const room = (channelId: string) => shellRef.current.voiceChannels.find((channel) => channel.id === channelId);
+    return {
+      serverId: eventServerId,
+      refresh: shell.eventsRefresh,
+      voiceName: (channelId) => room(channelId)?.name ?? null,
+      // Shows the room with its own Join button; nobody lands in a call from chat.
+      openRoom: (channelId) => {
+        if (!room(channelId)) return;
+        shellRef.current.setStageChannelId(channelId);
+        shellRef.current.setMobileNav(false);
+      },
+    };
+  }, [eventServerId, shell.eventsRefresh]);
   // Before anything below renders, so buttons for switched-off modules never flash.
   syncModuleSwitches(user?.disabledModules, shell.activeServer?.disabledModules);
   syncLoungeLayout(shell.activeServer?.loungeLayout);
@@ -56,7 +82,9 @@ export function ChatShell() {
     );
   }
 
-  if (!user) {
+  // A reset link has to open its form for someone signed in here too; it used
+  // to drop them straight into the app with the link unused.
+  if (!user || resetLink) {
     return (
       <main className="app-shell">
         <AuthGate
@@ -64,7 +92,15 @@ export function ChatShell() {
           openSignup={openSignup}
           turnstileSiteKey={turnstileSiteKey}
           oauth={oauth}
+          onLeaveReset={user ? () => setResetLink(false) : undefined}
           onSignedIn={(signedIn, defaultTheme) => {
+            // The app behind the form was loaded for the old session, maybe
+            // even another account: start clean.
+            if (resetLink && user) {
+              window.location.reload();
+              return;
+            }
+            setResetLink(false);
             const startTheme = defaultTheme && findThemeById(defaultTheme);
             if (startTheme) applyTheme(startTheme);
             // Whoever just claimed a fresh Hoffle goes straight to Finish setting up.
@@ -82,7 +118,7 @@ export function ChatShell() {
 
   return (
     <>
-      {renderChatShell({ ...shell, user })}
+      <EventCardProvider value={eventCards}>{renderChatShell({ ...shell, user })}</EventCardProvider>
       <TermsConsent />
       <AiAgeGate />
       <GuestBanner user={user} onSaved={setUser} />

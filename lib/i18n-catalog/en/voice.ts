@@ -37,6 +37,7 @@ export const voice = {
   "voiceStage.showGrid": "Show all participants in grid",
   "voiceStage.focusStream": "Focus active stream",
   "voiceStage.moreOptions": "More call options",
+  "voiceStage.camerasOnly": "Only cameras",
   "voiceStage.showEveryone": "Show everyone",
   "voiceStage.focusTheStream": "Focus the stream",
   "voiceStage.popout": "Pop out into floating movable preview",

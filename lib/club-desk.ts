@@ -26,11 +26,19 @@ export type ClubColour = (typeof CLUB_COLOURS)[number];
 
 /** Each fixture's pattern; "auto" lets the music's sections choose. */
 export const FLOOR_FX = ["auto", "ripple", "checker", "stems", "chase", "sparkle"] as const;
-export const WALL_FX = ["auto", "bars", "rings", "tunnel", "waves", "history"] as const;
+export const WALL_FX = ["auto", "ascii", "bars", "rings", "tunnel", "waves", "history"] as const;
+/**
+ * The ASCII wall's pictures (app/components/ascii/scenes): "auto" lets the song choose. "auto" on the wall itself
+ * is the ASCII show too, but for a theme that dresses the wall as its own.
+ */
+export const ASCII_FX = [
+  "auto", "hoffy", "dancers", "skull", "hands", "blackhole", "vinyl", "tunnel", "city", "waves", "knot", "fire", "title", "cover", "pulse", "album", "dive",
+] as const;
 export const BEAM_FX = ["auto", "sweep", "fan", "circle", "crowd", "still"] as const;
 export const LASER_FX = ["auto", "fan", "sheet", "sweep", "cross"] as const;
 export type FloorFx = (typeof FLOOR_FX)[number];
 export type WallFx = (typeof WALL_FX)[number];
+export type AsciiFx = (typeof ASCII_FX)[number];
 export type BeamFx = (typeof BEAM_FX)[number];
 export type LaserFx = (typeof LASER_FX)[number];
 
@@ -45,6 +53,8 @@ export interface ClubDesk extends Record<ClubFader, number> {
   hue: number;
   floorFx: FloorFx;
   wallFx: WallFx;
+  /** Which picture the ASCII wall keeps on. */
+  asciiFx: AsciiFx;
   beamFx: BeamFx;
   laserFx: LaserFx;
   /** Confetti and CO2 on the music's drops by themselves (the buttons always work). */
@@ -61,18 +71,18 @@ export const DEFAULT_DESK: ClubDesk = {
   scene: "auto",
   master: 0.9, beams: 0.75, move: 0.5, lasers: 0.6, strobe: 0.6, haze: 0.55, floor: 0.75, react: 0.6, colourSpeed: 0.5, mix: 0.85,
   colour: "mood", hue: 0.9,
-  floorFx: "auto", wallFx: "auto", beamFx: "auto", laserFx: "auto",
+  floorFx: "auto", wallFx: "auto", asciiFx: "auto", beamFx: "auto", laserFx: "auto",
   autoFx: true,
   notes: true,
 };
 
 /** What each scene sets; the rest stays as it was. */
 export const SCENE_DESKS: Record<Exclude<ClubScene, "custom">, Partial<ClubDesk>> = {
-  auto: { master: 0.9, beams: 0.75, move: 0.5, lasers: 0.6, strobe: 0.6, haze: 0.55, floor: 0.75, react: 0.6, colourSpeed: 0.5, mix: 0.85, floorFx: "auto", wallFx: "auto", beamFx: "auto", laserFx: "auto", autoFx: true },
-  warmup: { master: 0.6, beams: 0.45, move: 0.25, lasers: 0, strobe: 0, haze: 0.65, floor: 0.45, react: 0.4, colourSpeed: 0.25, mix: 0.4, floorFx: "ripple", wallFx: "waves", beamFx: "sweep", laserFx: "auto", autoFx: false },
-  peak: { master: 1, beams: 1, move: 0.85, lasers: 1, strobe: 1, haze: 0.75, floor: 1, react: 0.95, colourSpeed: 0.8, mix: 1, floorFx: "auto", wallFx: "auto", beamFx: "auto", laserFx: "auto", autoFx: true },
-  chill: { master: 0.55, beams: 0.4, move: 0.15, lasers: 0.25, strobe: 0, haze: 0.85, floor: 0.35, react: 0.3, colourSpeed: 0.15, mix: 0.5, floorFx: "stems", wallFx: "waves", beamFx: "still", laserFx: "sheet", autoFx: false },
-  lasers: { master: 0.8, beams: 0.25, move: 0.6, lasers: 1, strobe: 0.4, haze: 0.95, floor: 0.4, react: 0.7, colourSpeed: 0.5, mix: 0.9, floorFx: "chase", wallFx: "tunnel", beamFx: "still", laserFx: "sheet", autoFx: true },
+  auto: { master: 0.9, beams: 0.75, move: 0.5, lasers: 0.6, strobe: 0.6, haze: 0.55, floor: 0.75, react: 0.6, colourSpeed: 0.5, mix: 0.85, floorFx: "auto", wallFx: "auto", asciiFx: "auto", beamFx: "auto", laserFx: "auto", autoFx: true },
+  warmup: { master: 0.6, beams: 0.45, move: 0.25, lasers: 0, strobe: 0, haze: 0.65, floor: 0.45, react: 0.4, colourSpeed: 0.25, mix: 0.4, floorFx: "ripple", wallFx: "waves", asciiFx: "auto", beamFx: "sweep", laserFx: "auto", autoFx: false },
+  peak: { master: 1, beams: 1, move: 0.85, lasers: 1, strobe: 1, haze: 0.75, floor: 1, react: 0.95, colourSpeed: 0.8, mix: 1, floorFx: "auto", wallFx: "auto", asciiFx: "auto", beamFx: "auto", laserFx: "auto", autoFx: true },
+  chill: { master: 0.55, beams: 0.4, move: 0.15, lasers: 0.25, strobe: 0, haze: 0.85, floor: 0.35, react: 0.3, colourSpeed: 0.15, mix: 0.5, floorFx: "stems", wallFx: "waves", asciiFx: "auto", beamFx: "still", laserFx: "sheet", autoFx: false },
+  lasers: { master: 0.8, beams: 0.25, move: 0.6, lasers: 1, strobe: 0.4, haze: 0.95, floor: 0.4, react: 0.7, colourSpeed: 0.5, mix: 0.9, floorFx: "chase", wallFx: "tunnel", asciiFx: "auto", beamFx: "still", laserFx: "sheet", autoFx: true },
 };
 
 export function sceneDesk(scene: Exclude<ClubScene, "custom">, from: ClubDesk = DEFAULT_DESK): ClubDesk {
@@ -95,6 +105,7 @@ export function cleanClubDesk(raw: unknown): ClubDesk | null {
     hue: unit(value.hue, DEFAULT_DESK.hue),
     floorFx: pick(FLOOR_FX, value.floorFx, "auto"),
     wallFx: pick(WALL_FX, value.wallFx, "auto"),
+    asciiFx: pick(ASCII_FX, value.asciiFx, "auto"),
     beamFx: pick(BEAM_FX, value.beamFx, "auto"),
     laserFx: pick(LASER_FX, value.laserFx, "auto"),
     autoFx: typeof value.autoFx === "boolean" ? value.autoFx : DEFAULT_DESK.autoFx,

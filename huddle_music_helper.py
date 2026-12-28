@@ -1,7 +1,11 @@
 import asyncio
+import dataclasses
 import importlib.metadata
 import json
 import os
+import re
+import secrets
+import signal
 import sys
 import time
 import shutil
@@ -283,6 +287,503 @@ async def watch_stream(request: web.Request):
     return web.FileResponse(target)
 
 
+# ---------------------------------------------------------------------------
+# Rolling HLS chunked streaming for Watch Together
+# ---------------------------------------------------------------------------
+
+HLS_DIR = os.path.join(WATCH_DIR, "hls")
+os.makedirs(HLS_DIR, exist_ok=True)
+
+FFMPEG_BIN = shutil.which("ffmpeg") or "ffmpeg"
+HLS_SEGMENT_SECONDS = 4
+HLS_IDLE_TIMEOUT = int(os.environ.get("HLS_IDLE_TIMEOUT", "90") or 90)
+HLS_CLEANUP_TTL = int(os.environ.get("HLS_CLEANUP_TTL", "300") or 300)
+HLS_MAX_BUFFER_AHEAD = int(os.environ.get("HLS_MAX_BUFFER_AHEAD", "90") or 90)
+HLS_START_WAIT_SECONDS = float(os.environ.get("HLS_START_WAIT_SECONDS", "12") or 12)
+HLS_MAX_SESSIONS = max(1, int(os.environ.get("HLS_MAX_SESSIONS", "6") or 6))
+
+_HLS_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
+_HLS_FILE_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}\.(m3u8|ts|m4s)$")
+_HLS_SEG_INDEX_RE = re.compile(r"^seg_(\d+)\.(?:ts|m4s)$")
+
+
+@dataclasses.dataclass
+class HlsSession:
+    session_id: str
+    video_id: str
+    title: str
+    duration: float
+    url_or_query: str
+    start_at: float
+    max_bitrate_mbps: float | None
+    directory: str
+    process: asyncio.subprocess.Process | None = None
+    created_at: float = dataclasses.field(default_factory=time.time)
+    last_accessed: float = dataclasses.field(default_factory=time.time)
+    highest_segment_requested: int = -1
+    paused_by_pacing: bool = False
+    stopped: bool = False
+    stopped_at: float | None = None
+
+
+_hls_sessions: dict[str, HlsSession] = {}
+
+
+def _hls_format_selector(max_bitrate_mbps: float | None) -> str:
+    if max_bitrate_mbps and max_bitrate_mbps > 0:
+        kbps = max(500, int(max_bitrate_mbps * 1000))
+        max_h = 720 if max_bitrate_mbps <= 3.0 else 1080
+        return (
+            f"bestvideo[height<={max_h}][vcodec^=avc1][tbr<={kbps}]+bestaudio[ext=m4a]/"
+            f"best[height<={max_h}][vcodec^=avc1][tbr<={kbps}]/"
+            f"bestvideo[height<={max_h}][vcodec^=avc1]+bestaudio[ext=m4a]/"
+            f"bestvideo[height<={max_h}]+bestaudio/best[height<={max_h}]/best"
+        )
+    return (
+        "bestvideo[height<=1080][vcodec^=avc1]+bestaudio[ext=m4a]/"
+        "best[height<=1080][vcodec^=avc1]/"
+        "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/"
+        "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
+    )
+
+
+async def _resolve_hls_media(url_or_query: str, max_bitrate_mbps: float | None) -> dict:
+    url_or_query = url_or_query.strip()
+    if not url_or_query or url_or_query.startswith("-") or len(url_or_query) > 500:
+        raise ValueError("Give a YouTube link or a few words to search for.")
+
+    cookies = ["--cookies", YDL_OPTIONS["cookiefile"]] if "cookiefile" in YDL_OPTIONS else []
+    cmd = [
+        YTDLP_BIN,
+        "--no-warnings",
+        "--no-playlist",
+        "--playlist-items", "1",
+        "--default-search", "ytsearch1",
+        "-f", _hls_format_selector(max_bitrate_mbps),
+        "-j",
+        *cookies,
+        "--",
+        url_or_query,
+    ]
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, stderr = await proc.communicate()
+    if proc.returncode != 0:
+        raise ValueError(_ytdlp_error(stderr, "Could not resolve YouTube stream."))
+
+    raw_lines = [line.strip() for line in stdout.decode(errors="replace").splitlines() if line.strip()]
+    if not raw_lines:
+        raise ValueError("Could not parse YouTube video metadata.")
+    info = json.loads(raw_lines[-1])
+
+    video_id = str(info.get("id") or "").strip()
+    if not video_id or not video_id.replace("-", "").replace("_", "").isalnum():
+        raise ValueError("Invalid YouTube video information.")
+    if info.get("is_live"):
+        raise ValueError("Live streams can't be buffered for Watch Together. Try it once the stream has ended.")
+
+    title = str(info.get("title") or video_id).strip()
+    try:
+        duration = float(info.get("duration") or 0)
+    except (TypeError, ValueError):
+        duration = 0.0
+    if WATCH_MAX_SECONDS and duration > WATCH_MAX_SECONDS:
+        hours = WATCH_MAX_SECONDS / 3600
+        raise ValueError(f"That video is longer than {hours:g} hours, the most Watch Together can stream.")
+
+    requested = info.get("requested_formats") or []
+    video_url: str | None = None
+    audio_url: str | None = None
+    vcodec = ""
+    acodec = ""
+    http_headers: dict[str, str] = {}
+
+    if len(requested) >= 2:
+        video_fmt, audio_fmt = requested[0], requested[1]
+        video_url = video_fmt.get("url")
+        audio_url = audio_fmt.get("url")
+        vcodec = str(video_fmt.get("vcodec") or "").lower()
+        acodec = str(audio_fmt.get("acodec") or "").lower()
+        http_headers = dict(video_fmt.get("http_headers") or info.get("http_headers") or {})
+    else:
+        video_url = info.get("url")
+        vcodec = str(info.get("vcodec") or "").lower()
+        acodec = str(info.get("acodec") or "").lower()
+        http_headers = dict(info.get("http_headers") or {})
+
+    if not video_url:
+        raise ValueError("No playable stream URL found for this video.")
+
+    can_copy = vcodec.startswith(("avc1", "h264")) and (
+        acodec.startswith(("mp4a", "aac")) or acodec in ("", "none")
+    )
+
+    return {
+        "id": video_id,
+        "title": title,
+        "duration": duration,
+        "video_url": video_url,
+        "audio_url": audio_url,
+        "can_copy": can_copy,
+        "http_headers": http_headers,
+    }
+
+
+def _build_ffmpeg_hls_cmd(
+    media: dict,
+    out_dir: str,
+    start_at: float,
+    transcode: bool,
+) -> list[str]:
+    cmd = [FFMPEG_BIN, "-hide_banner", "-loglevel", "error", "-y"]
+
+    user_agent = media.get("http_headers", {}).get("User-Agent")
+    input_opts: list[str] = [
+        "-reconnect", "1",
+        "-reconnect_streamed", "1",
+        "-reconnect_delay_max", "5",
+    ]
+    if user_agent:
+        input_opts.extend(["-user_agent", user_agent])
+
+    if start_at > 0:
+        cmd.extend(["-ss", f"{start_at:.3f}"])
+    cmd.extend(input_opts)
+    cmd.extend(["-i", media["video_url"]])
+
+    if media.get("audio_url"):
+        if start_at > 0:
+            cmd.extend(["-ss", f"{start_at:.3f}"])
+        cmd.extend(input_opts)
+        cmd.extend(["-i", media["audio_url"]])
+        cmd.extend(["-map", "0:v:0", "-map", "1:a:0?"])
+
+    if transcode:
+        cmd.extend([
+            "-c:v", "libx264",
+            "-preset", "ultrafast",
+            "-crf", "23",
+            "-pix_fmt", "yuv420p",
+            "-g", str(HLS_SEGMENT_SECONDS * 24),
+            "-sc_threshold", "0",
+            "-c:a", "aac",
+            "-b:a", "128k",
+            "-ac", "2",
+        ])
+    else:
+        cmd.extend(["-c", "copy"])
+
+    cmd.extend([
+        "-f", "hls",
+        "-hls_time", str(HLS_SEGMENT_SECONDS),
+        "-hls_playlist_type", "event",
+        "-hls_flags", "independent_segments+append_list",
+        "-hls_segment_filename", os.path.join(out_dir, "seg_%05d.ts"),
+        os.path.join(out_dir, "index.m3u8"),
+    ])
+    return cmd
+
+
+def _count_hls_segments(directory: str) -> int:
+    try:
+        return sum(1 for name in os.listdir(directory) if _HLS_SEG_INDEX_RE.match(name))
+    except OSError:
+        return 0
+
+
+def _resume_hls_process(session: HlsSession) -> None:
+    if session.paused_by_pacing and session.process and session.process.returncode is None:
+        if hasattr(signal, "SIGCONT"):
+            try:
+                session.process.send_signal(signal.SIGCONT)
+            except ProcessLookupError:
+                pass
+        session.paused_by_pacing = False
+
+
+def _pause_hls_process(session: HlsSession) -> None:
+    if not session.paused_by_pacing and session.process and session.process.returncode is None:
+        if hasattr(signal, "SIGSTOP"):
+            try:
+                session.process.send_signal(signal.SIGSTOP)
+                session.paused_by_pacing = True
+            except ProcessLookupError:
+                pass
+
+
+async def _terminate_hls_session(session: HlsSession) -> None:
+    if session.stopped:
+        return
+    session.stopped = True
+    session.stopped_at = time.time()
+    proc = session.process
+    if proc and proc.returncode is None:
+        _resume_hls_process(session)
+        try:
+            proc.terminate()
+        except ProcessLookupError:
+            pass
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=3.0)
+        except asyncio.TimeoutError:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+
+
+async def _spawn_and_wait_hls(media: dict, out_dir: str, start_at: float, transcode: bool) -> asyncio.subprocess.Process:
+    cmd = _build_ffmpeg_hls_cmd(media, out_dir, start_at, transcode=transcode)
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    playlist_path = os.path.join(out_dir, "index.m3u8")
+    deadline = time.monotonic() + HLS_START_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        seg_count = _count_hls_segments(out_dir)
+        playlist_ready = os.path.isfile(playlist_path) and os.path.getsize(playlist_path) > 0
+        if playlist_ready and seg_count >= 2:
+            return proc
+        if proc.returncode is not None:
+            # Very short video (< 8s) may finish with 1 segment cleanly.
+            if proc.returncode == 0 and playlist_ready and seg_count >= 1:
+                return proc
+            stderr = b""
+            if proc.stderr:
+                stderr = await proc.stderr.read()
+            raise RuntimeError(stderr.decode(errors="replace").strip()[-300:] or "ffmpeg exited before HLS segments were ready.")
+        await asyncio.sleep(0.15)
+
+    # If at least 1 segment + playlist is ready by the deadline, allow playback to begin.
+    if os.path.isfile(playlist_path) and os.path.getsize(playlist_path) > 0 and _count_hls_segments(out_dir) >= 1:
+        return proc
+
+    try:
+        proc.terminate()
+    except ProcessLookupError:
+        pass
+    raise TimeoutError("Timed out waiting for HLS stream to buffer initial segments.")
+
+
+async def _evict_oldest_hls_if_needed() -> None:
+    active = [s for s in _hls_sessions.values() if not s.stopped]
+    if len(active) < HLS_MAX_SESSIONS:
+        return
+    active.sort(key=lambda s: s.last_accessed)
+    for victim in active[: len(active) - HLS_MAX_SESSIONS + 1]:
+        await _terminate_hls_session(victim)
+
+
+async def _start_hls_session(
+    url_or_query: str,
+    start_at: float = 0.0,
+    max_bitrate_mbps: float | None = None,
+) -> HlsSession:
+    media = await _resolve_hls_media(url_or_query, max_bitrate_mbps)
+    await _evict_oldest_hls_if_needed()
+
+    session_id = f"{media['id']}_{secrets.token_hex(4)}"
+    out_dir = os.path.join(HLS_DIR, session_id)
+    os.makedirs(out_dir, exist_ok=True)
+
+    use_transcode = not media["can_copy"]
+    try:
+        proc = await _spawn_and_wait_hls(media, out_dir, start_at, transcode=use_transcode)
+    except Exception:
+        if not use_transcode:
+            # Stream copy failed; clean directory and fall back to ultrafast H.264 transcode.
+            shutil.rmtree(out_dir, ignore_errors=True)
+            os.makedirs(out_dir, exist_ok=True)
+            try:
+                proc = await _spawn_and_wait_hls(media, out_dir, start_at, transcode=True)
+            except Exception:
+                shutil.rmtree(out_dir, ignore_errors=True)
+                raise
+        else:
+            shutil.rmtree(out_dir, ignore_errors=True)
+            raise
+
+    session = HlsSession(
+        session_id=session_id,
+        video_id=media["id"],
+        title=media["title"],
+        duration=media["duration"],
+        url_or_query=url_or_query,
+        start_at=start_at,
+        max_bitrate_mbps=max_bitrate_mbps,
+        directory=out_dir,
+        process=proc,
+    )
+    _hls_sessions[session_id] = session
+    return session
+
+
+async def watch_hls_start(request: web.Request):
+    try:
+        body = await request.json()
+        query = str(body.get("url") or body.get("query") or "").strip()
+        if not query or query.startswith("-") or len(query) > 500:
+            return web.json_response({"error": "Give a YouTube link or a few words to search for."}, status=400)
+
+        raw_start = body.get("startAt", 0)
+        try:
+            start_at = max(0.0, float(raw_start or 0))
+        except (TypeError, ValueError):
+            start_at = 0.0
+
+        raw_bitrate = body.get("maxBitrateMbps")
+        max_bitrate_mbps: float | None = None
+        if raw_bitrate is not None:
+            try:
+                parsed = float(raw_bitrate)
+                if parsed > 0:
+                    max_bitrate_mbps = parsed
+            except (TypeError, ValueError):
+                pass
+
+        session = await _start_hls_session(query, start_at=start_at, max_bitrate_mbps=max_bitrate_mbps)
+        return web.json_response({
+            "ok": True,
+            "id": session.video_id,
+            "sessionId": session.session_id,
+            "title": session.title,
+            "duration": session.duration,
+            "startAt": session.start_at,
+            "stream_path": f"/watch/hls/{session.session_id}/index.m3u8",
+        })
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+    except Exception as error:
+        return web.json_response({"error": str(error)}, status=500)
+
+
+async def watch_hls_seek(request: web.Request):
+    try:
+        body = await request.json()
+        old_session_id = str(body.get("sessionId") or "").strip()
+        old_session = _hls_sessions.get(old_session_id) if old_session_id else None
+
+        query = str(body.get("url") or body.get("query") or (old_session.url_or_query if old_session else "")).strip()
+        if not query or query.startswith("-") or len(query) > 500:
+            return web.json_response({"error": "Missing YouTube URL or active session."}, status=400)
+
+        try:
+            start_at = max(0.0, float(body.get("startAt") or 0))
+        except (TypeError, ValueError):
+            return web.json_response({"error": "Invalid startAt timestamp."}, status=400)
+
+        raw_bitrate = body.get("maxBitrateMbps")
+        max_bitrate_mbps = old_session.max_bitrate_mbps if old_session else None
+        if raw_bitrate is not None:
+            try:
+                parsed = float(raw_bitrate)
+                if parsed > 0:
+                    max_bitrate_mbps = parsed
+            except (TypeError, ValueError):
+                pass
+
+        if old_session:
+            await _terminate_hls_session(old_session)
+
+        session = await _start_hls_session(query, start_at=start_at, max_bitrate_mbps=max_bitrate_mbps)
+        return web.json_response({
+            "ok": True,
+            "id": session.video_id,
+            "sessionId": session.session_id,
+            "title": session.title,
+            "duration": session.duration,
+            "startAt": session.start_at,
+            "stream_path": f"/watch/hls/{session.session_id}/index.m3u8",
+        })
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+    except Exception as error:
+        return web.json_response({"error": str(error)}, status=500)
+
+
+async def watch_hls_file(request: web.Request):
+    session_id = request.match_info.get("session", "")
+    filename = request.match_info.get("file", "")
+    if not _HLS_SESSION_RE.match(session_id) or not _HLS_FILE_RE.match(filename) or ".." in filename:
+        return web.json_response({"error": "Invalid HLS path."}, status=400)
+
+    hls_root = os.path.realpath(HLS_DIR)
+    target = os.path.realpath(os.path.join(hls_root, session_id, filename))
+    if not target.startswith(hls_root + os.sep) or not os.path.isfile(target):
+        return web.json_response({"error": "HLS segment not found."}, status=404)
+
+    session = _hls_sessions.get(session_id)
+    if session:
+        session.last_accessed = time.time()
+        seg_match = _HLS_SEG_INDEX_RE.match(filename)
+        if seg_match:
+            seg_idx = int(seg_match.group(1))
+            if seg_idx > session.highest_segment_requested:
+                session.highest_segment_requested = seg_idx
+            # Resume ffmpeg if viewer caught up within half of the rolling buffer window.
+            max_ahead = max(4, HLS_MAX_BUFFER_AHEAD // HLS_SEGMENT_SECONDS)
+            buffered_ahead = _count_hls_segments(session.directory) - (session.highest_segment_requested + 1)
+            if session.paused_by_pacing and buffered_ahead <= max_ahead // 2:
+                _resume_hls_process(session)
+
+    if filename.endswith(".m3u8"):
+        headers = {
+            "Content-Type": "application/vnd.apple.mpegurl",
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+        }
+    elif filename.endswith(".m4s"):
+        headers = {
+            "Content-Type": "video/iso.segment",
+            "Cache-Control": "public, max-age=3600",
+        }
+    else:
+        headers = {
+            "Content-Type": "video/mp2t",
+            "Cache-Control": "public, max-age=3600",
+        }
+
+    return web.FileResponse(target, headers=headers)
+
+
+async def hls_janitor():
+    max_ahead = max(4, HLS_MAX_BUFFER_AHEAD // HLS_SEGMENT_SECONDS)
+    while True:
+        await asyncio.sleep(5)
+        now = time.time()
+        for session_id, session in list(_hls_sessions.items()):
+            if not session.stopped:
+                if now - session.last_accessed > HLS_IDLE_TIMEOUT:
+                    await _terminate_hls_session(session)
+                    continue
+                if session.process and session.process.returncode is None:
+                    buffered_ahead = _count_hls_segments(session.directory) - (session.highest_segment_requested + 1)
+                    if buffered_ahead >= max_ahead and not session.paused_by_pacing:
+                        _pause_hls_process(session)
+                    elif buffered_ahead <= max_ahead // 2 and session.paused_by_pacing:
+                        _resume_hls_process(session)
+            else:
+                if session.stopped_at and now - session.stopped_at > HLS_CLEANUP_TTL:
+                    shutil.rmtree(session.directory, ignore_errors=True)
+                    _hls_sessions.pop(session_id, None)
+
+
+async def start_hls_janitor(app_instance: web.Application):
+    app_instance["hls_janitor"] = asyncio.create_task(hls_janitor())
+
+
+async def cleanup_hls_on_shutdown(app_instance: web.Application):
+    janitor = app_instance.get("hls_janitor")
+    if janitor:
+        janitor.cancel()
+    for session in list(_hls_sessions.values()):
+        await _terminate_hls_session(session)
+
+
 # YouTube breaks yt-dlp's extractors every few weeks, so a helper built once
 # would quietly stop playing. Once a day (YTDLP_UPDATE_HOURS, 0 turns it off)
 # yt-dlp is upgraded with pip in the interpreter running this file. A loaded
@@ -346,12 +847,17 @@ async def start_updater(app_instance: web.Application):
 
 app = web.Application(client_max_size=1024 * 1024)
 app.on_startup.append(start_updater)
+app.on_startup.append(start_hls_janitor)
+app.on_shutdown.append(cleanup_hls_on_shutdown)
 app.router.add_get("/health", health)
 app.router.add_get("/status", status)
 app.router.add_post("/resolve", resolve)
 app.router.add_post("/watch/download", watch_download)
 app.router.add_get("/watch/stream/{id}", watch_stream)
 app.router.add_get("/watch/stream/{id}.mp4", watch_stream)
+app.router.add_post("/watch/hls/start", watch_hls_start)
+app.router.add_post("/watch/hls/seek", watch_hls_seek)
+app.router.add_get("/watch/hls/{session}/{file}", watch_hls_file)
 
 
 if __name__ == "__main__":

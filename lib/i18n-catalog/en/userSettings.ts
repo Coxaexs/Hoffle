@@ -17,6 +17,7 @@ export const userSettings = {
   "tts.female": "Female",
   "tts.male": "Male",
   "tts.noAlaniaKey": "This server has no Alania key, so Turkish uses the one on-device voice.",
+  "tts.tagsHint": "In Turkish the voice can act: put [laugh], [sigh] or [gasp] anywhere in the text (or [gülme], [iç çekme], [şaşırma]).",
   "tts.tempo": "Tempo",
   "tts.pitch": "Pitch",
   "tts.slower": "slower",

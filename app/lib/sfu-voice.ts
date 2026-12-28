@@ -1,6 +1,7 @@
 "use client";
 
 import type { ScreenShareQuality } from "../hooks/use-voice";
+import { DEFAULT_MAX_BITRATE_BPS } from "@/lib/voice-regions";
 import { whisperPermissions } from "@/lib/whisper";
 import {
   CriticalTimers,
@@ -94,10 +95,19 @@ const SCREEN_FPS_FACTOR: Record<number, number> = { 15: 0.6, 24: 0.85, 30: 1, 60
  * Upload ceilings for a screen share. The sender pays for the top layer plus a
  * small one; the server hands the small one to anyone whose link cannot take
  * the full picture, so one slow viewer no longer drags the sharer down.
+ *
+ * When `maxBitrateCapBps` is given (e.g. 4.5 Mbps for 50+ viewers) or omitted
+ * (defaults to 5 Mbps), `maxBitrate` is clamped cleanly to stay in the 4–5 Mbps
+ * sweet spot while preserving simulcast.
  */
-export function screenEncoding(quality: ScreenShareQuality, film: boolean) {
+export function screenEncoding(quality: ScreenShareQuality, film: boolean, maxBitrateCapBps?: number) {
   const [height, fps] = quality.split("p").map(Number);
-  const maxBitrate = Math.round(SCREEN_BITRATE_30FPS[height] * SCREEN_FPS_FACTOR[fps]);
+  const rawBitrate = Math.round(SCREEN_BITRATE_30FPS[height] * SCREEN_FPS_FACTOR[fps]);
+  const cap =
+    typeof maxBitrateCapBps === "number" && Number.isFinite(maxBitrateCapBps) && maxBitrateCapBps > 0
+      ? maxBitrateCapBps
+      : DEFAULT_MAX_BITRATE_BPS;
+  const maxBitrate = Math.min(rawBitrate, cap);
   const [lowWidth, lowHeight, lowBitrate] =
     height >= 1080 ? [1280, 720, 1_000_000] : height >= 900 ? [960, 540, 700_000] : height >= 720 ? [640, 360, 400_000] : [640, 360, 300_000];
   // Film keeps the frame rate on the small layer too: a slow viewer gets a
@@ -192,7 +202,7 @@ export class SfuVoice {
   async publish(
     track: MediaStreamTrack,
     kind: SfuPublishKind,
-    options: { bitrate?: number; red?: boolean; screen?: ScreenShareQuality; film?: boolean } = {},
+    options: { bitrate?: number; red?: boolean; screen?: ScreenShareQuality; film?: boolean; maxBitrateCapBps?: number } = {},
   ): Promise<void> {
     const enabled = track.enabled;
     let publish: TrackPublishOptions;
@@ -232,7 +242,7 @@ export class SfuVoice {
         audioPreset: { maxBitrate: options.bitrate ?? 128_000 },
       };
     } else if (kind === "screen") {
-      const profile = screenEncoding(options.screen ?? "1080p30", options.film ?? false);
+      const profile = screenEncoding(options.screen ?? "1080p30", options.film ?? false, options.maxBitrateCapBps);
       publish = {
         source: Track.Source.ScreenShare,
         screenShareEncoding: { maxBitrate: profile.maxBitrate, maxFramerate: profile.maxFramerate },

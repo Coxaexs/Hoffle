@@ -101,7 +101,7 @@ describe("Jellyfin playback", () => {
     expect(url.searchParams.get("VideoCodec")).toBe("h264");
     expect(url.searchParams.get("AudioCodec")).toBe("aac");
     expect(url.searchParams.get("PlaySessionId")).toBe("s1");
-    expect(url.searchParams.get("api_key")).toBe(KEY);
+    expect(url.searchParams.get("ApiKey")).toBe(KEY);
   });
 
   it("streams the file itself when it can play directly", () => {

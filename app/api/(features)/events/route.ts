@@ -1,5 +1,5 @@
 import { currentUser, unauthorized } from "@/lib/auth";
-import { listEvents, parseEventInput } from "@/lib/events";
+import { importedEventId, listEvents, parseEventInput } from "@/lib/events";
 import { publishEventsChanged, publishStructureChange } from "@/lib/hub-client";
 import { ensureSchema } from "@/lib/schema";
 import { isServerMember } from "@/lib/servers";
@@ -22,7 +22,10 @@ export async function GET(request: Request) {
   return Response.json({ events: await listEvents(db, serverId, user.id) });
 }
 
-/** Schedule an event. Any member can; you are marked as going. */
+/**
+ * Schedule an event. Any member can; you are marked as going. With `uid` (an
+ * .ics from outside, answered in chat) an event already added is left as it is.
+ */
 export async function POST(request: Request) {
   const db = bindings().DB;
   if (!db) {
@@ -48,12 +51,13 @@ export async function POST(request: Request) {
     if (!channel) return Response.json({ error: "That channel is not in this server." }, { status: 400 });
   }
 
-  const id = crypto.randomUUID();
+  const uid = typeof body.uid === "string" ? body.uid.slice(0, 500) : "";
+  const id = uid ? await importedEventId(serverId, uid) : crypto.randomUUID();
   const now = new Date().toISOString();
   await db.batch([
     db
       .prepare(
-        `INSERT INTO server_events
+        `INSERT OR IGNORE INTO server_events
            (id, server_id, channel_id, title, description, starts_at, ends_at, created_by, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
@@ -70,7 +74,7 @@ export async function POST(request: Request) {
       ),
     db
       .prepare(
-        "INSERT INTO event_rsvps (event_id, user_id, status, updated_at) VALUES (?, ?, 'going', ?)",
+        "INSERT OR IGNORE INTO event_rsvps (event_id, user_id, status, updated_at) VALUES (?, ?, 'going', ?)",
       )
       .bind(id, user.id, now),
   ]);

@@ -48,7 +48,7 @@ export function renderChatMain(v: ShellRenderState) {
     handleMessageTouchEnd, handleMessageTouchMove, handleMessageTouchStart, handleMessagesScroll,
     handleOpenReactionPicker, handleOpenReactionViewer, handleUnblockUser, hasOlder, hasUnmounted, mountedMessages, showCustomPrompt,
     hiddenServerEmojiIds, hideServerEmoji, hub, inDmHome, incomingDmCall, isDmBlocked, isSelfDm,
-    joinServerDirect, jumpToFirstUnread, jumpToLatest, jumpToMessage, leaveGroupDm, livingRoom,
+    joinServerDirect, jumpToFirstUnread, jumpToLatest, jumpToMessage, leaveGroupDm, livingRoom, watchParty,
     loadEmojis, loadOlder, loadSaved, longPressTriggeredRef, membersById, membersOpen,
     mentionActive, mentionInbox, mentionMatches, mentionsOpen, mentionsTab, messageEndRef,
     messageFont, messages, messagesScrollRef, mobileActionsMoreId, mobileComposerMenuOpen,
@@ -226,6 +226,7 @@ export function renderChatMain(v: ShellRenderState) {
       setMembersOpen={setMembersOpen}
       voiceChatOpen={voiceChatOpen}
       setVoiceChatOpen={setVoiceChatOpen}
+      stageChatUnread={stageChannel ? v.unread[stageChannel.id] : undefined}
       onlineFaces={onlineMembers}
       onInvite={canCreateServerInvites ? () => setInviteDialog({ channelId: activeChannelId }) : null}
       tabletopDock={tabletopDockNode}
@@ -241,6 +242,7 @@ export function renderChatMain(v: ShellRenderState) {
               voice={voice}
               captions={voice.channelId === stageChannel.id ? captions : undefined}
               livingRoom={voice.channelId === stageChannel.id ? livingRoom : undefined}
+              party={voice.channelId === stageChannel.id ? watchParty : undefined}
               nowPlaying={voice.channelId === stageChannel.id ? roomPlayer : null}
               joined={voice.channelId === stageChannel.id}
               onJoin={() => void openVoiceChannel(stageChannel)}
@@ -261,6 +263,7 @@ export function renderChatMain(v: ShellRenderState) {
               focusRequest={stageFocusRequest?.channelId === stageChannel.id ? stageFocusRequest : null}
               onFocusRequestDone={() => setStageFocusRequest(null)}
               tabletopDock={tabletopDockNode}
+              subscribeVoiceChat={subscribeVoiceChat}
               serverId={stageChannel.serverId}
               canManageSounds={canManageChannels}
               canProject={canManageChannels}
@@ -506,6 +509,7 @@ export function renderChatMain(v: ShellRenderState) {
       onOpenChannels={() => setMobileNav(true)}
       messagesScrollRef={messagesScrollRef}
       handleMessagesScroll={handleMessagesScroll}
+      rememberView={v.rememberView}
       activeChannelInfo={activeChannelInfo}
       inDmHome={inDmHome}
       unreadBarVisible={unreadBarVisible}

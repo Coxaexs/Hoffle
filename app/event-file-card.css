@@ -1,0 +1,124 @@
+/* An .ics file in chat, shown as the event it holds (app/components/event-file-card.tsx). */
+.event-file-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  width: min(430px, 100%);
+  margin-top: 8px;
+  padding: 14px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+/* Not the whole card: a ticket stub in it should look its best. */
+.event-file-card.ended .event-file-date,
+.event-file-card.ended .event-file-description {
+  opacity: 0.65;
+}
+.event-file-date {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  width: 54px;
+  height: 66px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--lavender) 18%, transparent);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.event-file-date b {
+  font-size: 23px;
+  line-height: 1.1;
+}
+.event-file-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.event-file-card .event-file-body .event-file-when {
+  color: var(--lavender);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.event-file-card .event-file-body .event-file-when.open {
+  color: var(--mint);
+}
+.event-file-card .event-file-body h4 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.event-file-body .event-file-place {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.event-file-body .event-file-description {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.event-file-people {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+.event-file-people .maybe {
+  opacity: 0.55;
+}
+.event-file-people small,
+.event-file-body .event-file-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.event-file-people small {
+  margin-left: 4px;
+}
+.event-file-body .event-file-note {
+  margin-top: 8px;
+}
+.event-file-body .event-file-error {
+  margin-top: 8px;
+  color: var(--coral);
+  font-size: 12.5px;
+}
+.event-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.event-file-calendar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.event-file-calendar:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+/* The envelopes get the card's full width, also on a phone. */
+.event-file-card > .event-night,
+.event-file-card > .night-ticket {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin-top: 0;
+}

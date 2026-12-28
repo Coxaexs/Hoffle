@@ -58,6 +58,13 @@ export const NO_H264 = "This browser cannot play H.264 video, so it cannot show 
 const BLANK_SECONDS = 6;
 
 /**
+ * How long hls.js waits for a playlist or a piece of film. Its own limit is 10
+ * seconds, after which it asks again from scratch: a busy home server that
+ * needs 20 to start a conversion then never gets to finish one.
+ */
+const PATIENCE = { maxTimeToFirstByteMs: 55_000, maxLoadTimeMs: 120_000 };
+
+/**
  * Whether to hand HLS to the browser itself. Only Apple's player earns that:
  * Chromium browsers now say they can too, but theirs loads slowly and cannot
  * step down to a lower quality, so hls.js plays there (Edge, Opera, the
@@ -66,6 +73,8 @@ const BLANK_SECONDS = 6;
 export function playsHlsItself(video: Pick<HTMLVideoElement, "canPlayType">): boolean {
   return Boolean(video.canPlayType("application/vnd.apple.mpegurl")) && !/(Chrome|Chromium|Firefox)\//.test(navigator.userAgent);
 }
+
+const patient = <T extends { default: object }>(policy: T): T => ({ ...policy, default: { ...policy.default, ...PATIENCE } });
 
 /** Frames decoded so far, or null where the browser cannot say (or its count is not to be trusted). */
 function framesDecoded(video: HTMLVideoElement): number | null {
@@ -153,7 +162,8 @@ function deviceId(): string {
 /** Jellyfin's HLS conversion of an item: H.264 + AAC stereo, up to 1080p. */
 export function jellyfinHlsUrl(link: JellyfinLink, mediaSourceId: string, session: { playSessionId: string; deviceId: string }): string {
   const params = new URLSearchParams({
-    api_key: link.apiKey,
+    // Not `api_key`: Jellyfin refuses that once legacy authorization is off.
+    ApiKey: link.apiKey,
     MediaSourceId: mediaSourceId,
     PlaySessionId: session.playSessionId,
     DeviceId: session.deviceId,
@@ -171,7 +181,7 @@ export function jellyfinHlsUrl(link: JellyfinLink, mediaSourceId: string, sessio
 
 /** The file itself, with seeking, for a browser that can play it. */
 export function jellyfinDirectUrl(link: JellyfinLink, mediaSourceId: string): string {
-  const params = new URLSearchParams({ static: "true", MediaSourceId: mediaSourceId, api_key: link.apiKey });
+  const params = new URLSearchParams({ static: "true", MediaSourceId: mediaSourceId, ApiKey: link.apiKey });
   return `${link.base}/Videos/${link.itemId}/stream?${params}`;
 }
 
@@ -193,7 +203,7 @@ export function jellyfinSource(link: JellyfinLink): Promise<MediaSourceInfo | "r
 async function fetchJellyfinSource(link: JellyfinLink): Promise<MediaSourceInfo | "refused" | null> {
   try {
     const response = await fetch(
-      `${link.base}/Items/${link.itemId}/PlaybackInfo?api_key=${encodeURIComponent(link.apiKey)}`,
+      `${link.base}/Items/${link.itemId}/PlaybackInfo?ApiKey=${encodeURIComponent(link.apiKey)}`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
     );
     if (response.status === 401 || response.status === 403) return "refused";
@@ -212,6 +222,17 @@ export function sharedConversionUrl(link: JellyfinLink, mediaSourceId: string, s
   return `${basePath}/api/watch/jellyfin/${link.itemId}/${session}/${quality}/master.m3u8?${params}`;
 }
 
+/** Whether a URL points to an HLS playlist (.m3u8), e.g. `/hangout/api/youtube/hls/<session>/index.m3u8`. */
+export function isHlsPlaylistUrl(url: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url, "http://localhost");
+    return /\.m3u8$/i.test(parsed.pathname);
+  } catch {
+    return /\.m3u8(?:[?#]|$)/i.test(url);
+  }
+}
+
 /**
  * Starts `url` playing in `video` and returns a function that stops it. Safe
  * to call again with a new link after that.
@@ -220,9 +241,10 @@ export function sharedConversionUrl(link: JellyfinLink, mediaSourceId: string, s
  * room chose "original" and this browser says it can play it), the room's
  * shared conversion, and a conversion of this viewer's own as a last resort;
  * each HLS step is tried natively where that is trusted and then through
- * hls.js. A step that errors, plays sound with no picture, or plays without
- * ever decoding a frame (a codec the browser only half supports) moves on to
- * the next.
+ * hls.js. Direct HLS playlists (such as rolling YouTube HLS streams) also play
+ * through native Safari HLS or hls.js. A step that errors, plays sound with no
+ * picture, or plays without ever decoding a frame (a codec the browser only
+ * half supports) moves on to the next.
  */
 export function attachWatchSource(video: HTMLVideoElement, url: string, options: WatchSourceOptions = {}): () => void {
   let stopped = false;
@@ -255,31 +277,7 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
     video.removeEventListener("loadeddata", onLoaded);
   };
 
-  const link = jellyfinLink(url);
-  if (!link || link.needsKey) {
-    let retried = false;
-    onFail = () => {
-      if (options.retryWithoutCors && !retried && video.crossOrigin) {
-        // Asking for CORS lets a frame be read; a site that does not allow it still plays when asked plainly.
-        retried = true;
-        video.removeAttribute("crossorigin");
-        video.src = url;
-        return;
-      }
-      options.onProblem?.(UNPLAYABLE);
-    };
-    video.src = url;
-    return () => {
-      stopped = true;
-      unlisten();
-      video.removeAttribute("src");
-      video.load();
-    };
-  }
-
   let hls: { destroy(): void } | null = null;
-  /** A conversion of this viewer's own, stopped when they stop watching. */
-  let ownSession: { playSessionId: string; deviceId: string } | null = null;
   /** Start where the room is rather than at the beginning (hls.js does this itself). */
   const seekOnLoad = () => {
     const at = options.startAt ?? 0;
@@ -314,10 +312,15 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
       const player = new Hls({
         startPosition: options.startAt && options.startAt > 1 ? options.startAt : -1,
         maxBufferLength: 30,
+        manifestLoadPolicy: patient(Hls.DefaultConfig.manifestLoadPolicy),
+        playlistLoadPolicy: patient(Hls.DefaultConfig.playlistLoadPolicy),
+        fragLoadPolicy: patient(Hls.DefaultConfig.fragLoadPolicy),
       });
       // Start on the room's conversion; a lower one only starts if this viewer needs it.
       player.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
-        player.startLevel = data.levels.length - 1;
+        if (data.levels.length > 0) {
+          player.startLevel = data.levels.length - 1;
+        }
       });
       let recoveries = 0;
       player.on(Hls.Events.ERROR, (_event, data) => {
@@ -327,6 +330,7 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
         const refused = code >= 400 && code < 500;
         if (!refused && recoveries++ < 3) {
           if (data.type === Hls.ErrorTypes.MEDIA_ERROR) player.recoverMediaError();
+          else if (data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR || data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT) player.loadSource(ladderUrl);
           else player.startLoad();
           return;
         }
@@ -346,6 +350,40 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
     }
     void viaHlsJs();
   };
+
+  const link = jellyfinLink(url);
+  if (!link || link.needsKey) {
+    if (isHlsPlaylistUrl(url)) {
+      playHls(url, () => options.onProblem?.(canPlayH264() ? UNPLAYABLE : NO_H264));
+      return () => {
+        stopped = true;
+        unlisten();
+        reset();
+      };
+    }
+
+    let retried = false;
+    onFail = () => {
+      if (options.retryWithoutCors && !retried && video.crossOrigin) {
+        // Asking for CORS lets a frame be read; a site that does not allow it still plays when asked plainly.
+        retried = true;
+        video.removeAttribute("crossorigin");
+        video.src = url;
+        return;
+      }
+      options.onProblem?.(UNPLAYABLE);
+    };
+    video.src = url;
+    return () => {
+      stopped = true;
+      unlisten();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }
+
+  /** A conversion of this viewer's own, stopped when they stop watching. */
+  let ownSession: { playSessionId: string; deviceId: string } | null = null;
 
   const ownConversion = (mediaSourceId: string) => {
     ownSession ??= { playSessionId: randomId(), deviceId: deviceId() };
@@ -392,7 +430,7 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
     if (ownSession) {
       // Frees this viewer's own conversion rather than waiting for it to time out.
       // The shared one is the hub's to stop (when the film changes or the party ends).
-      const params = new URLSearchParams({ DeviceId: ownSession.deviceId, PlaySessionId: ownSession.playSessionId, api_key: link.apiKey });
+      const params = new URLSearchParams({ DeviceId: ownSession.deviceId, PlaySessionId: ownSession.playSessionId, ApiKey: link.apiKey });
       void fetch(`${link.base}/Videos/ActiveEncodings?${params}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
     }
   };

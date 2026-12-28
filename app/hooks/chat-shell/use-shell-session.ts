@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { msnPictureFile, type MsnPicture } from "../../lib/msn-pictures";
 import type { PublicChannel, PublicRole, PublicServer } from "@/lib/servers";
 import { channelKindInfo } from "@/lib/channel-kinds";
-import { ALL_PERMISSIONS, hasPermission, Permission, canAccessServerSettings } from "@/lib/permissions";
+import { hasPermission, memberPermissions, Permission, canAccessServerSettings } from "@/lib/permissions";
 import { memberFromPublicUser, type Member, type PublicUser } from "@/lib/users";
 import { activeUntil } from "@/lib/timeouts";
 import { eventWhen, useServerEvents } from "../../components/events-panel";
@@ -31,7 +31,7 @@ import {
 /** ChatShell, part 2 of 9. The signed-in session: loading servers, members, friends, prefs and unread counts; message and invite links; permissions and the active server/channel/DM. */
 export function useShellSession(s: ReturnType<typeof useShellState>) {
   const {
-    activeChannelId, activeServerId, activeServerRef, blockedUserIds, channelDraftsRef, dms,
+    activeChannelId, activeChannelRef, activeServerId, activeServerRef, blockedUserIds, channelDraftsRef, dms,
     draftRef, emojis, eventsRefresh, fetchingInvitesRef, inDmHome, initialChannelScrollRef,
     loadSaved, members, messages, prevChannelForDraftRef, rawUnreadRef, resolvedInvites, servers,
     setActiveChannelId, setActiveServerId, setBlockedUserIds, setBootstrap, setBotCommands,
@@ -39,8 +39,8 @@ export function useShellSession(s: ReturnType<typeof useShellState>) {
     setIncomingFriendUserIds, setMembers, setNotice, setOpenSignup, setOutgoingFriendUserIds,
     setPendingFiles, setPendingFriendCount, setProfileCardTarget, setReady, setReplyTarget,
     setResolvedInvites, setServerFolders, setServers, setTurnstileSiteKey, setOauth, setUnread, setUser,
-    setUserMenu, setVoicePrefs, showCustomConfirm, threadMessages, threadRoot, unread, unreadRef,
-    user,
+    setUserMenu, setVoicePrefs, showCustomConfirm, stageChannelId, stageChannelIdRef, threadMessages,
+    threadRoot, unread, unreadRef, user, voiceChatOpen,
   } = s;
 
   // ------------------------------------------------------------- session
@@ -233,8 +233,21 @@ export function useShellSession(s: ReturnType<typeof useShellState>) {
   const loadUnread = useCallback(async () => {
     const data = await apiFetch<{
       channels: Record<string, { unread: boolean; count: number; mentions: number }>;
-    }>("/api/channels/reads").catch(() => ({ channels: {} }));
-    setUnread(data.channels || {});
+    }>("/api/channels/reads").catch(() => ({
+      channels: {} as Record<string, { unread: boolean; count: number; mentions: number }>,
+    }));
+    const channels: Record<string, { unread: boolean; count: number; mentions: number }> = {
+      ...(data.channels || {}),
+    };
+    const viewingChannelId = !stageChannelIdRef.current ? activeChannelRef.current : null;
+    if (viewingChannelId && channels[viewingChannelId]) {
+      delete channels[viewingChannelId];
+      void apiFetch("/api/channels/reads", {
+        method: "POST",
+        body: JSON.stringify({ channelId: viewingChannelId }),
+      }).catch(() => undefined);
+    }
+    setUnread(channels);
   }, []);
 
   /** Clears every unread channel in a server with one request. */
@@ -525,15 +538,21 @@ export function useShellSession(s: ReturnType<typeof useShellState>) {
     if (threadRoot?.channelId && threadRoot.channelId !== activeChannelId) s.setThreadRoot(null);
   }, [activeChannelId, threadRoot?.channelId]);
 
-  // Opening a channel marks it read.
+  // Opening (or returning to) a text channel marks it read.
   useEffect(() => {
-    if (!activeChannelId) return;
+    if (!activeChannelId || stageChannelId) return;
     initialChannelScrollRef.current = {
       channelId: activeChannelId,
       unreadCount: unreadRef.current[activeChannelId]?.count || 0,
     };
     markChannelRead(activeChannelId);
-  }, [activeChannelId, markChannelRead]);
+  }, [activeChannelId, stageChannelId, markChannelRead]);
+
+  // Opening a voice room's side chat marks that voice channel's chat read.
+  useEffect(() => {
+    if (!voiceChatOpen || !stageChannelId) return;
+    markChannelRead(stageChannelId);
+  }, [voiceChatOpen, stageChannelId, markChannelRead]);
 
   // Switching channels isolates draft messages, cancels pending attachments and replies
   useEffect(() => {
@@ -678,16 +697,7 @@ export function useShellSession(s: ReturnType<typeof useShellState>) {
    */
   const myPermissions = useMemo(() => {
     if (!user || !activeServer) return 0;
-    if (user.isAdmin || activeServer.ownerId === user.id) return ALL_PERMISSIONS;
-    const myRoleIds = new Set(
-      membersById.get(user.id)?.roleIds?.[activeServer.id] || [],
-    );
-    let mask = activeServer.everyonePermissions || 0;
-    for (const role of activeServer.roles) {
-      if (myRoleIds.has(role.id)) mask |= role.permissions;
-    }
-    if (mask & Permission.ADMINISTRATOR) return ALL_PERMISSIONS;
-    return mask;
+    return memberPermissions(user, activeServer, membersById.get(user.id)?.roleIds?.[activeServer.id]);
   }, [user, activeServer, membersById]);
 
   const [serverDndSettings, setServerDndSettings] = useState<{ serverId: string; gmRoleId: string | null; isDm: boolean } | null>(null);

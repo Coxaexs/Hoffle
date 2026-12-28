@@ -13,6 +13,11 @@ export const offeredScreens = new Set<string>();
 export const awaitingScreens = new Set<string>();
 /** Rooms whose watch party this tab chose to watch (by tile key). */
 export const tunedWatch = new Set<string>();
+/** One tile per room, not per film: the queue moving on keeps you tuned in and focused. */
+export const watchTileKey = (roomId: string) => `watch:${roomId}`;
+
+/** Asks an open living room to show its film panel (the call bar's button). */
+export const OPEN_WATCH_PANEL = "huddle:open-watch-panel";
 
 const listeners = new Set<() => void>();
 let version = 0;

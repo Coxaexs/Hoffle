@@ -27,7 +27,7 @@ import { WelcomeGate } from "../../server-welcome";
 import { OnboardingDirectoryDialog } from "../../onboarding-directory-dialog";
 import { getActiveThemeId } from "@/lib/themes";
 import { GroupDmContextMenu } from "../group-dm-context-menu";
-import { ImageLightbox, ProfileCardLayer, IncomingDmCall, MarkdownGuideModal, ReactionPickerLayer, ReactionViewerLayer, FloatingStreamPreview } from "./overlays";
+import { ImageLightbox, ProfileCardLayer, IncomingDmCall, MarkdownGuideModal, ReactionPickerLayer, ReactionViewerLayer, FloatingFilm, FloatingStreamPreview } from "./overlays";
 import { UserMenuLayer, RailMenuLayer, FolderMenuLayer, ChannelMenuLayer } from "./menus";
 import { StreamPreviewPopover } from "../stream-preview-popover";
 import type { ShellRenderState } from "./chat-shell-renderers";
@@ -63,7 +63,7 @@ export function renderChatOverlays(v: ShellRenderState) {
     groupDialog, groupDmMenu, inviteDialog, setInviteDialog, setDms, handleAcceptFriend, handleAddFriend, handleBlockUser,
     handleForwardMessage, handleRemoveFriend, handleShareThemeToChat, handleUnblockUser, hub,
     inDmHome, incomingDmCall, incomingFriendUserIds, leaveGroupDm, leaveServer, lightbox,
-    livingRoom, loadMembers, loadServers, markAllRead, markServerRead, markWelcomeChecked, markdownModalOpen,
+    livingRoom, watchParty, loadMembers, loadServers, markAllRead, markServerRead, markWelcomeChecked, markdownModalOpen,
     members, membersById, messages, moderateMember, moveMember, disconnectMember, msnContacts, msnTheme,
     musicBotActions, myPermissions, openDm, openProfile, openVoiceChannel, openVoiceInvite, outgoingFriendUserIds,
     pdfViewer, pipDismissed, placeContact, pollDialogOpen, prefFor, presenceOf, profileCardTarget,
@@ -284,6 +284,7 @@ export function renderChatOverlays(v: ShellRenderState) {
             setEventsOpen(false);
             if (channel) openVoiceChannel(channel);
           }}
+          onShare={activeChannelId ? sendFileCopy : undefined}
           onClose={() => setEventsOpen(false)}
           onRequestConfirm={showCustomConfirm}
         />
@@ -333,6 +334,8 @@ export function renderChatOverlays(v: ShellRenderState) {
         deleteChannel={deleteChannel}
         canCreateInvites={canCreateServerInvites}
         inviteToChannel={(channel) => setInviteDialog({ channelId: channel.id })}
+        markChannelRead={v.markChannelRead}
+        hasUnread={Boolean(channelMenu && unread[channelMenu.channel.id]?.unread)}
       />
 
       <ImageLightbox lightbox={lightbox} setLightbox={setLightbox} />
@@ -788,6 +791,22 @@ export function renderChatOverlays(v: ShellRenderState) {
         setActiveServerId={setActiveServerId}
         setStageChannelId={setStageChannelId}
         setPipDismissed={setPipDismissed}
+      />
+
+      {/* The film you are watching, while you are in another channel */}
+      <FloatingFilm
+        party={watchParty}
+        stageChannelId={stageChannelId}
+        voice={voice}
+        servers={servers}
+        voiceParticipants={voiceParticipants}
+        viewers={voice.channelId ? hub.watching[voice.channelId]?.viewers : undefined}
+        streamPreferenceFor={streamPreferenceFor}
+        setStreamVolume={setStreamVolume}
+        toggleStreamMute={toggleStreamMute}
+        activeServerId={activeServerId}
+        setActiveServerId={setActiveServerId}
+        setStageChannelId={setStageChannelId}
       />
 
       {/* "Streaming Now" card for a streaming member or a room's watch party. */}

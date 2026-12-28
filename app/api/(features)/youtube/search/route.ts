@@ -67,6 +67,75 @@ async function fetchFromInvidious(query: string): Promise<YouTubeVideo[]> {
   return [];
 }
 
+async function fetchFromYouTubeHtml(query: string): Promise<YouTubeVideo[]> {
+  try {
+    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const marker = "var ytInitialData = ";
+    const start = html.indexOf(marker);
+    if (start < 0) return [];
+    const jsonStart = start + marker.length;
+    const end = html.indexOf(";</script>", jsonStart);
+    if (end < 0) return [];
+    const data = JSON.parse(html.slice(jsonStart, end)) as {
+      contents?: {
+        twoColumnSearchResultsRenderer?: {
+          primaryContents?: {
+            sectionListRenderer?: {
+              contents?: Array<{
+                itemSectionRenderer?: {
+                  contents?: Array<{ videoRenderer?: Record<string, unknown> }>;
+                };
+              }>;
+            };
+          };
+        };
+      };
+    };
+    const sections = data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents ?? [];
+    const videos: YouTubeVideo[] = [];
+    for (const section of sections) {
+      const items = section.itemSectionRenderer?.contents ?? [];
+      for (const item of items) {
+        const vr = item.videoRenderer as {
+          videoId?: string;
+          title?: { runs?: Array<{ text?: string }>; simpleText?: string };
+          ownerText?: { runs?: Array<{ text?: string }> };
+          longBylineText?: { runs?: Array<{ text?: string }> };
+          lengthText?: { simpleText?: string };
+          thumbnail?: { thumbnails?: Array<{ url?: string }> };
+        } | undefined;
+        if (!vr?.videoId) continue;
+        const title = vr.title?.runs?.map((r) => r.text ?? "").join("") || vr.title?.simpleText || "";
+        if (!title) continue;
+        const channelTitle =
+          vr.ownerText?.runs?.[0]?.text ||
+          vr.longBylineText?.runs?.[0]?.text ||
+          "YouTube";
+        const duration = vr.lengthText?.simpleText || "LIVE";
+        const thumbs = vr.thumbnail?.thumbnails;
+        const thumbnail =
+          thumbs?.[thumbs.length - 1]?.url ||
+          `https://i.ytimg.com/vi/${vr.videoId}/hqdefault.jpg`;
+        videos.push({ id: vr.videoId, title, thumbnail, channelTitle, duration });
+        if (videos.length >= 15) return videos;
+      }
+    }
+    return videos;
+  } catch (e) {
+    console.warn("Direct YouTube HTML search failed:", e);
+    return [];
+  }
+}
+
 export async function GET(request: Request) {
   const user = await currentUser(request);
   if (!user) return unauthorized();
@@ -76,7 +145,10 @@ export async function GET(request: Request) {
   if (!query) return Response.json({ videos: [] });
 
   try {
-    const videos = await fetchFromInvidious(query);
+    let videos = await fetchFromYouTubeHtml(query);
+    if (videos.length === 0) {
+      videos = await fetchFromInvidious(query);
+    }
     return Response.json({ videos });
   } catch (error) {
     console.error("YouTube search error:", error);

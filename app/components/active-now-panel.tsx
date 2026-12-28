@@ -1,7 +1,7 @@
 "use client";
 
 import { AppWindow, Code2, Gamepad2, Music2, Radio, Volume2 } from "lucide-react";
-import type { ActiveNowEntry } from "../lib/active-now";
+import type { ActiveFriend, ActiveNowEntry } from "../lib/active-now";
 import type { PublicChannel } from "@/lib/servers";
 import { activityElapsed, activityLabel, type ProfileActivity } from "@/lib/users";
 import { useI18n } from "@/app/lib/i18n-context";
@@ -29,7 +29,7 @@ export function ActiveNowPanel({
   entries: ActiveNowEntry[];
   myVoiceChannelId: string | null;
   onJoin: (serverId: string, channel: PublicChannel) => void;
-  onOpenDm: (friend: ActiveNowEntry["friend"]) => void;
+  onOpenDm: (friend: ActiveFriend["friend"]) => void;
   compact?: boolean;
 }) {
   const { t } = useI18n();
@@ -47,7 +47,7 @@ export function ActiveNowPanel({
       ) : (
         <ul className={compact ? "grid gap-2.5 sm:grid-cols-2" : "flex flex-col gap-2.5"}>
           {entries.map((entry) => (
-            <li key={entry.friend.id}>
+            <li key={entry.room?.channel.id ?? entry.friends[0].friend.id}>
               <ActiveNowCard entry={entry} myVoiceChannelId={myVoiceChannelId} onJoin={onJoin} onOpenDm={onOpenDm} />
             </li>
           ))}
@@ -66,36 +66,48 @@ function ActiveNowCard({
   entry: ActiveNowEntry;
   myVoiceChannelId: string | null;
   onJoin: (serverId: string, channel: PublicChannel) => void;
-  onOpenDm: (friend: ActiveNowEntry["friend"]) => void;
+  onOpenDm: (friend: ActiveFriend["friend"]) => void;
 }) {
   const { t } = useI18n();
-  const { friend, room, activity, song } = entry;
+  const { friends, room } = entry;
+  // One friend gets their game and song drawn in full; friends sharing a room
+  // each get a line, so the card stays one room and not a stack of details.
+  const { activity, song } = friends.length === 1 ? friends[0] : {};
   const KindIcon = activity ? KIND_ICON[activity.kind] : Gamepad2;
   const elapsed = activity ? activityElapsed(activity, Date.now(), t) : "";
-  const subtitle = room
-    ? t("friends.activeNow.inRoom", { room: room.channel.name })
-    : activity
-      ? activityLabel(activity, t)
-      : song
-        ? t("activity.listening", { name: song.song })
+  const doing = (one: ActiveFriend) =>
+    one.activity
+      ? activityLabel(one.activity, t)
+      : one.song
+        ? t("activity.listening", { name: one.song.song })
         : "";
   const here = room?.channel.id === myVoiceChannelId;
 
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)]/60 p-3">
-      <button
-        type="button"
-        onClick={() => onOpenDm(friend)}
-        className="flex w-full items-center gap-2.5 text-left min-w-0 group"
-      >
-        <Avatar avatar={friend.avatar} avatarUrl={friend.avatarUrl} color={friend.color} size={32} />
-        <span className="min-w-0">
-          <span className="block font-bold text-sm text-[var(--ink)] truncate group-hover:text-[var(--lavender)]">
-            {friend.displayName}
-          </span>
-          <span className="block text-xs text-[var(--muted)] truncate">{subtitle}</span>
-        </span>
-      </button>
+      <div className="flex flex-col gap-2">
+        {friends.map((one) => {
+          const { friend } = one;
+          const subtitle =
+            room && friends.length === 1 ? t("friends.activeNow.inRoom", { room: room.channel.name }) : doing(one);
+          return (
+            <button
+              key={friend.id}
+              type="button"
+              onClick={() => onOpenDm(friend)}
+              className="flex w-full items-center gap-2.5 text-left min-w-0 group"
+            >
+              <Avatar avatar={friend.avatar} avatarUrl={friend.avatarUrl} color={friend.color} size={32} />
+              <span className="min-w-0">
+                <span className="block font-bold text-sm text-[var(--ink)] truncate group-hover:text-[var(--lavender)]">
+                  {friend.displayName}
+                </span>
+                {subtitle && <span className="block text-xs text-[var(--muted)] truncate">{subtitle}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {room && (
         <div className="mt-2.5 rounded-lg bg-[var(--chat-bg)]/70 p-2.5">

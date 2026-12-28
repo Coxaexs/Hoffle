@@ -656,9 +656,13 @@ export function ChannelMenuLayer({
   deleteChannel,
   canCreateInvites,
   inviteToChannel,
+  markChannelRead,
+  hasUnread,
 }: {
   canCreateInvites?: boolean;
   inviteToChannel?: (channel: PublicChannel) => void;
+  markChannelRead?: (channelId: string) => void;
+  hasUnread?: boolean;
   channelMenu: { channel: PublicChannel; x: number; y: number; } | null;
   setChannelMenu: Dispatch<SetStateAction<{ channel: PublicChannel; x: number; y: number; } | null>>;
   channelPrefs: Record<string, string>;
@@ -707,6 +711,21 @@ export function ChannelMenuLayer({
               </strong>
               <span>{t("railMenu.notifications")}</span>
             </div>
+            {markChannelRead && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    markChannelRead(channelMenu.channel.id);
+                    setChannelMenu(null);
+                  }}
+                >
+                  ✓ {t("sidebar.menu.markRead")}
+                </button>
+                <div className="menu-divider" />
+              </>
+            )}
             {(
               [
                 ["all", t("railMenu.allMessages")],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envRegions, nextRegion, normalizeRegionUrl, parseVoiceRegions, regionLabel, resolveRegion } from "./voice-regions";
+import { envRegions, nextRegion, normalizeRegionUrl, parseVoiceRegions, regionLabel, resolveRegion, regionToFollow } from "./voice-regions";
 
 const t = (key: string) => `t:${key}`;
 
@@ -53,5 +53,29 @@ describe("voice regions", () => {
     expect(parseVoiceRegions([{ name: "", url: "a.example" }])).toHaveProperty("error");
     expect(parseVoiceRegions([{ name: "A", url: "not a url" }])).toHaveProperty("error");
     expect(parseVoiceRegions([{ name: "A", url: "a.example" }, { name: "B", url: "https://a.example/" }])).toHaveProperty("error");
+  });
+});
+
+describe("regionToFollow", () => {
+  const regions = [
+    { id: "tr", name: "Turkey" },
+    { id: "bg", name: "Bulgaria" },
+  ];
+
+  it("takes a live call along when the room's setting changes", () => {
+    expect(regionToFollow(regions, "bg", "tr")).toBe("bg");
+    expect(regionToFollow(regions, "bg", "bg")).toBeNull();
+  });
+
+  it("goes back to the first region on auto, where newcomers are sent", () => {
+    expect(regionToFollow(regions, "auto", "bg")).toBe("tr");
+    expect(regionToFollow(regions, undefined, "bg")).toBe("tr");
+    expect(regionToFollow(regions, "auto", "tr")).toBeNull();
+  });
+
+  it("stays put for a removed server, an empty list, or before connecting", () => {
+    expect(regionToFollow(regions, "gone", "bg")).toBeNull();
+    expect(regionToFollow([], "bg", "tr")).toBeNull();
+    expect(regionToFollow(regions, "bg", null)).toBeNull();
   });
 });

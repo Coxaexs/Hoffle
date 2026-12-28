@@ -6,7 +6,7 @@ import { apiFetch, apiUrl } from "../lib/client";
 import { useI18n } from "../lib/i18n-context";
 
 /**
- * The "Other Hoffle" tab on the sign-in screen (docs/federation.md). Only
+ * The "other Hoffle" link at the bottom of the sign-in screen (docs/federation.md). Only
  * offered when this Hoffle takes part in federation. Continuing sends the
  * browser to /api/federation/start, which asks the person's own Hoffle to
  * vouch for them.

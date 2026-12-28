@@ -151,12 +151,17 @@ img.message-image[src*="/stickers/gang/gang-"] { width: 300px; max-width: 300px;
 :root[data-ui="simple"] .voice-view-switcher { display: none; }
 .voice-stage-bottom-bar.is-simple .simple-call-buttons { width: min(520px, calc(100vw - 32px)); padding: 8px; gap: 8px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .voice-stage-bottom-bar.is-simple .simple-call-buttons button { padding: 11px 4px 9px; font-size: 12.5px; }
+/* With the film button there are six, still in one row. */
+.voice-stage-bottom-bar.is-simple .simple-call-buttons:has(> :nth-child(6)) { width: min(620px, calc(100vw - 32px)); grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .mini-voice-bar .simple-call-buttons { width: 100%; box-sizing: border-box; align-self: stretch; }
 /* Five buttons on a phone: smaller words, and a long one ends in "…" instead of spilling. */
 .voice-stage-bottom-bar.is-simple .simple-call-buttons button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 480px) {
-  .voice-stage-bottom-bar.is-simple .simple-call-buttons { gap: 5px; padding: 6px; }
+  /* On a phone the buttons come up over the row of people: solid, so both stay readable. */
+  .voice-stage-bottom-bar.is-simple .simple-call-buttons { gap: 5px; padding: 6px; border-radius: 14px; background: var(--panel); }
   .voice-stage-bottom-bar.is-simple .simple-call-buttons button { font-size: 11px; padding-inline: 2px; }
+  .voice-stage-bottom-bar.is-simple .simple-call-buttons:has(> :nth-child(6)) { gap: 4px; width: calc(100vw - 16px); }
+  .voice-stage-bottom-bar.is-simple .simple-call-buttons:has(> :nth-child(6)) button { font-size: 10.5px; padding-inline: 0; }
 }
 
 /* Simple interface, settings (app/components/settings/simple-home.tsx): one

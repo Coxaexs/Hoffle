@@ -1,20 +1,23 @@
 "use client";
 
 /**
- * Text-to-speech. Turkish goes through the server to PatientDesk's Alania-2
+ * Text-to-speech. Turkish goes through the server to PatientDesk's Alania
  * when SPEECH_API_KEY is set (api/tts/speak), falling back to EMA Lightning in
  * the browser. English is Paradee-8M (or Piper's hfc_male for the male voice).
  * The local models run in a worker (public/assets/tts/tts-worker.js, built
  * from ./worker) and download once per browser.
  */
 import { basePath } from "../client";
-import { DEFAULT_ALANIA_MALE_VOICE, DEFAULT_ALANIA_VOICE, isAlaniaVoice, type AlaniaVoiceId } from "@/lib/speech";
+import { clampAlaniaSpeed, DEFAULT_ALANIA_MALE_VOICE, DEFAULT_ALANIA_VOICE, isAlaniaVoice, LAUGH_TAKES, normalizeSpeechTags, speechPieces, withoutSpeechTags, type AlaniaVoiceId } from "@/lib/speech";
 /** /tts: the sender picks (a "tr"/"en" prefix, or the dialog). /say also guesses first. */
 export type TtsLanguage = "tr" | "en";
 
 export { detectLanguage } from "./language";
 
-/** Longest text spoken from one message, so nobody can read a novel at the room. */
+/**
+ * Longest text spoken from one message, so nobody can read a novel at the room
+ * (a few people may: isLongSpeaker). Also the most the server speaks per request.
+ */
 export const TTS_MAX_CHARS = 400;
 
 export interface TtsAudio {
@@ -49,17 +52,17 @@ function getWorker(): Worker {
   return worker;
 }
 
-/** Text cleaned for reading aloud: no links, markup or emoji shortcodes. */
-export function speakableText(text: string): string {
-  return text
+/** Text cleaned for reading aloud: no links, markup or emoji shortcodes. Alania's tags ([laugh]) stay. */
+export function speakableText(text: string, long = false): string {
+  return normalizeSpeechTags(text)
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/<a?:\w+:\d+>|:[\w+-]+:/g, " ")
     .replace(/```[\s\S]*?```/g, " ")
-    .replace(/\[\/?\w+(?:=[^\]]*)?\]/g, "")
+    .replace(/\[(?!(?:laugh|sigh|gasp|pause)\])\/?\w+(?:=[^\]]*)?\]/g, "")
     .replace(/[*_~`|>#]/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, TTS_MAX_CHARS);
+    .slice(0, long ? undefined : TTS_MAX_CHARS);
 }
 
 // ---------- voice: tempo and depth ----------
@@ -81,7 +84,7 @@ export interface TtsVoice {
   pitch: number;
   effect?: TtsEffect;
   speaker?: TtsSpeaker;
-  /** The Alania-2 voice for Turkish (when the server has a speech key). */
+  /** The Alania voice for Turkish (when the server has a speech key). */
   turkish?: AlaniaVoiceId;
 }
 
@@ -158,7 +161,7 @@ export function setTtsVoice(voice: TtsVoice) {
   }
 }
 
-// ---------- Turkish through the server (PatientDesk Alania-2) ----------
+// ---------- Turkish through the server (PatientDesk Alania) ----------
 
 /** Off for this page once the server says it has no key, so we stop asking. */
 let remoteTurkish = true;
@@ -188,16 +191,14 @@ function decodeWav(bytes: ArrayBuffer): TtsAudio {
   throw new Error("The speech service sent no audio.");
 }
 
-/** Alania-2 audio, or null to fall back to the in-browser model. */
-async function synthesizeRemote(text: string, tempo: number, voice: AlaniaVoiceId | undefined): Promise<TtsAudio | null> {
+/** Alania audio, or null to fall back to the in-browser model. */
+async function synthesizeRemote(text: string, speed: number, voice: AlaniaVoiceId | undefined, take = 0): Promise<TtsAudio | null> {
   if (!remoteTurkish) return null;
   try {
-    // The API has no speaking rate, only style presets.
-    const style = tempo <= 0.85 ? "slow" : tempo >= 1.15 ? "fast" : undefined;
     const response = await fetch(`${basePath}/api/tts/speak`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, voice, style }),
+      body: JSON.stringify({ text, voice, speed: clampAlaniaSpeed(speed), take }),
     });
     if (response.status === 501) remoteTurkish = false;
     if (!response.ok) return null;
@@ -207,16 +208,75 @@ async function synthesizeRemote(text: string, tempo: number, voice: AlaniaVoiceI
   }
 }
 
+/** How long [pause] is, and the breath between any two pieces, in seconds. */
+const PAUSE_SECONDS = 0.7;
+const BREATH_SECONDS = 0.15;
+/** Requests in flight at once for one message. */
+const REMOTE_AT_ONCE = 5;
+
+/**
+ * Alania audio for a whole message: its tags and any text over the per-request
+ * cap are spoken separately, a few at a time, then joined.
+ */
+async function synthesizeRemoteLong(text: string, speed: number, voice: AlaniaVoiceId | undefined): Promise<TtsAudio | null> {
+  // Laughs take turns. Which one starts comes from the text, so messages differ
+  // but everyone hearing one hears the same (and shares its cached audio).
+  let laugh = [...text].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const takes = new Map<string, { text: string; take: number }>();
+  const pieces = speechPieces(text, TTS_MAX_CHARS).map((piece) => {
+    const take = piece === "[laugh]" ? laugh++ % LAUGH_TAKES : 0;
+    const id = `${take}|${piece}`;
+    takes.set(id, { text: piece, take });
+    return id;
+  });
+  // The same sound twice is one request.
+  const wanted = [...takes].filter(([, piece]) => piece.text !== "[pause]");
+  const spoken = new Map<string, TtsAudio>();
+  let next = 0;
+  let failed = false;
+  const work = async () => {
+    while (!failed && next < wanted.length) {
+      const [id, piece] = wanted[next++];
+      const audio = await synthesizeRemote(piece.text, speed, voice, piece.take);
+      if (audio) spoken.set(id, audio);
+      // A missing laugh is left out; missing words are not.
+      else if (withoutSpeechTags(piece.text)) failed = true;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(REMOTE_AT_ONCE, wanted.length) }, work));
+  const first = spoken.values().next().value;
+  if (failed || !first) return null;
+  const { sampleRate } = first;
+  const breath = new Float32Array(Math.round(sampleRate * BREATH_SECONDS));
+  const silence = new Float32Array(Math.round(sampleRate * PAUSE_SECONDS));
+  const parts = pieces.flatMap((id, i) => {
+    const audio = takes.get(id)?.text === "[pause]" ? silence : spoken.get(id)?.audio;
+    return audio ? (i ? [breath, audio] : [audio]) : [];
+  });
+  const joined = new Float32Array(parts.reduce((total, part) => total + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    joined.set(part, at);
+    at += part.length;
+  }
+  return { audio: joined, sampleRate };
+}
+
 export async function synthesize(text: string, lang: TtsLanguage, voice: TtsVoice = DEFAULT_TTS_VOICE): Promise<TtsAudio> {
   const { tempo, pitch, effect, speaker, turkish } = clampTtsVoice(voice);
-  const remote = lang === "tr" ? await synthesizeRemote(text, tempo, turkish) : null;
+  // Playing it back at another pitch also changes its pace, so the model makes up for that.
+  const speed = tempo / pitch;
+  const remote = lang === "tr" ? await synthesizeRemoteLong(text, speed, turkish) : null;
   const id = nextId++;
+  // Only Alania acts the tags out; the local models would read them as words.
+  const plain = withoutSpeechTags(text);
+  if (!remote && !plain) return { audio: new Float32Array(2400), sampleRate: 24000 };
   return (
     remote
       ? Promise.resolve(remote)
       : new Promise<TtsAudio>((resolve, reject) => {
           pending.set(id, { resolve, reject });
-          getWorker().postMessage({ type: "speak", id, text, lang, speed: tempo / pitch, speaker });
+          getWorker().postMessage({ type: "speak", id, text: plain, lang, speed, speaker });
         })
   ).then(({ audio, sampleRate }) => ({
     audio: applyTtsEffect(audio, sampleRate, effect),
@@ -304,8 +364,10 @@ export async function speakMessage(
   lang: TtsLanguage,
   hooks: TtsPlaybackHooks = {},
   voice: TtsVoice = DEFAULT_TTS_VOICE,
+  /** Read all of it, past the usual cap. */
+  long = false,
 ): Promise<void> {
-  const clean = speakableText(text);
+  const clean = speakableText(text, long);
   if (!clean || waiting >= 3) return;
   waiting++;
   const started = generation;

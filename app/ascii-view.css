@@ -1,0 +1,151 @@
+/* The full-window ASCII show (components/ascii/ascii-view.tsx): a black screen
+   with a canvas filling it, and controls that look typed onto it. Black in
+   every theme: it is a screen, not a page. */
+
+.ascii-view {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: hidden;
+  background: #000;
+  color: #f4f4f4;
+  cursor: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ascii-view.awake {
+  cursor: default;
+}
+
+.ascii-view:focus {
+  outline: none;
+}
+
+/* The padding is only read by the stage, to type clear of the home indicator. */
+.ascii-view-stage {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding-bottom: var(--safe-bottom, 0px);
+}
+
+.ascii-view-stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ascii-view-controls {
+  position: absolute;
+  top: calc(16px + var(--safe-top, 0px));
+  left: calc(16px + var(--safe-left, 0px));
+  right: calc(16px + var(--safe-right, 0px));
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+
+.ascii-view.awake .ascii-view-controls {
+  opacity: 1;
+}
+
+.ascii-view.awake .ascii-view-group {
+  pointer-events: auto;
+}
+
+.ascii-view-group {
+  display: flex;
+  align-items: center;
+  border: 1px solid rgb(255 255 255 / .28);
+  background: rgb(0 0 0 / .82);
+}
+
+.ascii-view button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  cursor: pointer;
+}
+
+.ascii-view button:hover {
+  background: rgb(255 255 255 / .16);
+}
+
+.ascii-view button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+.ascii-view-count {
+  min-width: 5ch;
+  text-align: center;
+  font: 600 13px/1 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ascii-view .ascii-view-auto {
+  border-left: 1px solid rgb(255 255 255 / .28);
+}
+
+.ascii-view .ascii-view-auto[aria-pressed="true"] {
+  background: #f4f4f4;
+  color: #000;
+}
+
+.ascii-view .ascii-view-auto[aria-pressed="true"]:hover {
+  background: #fff;
+}
+
+.ascii-view-trouble {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+  font: 500 15px/1.5 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+.ascii-view-trouble p {
+  max-width: 46ch;
+  margin: 0;
+}
+
+.ascii-view-trouble button {
+  border: 1px solid rgb(255 255 255 / .4);
+}
+
+@media (max-width: 520px) {
+  .ascii-view-controls {
+    justify-content: space-between;
+    top: calc(10px + var(--safe-top, 0px));
+    left: calc(10px + var(--safe-left, 0px));
+    right: calc(10px + var(--safe-right, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-view-controls {
+    transition: none;
+  }
+}

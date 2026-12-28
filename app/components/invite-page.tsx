@@ -150,31 +150,33 @@ export function InvitePage({ preview, joinUrl, appUrl, lang, remote }: { preview
                 {preview.server ? t.join(preview.server.name) : t.joinHoffle}
               </a>
               <p className="mt-3 text-[13px] text-(--muted)">{t.already}</p>
-              {remote && (
-                <form action={remote.action} method="get" className="mt-6 border-t border-(--line) pt-5 text-left">
-                  <p className="text-[15px] font-semibold">{t.remoteTitle}</p>
-                  <p className="mt-1 text-[14px] leading-relaxed text-(--ink-2)">{t.remoteBody}</p>
-                  <input type="hidden" name="invite" value={remote.code} />
-                  <div className="mt-3 flex gap-2">
-                    <input
-                      name="home"
-                      required
-                      inputMode="url"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder={t.remotePlaceholder}
-                      aria-label={t.remoteTitle}
-                      className="h-11 min-w-0 flex-1 rounded-xl border border-(--line) bg-(--paper) px-3 text-[15px] text-(--ink)"
-                    />
-                    <button type="submit" className="h-11 shrink-0 rounded-xl border border-(--line) px-4 text-[14px] font-semibold text-(--ink) hover:border-(--ink)">
-                      {t.remoteButton}
-                    </button>
-                  </div>
-                  {remote.error && <p role="alert" className="mt-2 text-[14px] text-[#c0392b]">{remote.error}</p>}
-                </form>
-              )}
               <p className="mt-6 border-t border-(--line) pt-5 text-left text-[14px] leading-relaxed text-(--ink-2)">{t.what}</p>
+              {remote && (
+                <details open={Boolean(remote.error)} className="mt-5 text-left">
+                  <summary className="cursor-pointer text-[13px] text-(--muted) hover:text-(--ink)">{t.remoteTitle}</summary>
+                  <form action={remote.action} method="get" className="mt-3">
+                    <p className="mt-1 text-[14px] leading-relaxed text-(--ink-2)">{t.remoteBody}</p>
+                    <input type="hidden" name="invite" value={remote.code} />
+                    <div className="mt-3 flex gap-2">
+                      <input
+                        name="home"
+                        required
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder={t.remotePlaceholder}
+                        aria-label={t.remoteTitle}
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-(--line) bg-(--paper) px-3 text-[15px] text-(--ink)"
+                      />
+                      <button type="submit" className="h-11 shrink-0 rounded-xl border border-(--line) px-4 text-[14px] font-semibold text-(--ink) hover:border-(--ink)">
+                        {t.remoteButton}
+                      </button>
+                    </div>
+                    {remote.error && <p role="alert" className="mt-2 text-[14px] text-[#c0392b]">{remote.error}</p>}
+                  </form>
+                </details>
+              )}
             </>
           ) : (
             <>

@@ -30,6 +30,17 @@ function firstUnreadIndex(messages: Message[], unreadCount: number, userId: stri
   return { index, others };
 }
 
+/** Where the list was when it left the screen (the voice view takes its place). */
+type LeftView = {
+  channelId: string;
+  /** The message at the top of the view, and how far below the top edge it sat. */
+  anchorId: string | null;
+  offset: number;
+  top: number;
+  /** The newest message at that moment: anything after it came while away. */
+  tailId: Message["id"] | null;
+};
+
 /** ChatShell, part 5 of 9. Message history: loading pages, scrolling, jumping to a message, the unread bar. */
 export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
   const {
@@ -39,7 +50,7 @@ export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
     setActiveServerId, setDetached, setDndOnline, setDndUrl, setHasOlder, setMentionsOpen,
     setMessages, setMessagesLoadedFor, setMusicDashboardUrl, setMusicWatchOnline, setSearchOpen,
     setShowJumpLatest, setStageChannelId, setTheme, setUnreadBarVisible, setUnreadMarker,
-    setUnseenCount, unreadMarker, user,
+    setUnseenCount, stageChannelId, unreadMarker, unreadRef, user,
   } = s;
 
   // --------------------------------------------------------------- data
@@ -203,6 +214,100 @@ export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
     });
   }, [activeChannelId, messagesLoadedFor, messages, mountedStart]);
 
+  /** Draws the "new messages" line above messages[index] and scrolls to it. */
+  function showUnreadFrom(index: number, count: number, more: boolean, scroll: boolean) {
+    const first = messages[index];
+    if (!activeChannelId || !first) return;
+    setUnreadMarker({
+      channelId: activeChannelId,
+      messageId: String(first.id),
+      count,
+      more,
+      since: first.createdAt || "",
+    });
+    setUnreadBarVisible(true);
+    if (!scroll) return;
+    document.getElementById(`msg-${first.id}`)?.scrollIntoView({ behavior: "auto", block: "center" });
+    // Short channels never scroll, so no scroll event would hide the bar:
+    // check once laid out whether the latest message is already in view.
+    window.requestAnimationFrame(() => {
+      const el = messagesScrollRef.current;
+      if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+        nearBottomRef.current = !detachedRef.current;
+        if (!detachedRef.current) setUnreadBarVisible(false);
+      }
+    });
+  }
+
+  const leftViewRef = useRef<LeftView | null>(null);
+  /** The restored place, held while pictures above it load, until you scroll. */
+  const heldViewRef = useRef<LeftView | null>(null);
+
+  /** Called by the message list just before it is taken off the screen. */
+  const rememberView = useCallback(() => {
+    const el = messagesScrollRef.current;
+    const channelId = activeChannelRef.current;
+    if (!el || !channelId) return;
+    const edge = el.getBoundingClientRect().top;
+    let anchorId: string | null = null;
+    let offset = 0;
+    for (const row of el.querySelectorAll<HTMLElement>('[id^="msg-"]')) {
+      const box = row.getBoundingClientRect();
+      if (box.bottom <= edge) continue;
+      anchorId = row.id;
+      offset = box.top - edge;
+      break;
+    }
+    const list = messagesRef.current;
+    leftViewRef.current = { channelId, anchorId, offset, top: el.scrollTop, tailId: list[list.length - 1]?.id ?? null };
+  }, []);
+
+  const placeView = useCallback((view: LeftView) => {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    const row = view.anchorId ? document.getElementById(view.anchorId) : null;
+    if (row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - view.offset;
+    else el.scrollTop = view.top;
+    heldViewRef.current = { ...view, top: el.scrollTop };
+  }, []);
+
+  // Back from the voice view: the list was built anew, at the very top. Put it
+  // back where it was, or at the first message that came while you were away.
+  useLayoutEffect(() => {
+    const left = leftViewRef.current?.channelId === activeChannelId ? leftViewRef.current : null;
+    heldViewRef.current = null;
+    const el = messagesScrollRef.current;
+    // A channel still loading is scrolled by the effect below once it is in.
+    if (stageChannelId || !el || !activeChannelId || messagesLoadedFor !== activeChannelId) return;
+    leftViewRef.current = null;
+    const following = nearBottomRef.current;
+    if (following) el.scrollTop = el.scrollHeight;
+    else if (left) placeView(left);
+    // A jump scrolls by itself, and an old window does not hold the new messages.
+    if (detachedRef.current || pendingJumpRef.current?.channelId === activeChannelId) return;
+    const tail = left ? messages.findIndex((message) => message.id === left.tailId) : -1;
+    if (tail >= 0) {
+      const fresh = messages.slice(tail + 1).filter((message) => message.userId !== user?.id);
+      if (fresh.length) showUnreadFrom(messages.indexOf(fresh[0]), fresh.length, false, following);
+      return;
+    }
+    // Opened behind the voice view, so never seen: go by the unread count.
+    const count = unreadRef.current[activeChannelId]?.count || 0;
+    if (count > 0 && messages.length > 0) {
+      const { index, others } = firstUnreadIndex(messages, count, user?.id);
+      showUnreadFrom(index, count, others < count, following);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageChannelId]);
+
+  // Returning also asks for the scroll a freshly opened channel gets. It was
+  // done just above; left pending, the next message would move the view.
+  useEffect(() => {
+    if (stageChannelId || !activeChannelId || messagesLoadedFor !== activeChannelId) return;
+    if (initialChannelScrollRef.current?.channelId === activeChannelId) initialChannelScrollRef.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageChannelId]);
+
   useLayoutEffect(() => {
     if (!activeChannelId || messagesLoadedFor !== activeChannelId) return;
     const anchor = prependAnchorRef.current;
@@ -219,27 +324,7 @@ export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
       initialChannelScrollRef.current = null;
       if (initial.unreadCount > 0 && messages.length > 0) {
         const { index, others } = firstUnreadIndex(messages, initial.unreadCount, user?.id);
-        const first = messages[index];
-        setUnreadMarker({
-          channelId: activeChannelId,
-          messageId: String(first.id),
-          count: initial.unreadCount,
-          more: others < initial.unreadCount,
-          since: first.createdAt || "",
-        });
-        setUnreadBarVisible(true);
-        document
-          .getElementById(`msg-${first.id}`)
-          ?.scrollIntoView({ behavior: "auto", block: "center" });
-        // Short channels never scroll, so no scroll event would hide the bar:
-        // check once laid out whether the latest message is already in view.
-        window.requestAnimationFrame(() => {
-          const el = messagesScrollRef.current;
-          if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
-            nearBottomRef.current = !detachedRef.current;
-            if (!detachedRef.current) setUnreadBarVisible(false);
-          }
-        });
+        showUnreadFrom(index, initial.unreadCount, others < initial.unreadCount, true);
         return;
       }
       messageEndRef.current?.scrollIntoView({ behavior: "auto" });
@@ -250,7 +335,7 @@ export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
     }
     const tail = messages[messages.length - 1];
     const tailChanged = (tail?.id ?? null) !== lastSeenTailRef.current;
-    if (nearBottomRef.current || (tailChanged && tail && user && tail.userId === user.id)) {
+    if (nearBottomRef.current || (tailChanged && tail && user && tail.userId === user.id && !stageChannelId)) {
       messageEndRef.current?.scrollIntoView({ behavior: "smooth" });
       nearBottomRef.current = true;
       setUnseenCount(0);
@@ -286,7 +371,8 @@ export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
         if (sized.has(entry.target)) grew = true;
         else sized.add(entry.target);
       }
-      if (grew && nearBottomRef.current && !detachedRef.current) el.scrollTop = el.scrollHeight;
+      if (heldViewRef.current) placeView(heldViewRef.current);
+      else if (grew && nearBottomRef.current && !detachedRef.current) el.scrollTop = el.scrollHeight;
     });
     for (const child of el.children) resize.observe(child);
     const rows = new MutationObserver((records) => {
@@ -301,11 +387,12 @@ export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
       rows.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeChannelId, messagesLoadedFor]);
+  }, [activeChannelId, messagesLoadedFor, stageChannelId]);
 
   const handleMessagesScroll = useCallback(() => {
     const el = messagesScrollRef.current;
     if (!el) return;
+    if (heldViewRef.current && Math.abs(el.scrollTop - heldViewRef.current.top) > 2) heldViewRef.current = null;
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
     const near = distance < 120;
     nearBottomRef.current = near && !detachedRef.current;
@@ -481,7 +568,7 @@ export function useShellHistory(s: ReturnType<typeof useShellVoice>) {
   return {
     ...s,
     pendingJumpRef, prependAnchorRef, loadChannelPage, lastSessionRef, loadOlder,
-    handleMessagesScroll, loadOlderRef, jumpToMessage, openMention, jumpToFirstUnread,
+    handleMessagesScroll, rememberView, loadOlderRef, jumpToMessage, openMention, jumpToFirstUnread,
     jumpToLatest, mountedMessages, hasUnmounted: mountedStart > 0,
   };
 }

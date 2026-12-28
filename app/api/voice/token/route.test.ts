@@ -182,6 +182,61 @@ it("respects channel rtc_region configuration", async () => {
   expect(data.region).toBe("de");
 });
 
+it("keeps a room that grows past 50 people on one voice server", async () => {
+  const saved = JSON.stringify([
+    { id: "tr", name: "Turkey", url: "wss://tr.livekit.local" },
+    { id: "bg", name: "Bulgaria", url: "wss://bg.livekit.local", highCapacity: true },
+  ]);
+  const { findChannel } = await import("@/lib/servers");
+  setBindings({
+    DB: {
+      prepare: vi.fn((sql: string) => ({
+        bind: vi.fn().mockReturnValue({
+          first: vi.fn().mockResolvedValue(sql.includes("FROM meta") ? { value: saved } : null),
+          all: vi.fn().mockResolvedValue({ results: [] }),
+        }),
+      })),
+    } as any,
+    LIVEKIT_API_KEY: "testkey",
+    LIVEKIT_API_SECRET: "testsecret1234567890123456789012",
+  });
+  vi.mocked(currentUser).mockResolvedValue({
+    id: "u1",
+    username: "alice",
+    display_name: "Alice",
+    avatar: "",
+    color: "#ffffff",
+    is_admin: 0,
+    created_at: "",
+    last_seen_at: "",
+  });
+  const join = async (people: number, rtcRegion: string, query = "") => {
+    vi.mocked(findChannel).mockResolvedValueOnce({ id: "v1", server_id: "s1", rtc_region: rtcRegion } as any);
+    vi.mocked(hubState).mockResolvedValue({
+      online: [],
+      voice: { v1: Array.from({ length: people }, (_, i) => ({ connectionId: `c${i}`, id: `p${i}` })) },
+      players: {},
+    } as any);
+    const res = await GET(new Request(`http://localhost/api/voice/token?channelId=v1${query}`));
+    return (await res.json()) as { region?: string; url?: string; maxBitrateBps?: number };
+  };
+
+  for (const setting of ["auto", "tr"]) {
+    expect((await join(3, setting)).region).toBe("tr");
+    expect((await join(49, setting)).region).toBe("tr");
+    const late = await join(80, setting);
+    expect(late.region).toBe("tr");
+    expect(late.url).toBe("wss://tr.livekit.local");
+    // The lower bitrate for a crowd still applies.
+    expect(late.maxBitrateBps).toBe(4_500_000);
+    expect((await join(3, setting, "&expectedAudience=100")).region).toBe("tr");
+  }
+  // Moved as a whole, by the channel's setting.
+  expect((await join(3, "bg")).region).toBe("bg");
+  expect((await join(80, "bg")).region).toBe("bg");
+  vi.mocked(hubState).mockResolvedValue(null as any);
+});
+
 function claims(token: string): Record<string, any> {
   return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
 }

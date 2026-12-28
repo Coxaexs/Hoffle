@@ -19,6 +19,19 @@ URL="http://127.0.0.1:8730/hangout/"
 UNIT="huddle.service"
 FAILS=/run/huddle-healthcheck.fails
 
+# Another machine is the main server right now (huddle-ops/failover/vds/
+# switch-to-*.sh write "vds" or "home" here). Port 8730 is then only a tunnel
+# to it, and a tunnel that drops is no reason to start the old Hoffle here: it
+# took the port, so the tunnel could not come back (2026-12-28). No file means
+# this is the only server.
+service_user=$(systemctl show -p User --value "$UNIT" 2>/dev/null)
+service_home=$(getent passwd "${service_user:-root}" | cut -d: -f6)
+PRIMARY_FILE="${HOFFLE_PRIMARY_FILE:-$service_home/.config/hoffle-primary}"
+if [[ -e "$PRIMARY_FILE" && "$(cat "$PRIMARY_FILE" 2>/dev/null)" != home ]]; then
+  rm -f "$FAILS"
+  exit 0
+fi
+
 probe() {
   # -f: non-2xx/3xx is a failure. --max-time bounds a hung socket; slow is not dead.
   curl -fsS -o /dev/null --max-time 20 "$URL"

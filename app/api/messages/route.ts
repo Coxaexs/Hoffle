@@ -26,6 +26,7 @@ import { bindings, type StoredMessage } from "@/lib/storage";
 import { blockIfTimedOut } from "@/lib/timeouts";
 import { blockIfUnverified } from "@/lib/verification-level";
 import { slowmodeResponse, slowmodeWait } from "@/lib/slowmode";
+import { withLongSpeech } from "@/lib/speech";
 import { stripTextStyle } from "@/lib/text-style";
 import { afterResponse } from "@/lib/after-response";
 import { redactSecrets } from "@/lib/redact-secrets";
@@ -793,7 +794,7 @@ export async function postMessageAs(
     }
     payload = { ...(body.payload as Record<string, unknown>), forwardedFrom: forwarded };
   }
-  payload = withImageAlts(payload, allKeys);
+  payload = withLongSpeech(withImageAlts(payload, allKeys), user.username);
   if (silent) {
     payload = { ...(payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {}), silent: true };
   }

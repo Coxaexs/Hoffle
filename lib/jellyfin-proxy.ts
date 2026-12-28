@@ -90,7 +90,8 @@ export function upstreamUrl(
   const segment = /^hls1\/main\/(\d{1,6})\.ts$/.exec(parts.file);
   if (!segment && parts.file !== "master.m3u8" && parts.file !== "main.m3u8") return null;
   const params = new URLSearchParams({
-    api_key: key,
+    // Not `api_key`: Jellyfin refuses that once legacy authorization is off.
+    ApiKey: key,
     MediaSourceId: mediaSource,
     PlaySessionId: partySession(parts.session, parts.quality),
     DeviceId: partyDevice(parts.session),
@@ -157,7 +158,7 @@ export async function stopSharedConversion(watch: Pick<WatchState, "url" | "sess
   if (!config || !watch.session || !link || link.needsKey || !isProxiedBase(link.base)) return;
   const session = watch.session;
   await Promise.all(QUALITIES.map((quality) => {
-    const params = new URLSearchParams({ DeviceId: partyDevice(session), PlaySessionId: partySession(session, quality), api_key: link.apiKey });
+    const params = new URLSearchParams({ DeviceId: partyDevice(session), PlaySessionId: partySession(session, quality), ApiKey: link.apiKey });
     return fetch(`${config.localBase}/Videos/ActiveEncodings?${params}`, {
       method: "DELETE",
       headers: { "User-Agent": PARTY_USER_AGENT },

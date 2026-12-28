@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { VideoTile } from "./types";
 import { EyeOff, Eye, Film, Monitor, Play } from "lucide-react";
-import type { WatchState } from "@/lib/lounge-shared";
-import { watchPosition } from "@/lib/lounge-shared";
+import type { WatchPlayerReport, WatchState } from "@/lib/lounge-shared";
+import { filmProgress, watchPosition } from "@/lib/lounge-shared";
 import { attachWatchSource } from "../../lib/watch-source";
 import { createRoomFollower, roomMoment } from "../../lib/watch-sync";
 import { partyPlayerOn } from "../../lib/tune-in";
+import { FilmLoading } from "../film-loading";
 import { SubtitleOverlay } from "../watch-subtitles";
 import { useI18n } from "../../lib/i18n-context";
 
@@ -25,6 +26,10 @@ export interface WatchPlayback {
   audible: boolean;
   /** The film reached its end: the room moves on to the queue. */
   onEnded?: () => void;
+  /** Tells the room this player has a picture, or has run dry. */
+  onPlayer?: (report: WatchPlayerReport) => void;
+  /** Player controls over the picture; `ready` is how many seconds of the film this player has (0: not known yet). */
+  controls?: (ready: number) => React.ReactNode;
 }
 
 /**
@@ -175,22 +180,29 @@ export function WatchSurface({
   volume,
   audible,
   onEnded,
+  onPlayer,
+  controls,
 }: { url: string } & WatchPlayback) {
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const live = useRef({ state, hubNow, volume, audible, onEnded });
-  live.current = { state, hubNow, volume, audible, onEnded };
+  const live = useRef({ state, hubNow, volume, audible, onEnded, onPlayer });
+  live.current = { state, hubNow, volume, audible, onEnded, onPlayer };
   const [problem, setProblem] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [buffering, setBuffering] = useState(false);
+  const [ready, setReady] = useState(0);
   const follower = useRef(createRoomFollower());
   const loadingFor = useRef(0);
+  /** This source has shown a picture, so where it stands means something. */
+  const hasPlayed = useRef(false);
 
   // A new film: a new source (and, for Jellyfin, maybe a new conversion).
   useEffect(() => {
     const element = videoRef.current;
     if (!element) return;
     setProblem(null);
+    setReady(0);
+    hasPlayed.current = false;
     follower.current = createRoomFollower();
     // Asking for CORS lets a frame be read for previews; watch-source asks
     // plainly instead when a site does not allow it.
@@ -215,18 +227,17 @@ export function WatchSurface({
     const sync = () => {
       const element = videoRef.current;
       if (!element) return;
-      const { state: w, hubNow: now, volume: level, audible: loud, onEnded: ended } = live.current;
+      const { state: w, hubNow: now, volume: level, audible: loud, onEnded: ended, onPlayer: report } = live.current;
       element.volume = Math.max(0, Math.min(1, level));
       element.muted = !loud || level <= 0;
       const duration = Number.isFinite(element.duration) ? element.duration : 0;
-      let expected = watchPosition(w, now());
-      let paused = w.paused;
-      if (duration && expected >= duration) {
-        expected = duration;
-        paused = true;
-        ended?.();
-      }
+      const film = filmProgress(w, now(), duration);
+      const expected = duration ? Math.min(film.at, duration) : film.at;
+      if (film.over) ended?.();
+      setReady(duration);
       const loading = element.readyState < 3;
+      // Loaded before the room's clock runs: stand on the first frame. (Until then it is asked to play, or phones load nothing.)
+      const paused = w.paused || film.over || Boolean(w.waiting && !loading);
       if (element.readyState >= 1) {
         const step = follower.current.next({
           current: element.currentTime, expected, paused, loading, seeking: element.seeking, moment: roomMoment(w), now: Date.now(),
@@ -236,7 +247,13 @@ export function WatchSurface({
       }
       // A moment's wait is not worth a message; a longer one is.
       loadingFor.current = loading && !paused ? loadingFor.current + 1 : 0;
-      setBuffering(loadingFor.current >= 2);
+      setBuffering(loadingFor.current >= 2 || (loading && !paused && Boolean(w.waiting)));
+      if (!loading && !element.seeking) {
+        hasPlayed.current = true;
+        if (w.waiting && Math.abs(element.currentTime - expected) < 1) report?.({ is: "ready", at: w.at, position: expected });
+      } else if (loadingFor.current >= 3 && !w.waiting) {
+        report?.({ is: "stalled", at: w.at, position: hasPlayed.current ? element.currentTime : expected });
+      }
       if (paused && !element.paused) element.pause();
       else if (!paused && element.paused) {
         void element.play().then(() => setBlocked(false)).catch((error: unknown) => {
@@ -246,7 +263,13 @@ export function WatchSurface({
     };
     sync();
     const timer = window.setInterval(sync, 1000);
-    return () => window.clearInterval(timer);
+    // The room may be waiting for this: do not sit on it until the next tick.
+    const element = videoRef.current;
+    element?.addEventListener("canplay", sync);
+    return () => {
+      window.clearInterval(timer);
+      element?.removeEventListener("canplay", sync);
+    };
   }, [url, state, audible, volume]);
 
   return (
@@ -265,8 +288,9 @@ export function WatchSurface({
         </button>
       )}
       <SubtitleOverlay url={url} time={() => { const video = videoRef.current; return video && video.readyState >= 2 ? video.currentTime : null; }} />
-      {buffering && !problem && !blocked && <div className="watch-surface-note">{t("voice.tiles.loadingFilm")}</div>}
+      {buffering && !problem && !blocked && <FilmLoading />}
       {problem && <div className="watch-surface-problem">{problem}</div>}
+      {controls?.(ready)}
     </div>
   );
 }

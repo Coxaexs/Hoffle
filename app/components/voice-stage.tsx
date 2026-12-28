@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Megaphone, Users, ChevronUp as PeopleUp, ChevronDown as PeopleDown } from "lucide-react";
 import { loadCustomBackgrounds, saveCustomBackground, deleteCustomBackground, type CustomBackgroundItem } from "../lib/virtual-background";
 import type { ClientEvent, PlayerState, VoiceParticipant } from "@/lib/protocol";
-import { watchPosition } from "@/lib/lounge-shared";
 import type { DiceRollEvent } from "@/lib/protocol";
 import { DEEPPIXEL_FROM_GAME, type RoomActivity } from "@/lib/activities";
 import { videoAllowedFrom } from "../hooks/use-voice";
@@ -23,21 +22,27 @@ import type { LivingRoom } from "../hooks/use-living-room";
 import type { StageFocusRequest } from "../hooks/chat-shell/use-shell-state";
 import { getStreamPreview, requestStreamPreview, subscribeStreamPreviews } from "../lib/stream-preview";
 // Module-level so leaving the stage and coming back keeps the answer: a share is offered once.
-import { awaitingScreens, offeredScreens, subscribeTuneIn, tuneInChanged, tunedWatch } from "../lib/tune-in";
+import { OPEN_WATCH_PANEL, awaitingScreens, offeredScreens, subscribeTuneIn, tuneInChanged, tunedWatch, watchTileKey } from "../lib/tune-in";
+import type { WatchParty } from "../hooks/use-watch-party";
 import { deferred } from "./chat/shell/deferred";
 
 // three.js and every venue scene come with the living room: only fetch them when it opens.
 const LivingRoomView = deferred(() => import("./living-room").then((m) => m.LivingRoomView));
+const WatchDock = deferred(() => import("./watch-dock").then((m) => m.WatchDock));
 const RoomActivities = deferred(() => import("./room-activities").then((m) => m.RoomActivities));
 import { VoiceApi, VideoTile } from "./voice-stage/types";
 import { SoundboardDrawer } from "./voice-stage/soundboard-drawer";
 import { VoiceChangerPopover } from "./voice-changer";
+import { useCamerasOnly, toggleCamerasOnly } from "../lib/cameras-only";
 import { hasLiveVideo, type WatchPlayback } from "./voice-stage/tiles";
 import { StageRoster } from "./voice-stage/stage-roster";
 import { StageTopbar } from "./voice-stage/stage-topbar";
 import { StageBody } from "./voice-stage/stage-body";
 import { StageBottomBar } from "./voice-stage/stage-bottom-bar";
 import { useI18n } from "../lib/i18n-context";
+import type { Message } from "../lib/chat/types";
+import type { VoiceChatEvent } from "./voice-chat-panel";
+import type { RoomChatMessage } from "./living-room-chat";
 
 
 
@@ -67,6 +72,8 @@ interface VoiceStageProps {
   captions?: LiveCaptions;
   /** The shared 3D living room, when the viewer is seated in this room. */
   livingRoom?: LivingRoom;
+  /** The film the room is watching, when the viewer is seated in this room. */
+  party?: WatchParty;
   /** The room's music player, shown on the Living Room TV. */
   nowPlaying?: PlayerState | null;
   /** Viewer may move seats on and off the stage (MUTE_MEMBERS). */
@@ -121,6 +128,8 @@ interface VoiceStageProps {
   focusRequest?: StageFocusRequest | null;
   onFocusRequestDone?: () => void;
   tabletopDock?: React.ReactNode;
+  /** Live event subscriber for the voice room's text chat (powers Living Room HUD & 3D speech bubbles). */
+  subscribeVoiceChat?: (channelId: string, sink: (event: VoiceChatEvent) => void) => () => void;
 }
 
 
@@ -151,6 +160,7 @@ export function VoiceStage({
   soundboardEnabled = true,
   captions,
   livingRoom,
+  party,
   nowPlaying = null,
   canManageStage = false,
   userId,
@@ -182,6 +192,7 @@ export function VoiceStage({
   onSetStreamVolume,
   onToggleStreamMute,
   tabletopDock,
+  subscribeVoiceChat,
 }: VoiceStageProps) {
   const speakingIds = useSpeaking(voice.speakingStore);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
@@ -247,6 +258,7 @@ export function VoiceStage({
   }, [activity, voice.channelId, onActivity]);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [cameraBgMenuOpen, setCameraBgMenuOpen] = useState(false);
+  const camerasOnly = useCamerasOnly();
   const [cameraTab, setCameraTab] = useState<"blur" | "images" | "fx">("blur");
   const [customBgs, setCustomBgs] = useState<CustomBackgroundItem[]>(() => loadCustomBackgrounds());
   const bgFileInputRef = useRef<HTMLInputElement>(null);
@@ -369,12 +381,91 @@ export function VoiceStage({
 
   // The room's watch party, unless the living room is open and already showing it on its screen.
   const livingRoomShowing = Boolean(livingRoom?.open && joined && !stageMode);
-  const watchState = joined ? livingRoom?.shared?.watch ?? null : null;
+  const [lrRawMessages, setLrRawMessages] = useState<Message[]>([]);
+  const lrChannelId = livingRoomShowing ? voice.channelId : null;
+
+  useEffect(() => {
+    if (!lrChannelId) {
+      setLrRawMessages([]);
+      return;
+    }
+    let cancelled = false;
+    apiFetch<{ messages: Message[] }>(`/api/messages?channelId=${encodeURIComponent(lrChannelId)}`)
+      .then((data) => {
+        if (!cancelled) setLrRawMessages(data.messages || []);
+      })
+      .catch(() => undefined);
+    const unsub = subscribeVoiceChat
+      ? subscribeVoiceChat(lrChannelId, (event) => {
+          if (event.type === "message") {
+            if (event.message.threadId) return;
+            setLrRawMessages((current) =>
+              current.some((m) => String(m.id) === String(event.message.id))
+                ? current
+                : [...current.slice(-79), event.message],
+            );
+          } else if (event.type === "deleted") {
+            setLrRawMessages((current) => current.filter((m) => String(m.id) !== event.id));
+          } else {
+            setLrRawMessages((current) =>
+              current.map((m) =>
+                String(m.id) === event.id
+                  ? { ...m, text: typeof event.content === "string" ? event.content : m.text, editedAt: event.editedAt }
+                  : m,
+              ),
+            );
+          }
+        })
+      : undefined;
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, [lrChannelId, subscribeVoiceChat]);
+
+  const lrChatMessages: RoomChatMessage[] = useMemo(
+    () =>
+      lrRawMessages.map((m) => {
+        const authorId = m.userId || m.senderId || m.author;
+        const person = participants.find((p) => p.id === authorId);
+        return {
+          id: String(m.id),
+          authorId,
+          authorName: m.author || person?.displayName || "User",
+          avatarUrl: person?.avatarUrl ?? null,
+          content: m.text || "",
+          createdAt: m.createdAt ? Date.parse(m.createdAt) || Date.now() : Date.now(),
+        };
+      }),
+    [lrRawMessages, participants],
+  );
+
+  const handleSendLivingRoomChat = useCallback(
+    async (text: string, opts?: { tts?: boolean }) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      if (opts?.tts && onRollCommand) {
+        onRollCommand(`/say ${trimmed}`);
+        return;
+      }
+      if (onRollCommand && /^\/[a-z0-9]/i.test(trimmed)) {
+        onRollCommand(trimmed);
+        return;
+      }
+      const chId = voice.channelId;
+      if (!chId) return;
+      await apiFetch("/api/messages", {
+        method: "POST",
+        body: JSON.stringify({ channelId: chId, content: trimmed }),
+      });
+    },
+    [onRollCommand, voice.channelId],
+  );
+  const watchState = joined ? party?.watch ?? null : null;
   if (watchState?.url && !livingRoomShowing) {
     const w = watchState;
     videoTiles.push({
-      // One key per room, not per film: the queue moving on keeps you tuned in and focused.
-      key: `watch:${voice.channelId ?? ""}`,
+      key: watchTileKey(voice.channelId ?? ""),
       watchUrl: w.url,
       watchTitle: w.title || "Video Stream",
       label: `${w.title || "Video Stream"} · watch party`,
@@ -458,27 +549,28 @@ export function VoiceStage({
   // The watch party: its volume is the viewer's own, and its end starts the queue's next film.
   const watchKey = videoTiles.find((tile) => tile.videoKind === "watch")?.key;
   const watchPref = watchKey && streamPreferenceFor ? streamPreferenceFor(watchKey) : { volume: 100, muted: false };
-  const advancedFor = useRef("");
   const watchPlayback = (audible: boolean): WatchPlayback | null => watchState ? {
     state: watchState,
     hubNow: serverNow ?? Date.now,
     volume: voice.deafened || watchPref.muted ? 0 : watchPref.volume / 100,
     audible,
-    onEnded: () => {
-      const top = livingRoom?.shared.queue?.films[0];
-      const key = top ? `${watchState.url}|${top.id}` : "";
-      if (key && key !== advancedFor.current) {
-        advancedFor.current = key;
-        livingRoom?.setShared("queue", { op: "next", from: watchState.url });
-      }
-    },
+    onEnded: party?.ended,
+    onPlayer: party?.report,
   } : null;
-  const setWatchPaused = (paused: boolean) => {
-    if (!watchState || !livingRoom) return;
-    const here = watchPosition(watchState, (serverNow ?? Date.now)());
-    livingRoom.setShared("watch", { url: watchState.url, title: watchState.title, position: here, paused });
-  };
-  const stopWatch = () => livingRoom?.setShared("watch", null);
+
+  // The film picker: over the stage, or the living room's own panel while that is open.
+  const [watchDockOpen, setWatchDockOpen] = useState(false);
+  /** You just put a film on: fill the view with it as soon as it is here. */
+  const focusFilm = useRef(false);
+  // A stage's audience watches; it does not put films on.
+  const canOpenWatch = Boolean(joined && party && !(stageMode && amAudience));
+  const openWatch = canOpenWatch
+    ? () => {
+        if (livingRoomShowing) window.dispatchEvent(new Event(OPEN_WATCH_PANEL));
+        else setWatchDockOpen((open) => !open);
+      }
+    : undefined;
+  useEffect(() => { if (livingRoomShowing || !joined) setWatchDockOpen(false); }, [livingRoomShowing, joined]);
 
   const focused = focusedKey
     ? videoTiles.find((tile) => tile.key === focusedKey) || null
@@ -560,16 +652,24 @@ export function VoiceStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequest, tileKeys, livingRoomShowing]);
 
+  useEffect(() => {
+    if (!watchKey || !focusFilm.current) return;
+    focusFilm.current = false;
+    setFocusedKey(watchKey);
+  }, [watchKey]);
+
   // Esc leaves the focused view (the first Esc in fullscreen just exits that).
   useEffect(() => {
-    if (!focused) return;
+    if (!focused && !watchDockOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.fullscreenElement) return;
+      if (event.key !== "Escape" || document.fullscreenElement || event.defaultPrevented) return;
+      // The film picker is on top: the first Esc closes that.
+      if (watchDockOpen) { setWatchDockOpen(false); return; }
       setFocusedKey(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focused]);
+  }, [focused, watchDockOpen]);
 
   // If the focused stream goes away (share stopped), fall back to the grid.
   useEffect(() => {
@@ -905,6 +1005,7 @@ export function VoiceStage({
         toggleTheater={toggleTheater}
         toggleFullscreen={toggleFullscreen}
         videoTiles={videoTiles}
+        camerasOnly={camerasOnly}
         self={self}
         focusedKey={focusedKey}
         onOpenParticipantMenu={onOpenParticipantMenu}
@@ -914,14 +1015,30 @@ export function VoiceStage({
         previewFor={previewFor}
         viewersOfTile={viewersOfTile}
         watchPlayback={watchPlayback}
-        watchPaused={watchState?.paused ?? false}
-        onWatchPaused={setWatchPaused}
-        onWatchStop={stopWatch}
+        party={party}
+        onOpenWatch={openWatch}
       />
 
-      {livingRoom?.open && joined && !stageMode && (
+      {watchDockOpen && canOpenWatch && !livingRoomShowing && (
+        <WatchDock
+          party={party!}
+          roomSize={new Set(participants.filter((p) => !p.bot && !p.recorder).map((p) => p.id)).size}
+          channelId={voice.channelId}
+          myUserId={userId}
+          onStarted={() => {
+            setWatchDockOpen(false);
+            // Already on (a change of film): show it now. Otherwise when it arrives.
+            if (watchKey) setFocusedKey(watchKey);
+            else focusFilm.current = true;
+          }}
+          onClose={() => setWatchDockOpen(false)}
+        />
+      )}
+
+      {livingRoom?.open && party && joined && !stageMode && (
         <LivingRoomView
           room={livingRoom}
+          film={party}
           participants={participants}
           connectionId={connectionId}
           speaking={speakingIds}
@@ -942,6 +1059,9 @@ export function VoiceStage({
           boardGameId={activity?.kind === "deeppixel" ? String(activity.state.gameId || "") || null : null}
           onPlayBoardGame={() => void playBoardGame()}
           serverId={serverId}
+          chatMessages={lrChatMessages}
+          onSendChat={handleSendLivingRoomChat}
+          channelId={voice.channelId}
         />
       )}
       {captions?.showing && <LiveCaptionsOverlay lines={captions.lines} />}
@@ -993,8 +1113,12 @@ export function VoiceStage({
         focused={focused}
         setFocusedKey={setFocusedKey}
         videoTiles={videoTiles}
+        camerasOnly={camerasOnly}
+        onCamerasOnly={toggleCamerasOnly}
         activitiesOpen={activitiesOpen}
         setActivitiesOpen={setActivitiesOpen}
+        onWatch={openWatch}
+        watchOpen={watchDockOpen}
         moreMenuOpen={moreMenuOpen}
         setMoreMenuOpen={setMoreMenuOpen}
         soundboardAllowed={soundboardAllowed}

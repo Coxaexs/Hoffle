@@ -8,12 +8,17 @@ const state = vi.hoisted(() => ({
   user: { id: "u1" } as { id: string } | null,
   objects: new Map<string, { bytes: ArrayBuffer; contentType: string }>(),
   counts: new Map<string, number>(),
+  bigAllowed: false,
 }));
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 vi.mock("@/lib/auth", () => ({
   currentUser: async () => state.user,
   unauthorized: () => Response.json({ error: "Sign in" }, { status: 401 }),
+}));
+vi.mock("@/lib/big-uploads", async (original) => ({
+  ...(await original<typeof import("@/lib/big-uploads")>()),
+  canUploadBig: async () => state.bigAllowed,
 }));
 vi.mock("@/lib/schema", () => ({ ensureSchema: async () => {} }));
 // The daily budget has its own tests (test/open-signup.test.ts).
@@ -71,6 +76,7 @@ import { resetMemoryRateLimits } from "@/lib/rate-limit";
 
 beforeEach(() => {
   state.user = { id: "u1" };
+  state.bigAllowed = false;
   state.objects.clear();
   state.counts.clear();
   resetMemoryRateLimits();
@@ -178,6 +184,37 @@ describe("SVG", () => {
 });
 
 describe("POST /api/uploads", () => {
+  describe("size limits per type", () => {
+    const sized = (magic: number[], megabytes: number) => {
+      const bytes = new Uint8Array(megabytes * 1024 * 1024);
+      bytes.set(magic);
+      return bytes;
+    };
+    const cases: Array<[string, number[], number, string, string, string]> = [
+      ["song", encode("ID3"), 10, "song.mp3", "audio/mpeg", "chat"],
+      ["voice message", encode("ID3"), 12, "voice.mp3", "audio/mpeg", "voice"],
+      ["PDF", encode("%PDF-1.7"), 25, "book.pdf", "application/pdf", "chat"],
+      ["picture", PNG, 10, "photo.png", "image/png", "chat"],
+    ];
+
+    it.each(cases)("refuses a big %s without the admin's OK and takes it with one", async (_, magic, mb, name, type, purpose) => {
+      const bytes = sized(magic, mb);
+      expect((await upload(bytes, name, type, purpose)).status).toBe(413);
+      state.bigAllowed = true;
+      expect((await upload(bytes, name, type, purpose)).status).toBe(201);
+    });
+
+    it("keeps the cap for uploads that are not chat, like soundboard clips", async () => {
+      state.bigAllowed = true;
+      expect((await upload(sized(encode("ID3"), 10), "horn.mp3", "audio/mpeg")).status).toBe(413);
+    });
+
+    it("still stops at 40 MB on this path", async () => {
+      state.bigAllowed = true;
+      expect((await upload(sized(encode("ID3"), 41), "set.mp3", "audio/mpeg", "chat")).status).toBe(413);
+    });
+  });
+
   it("stores the sniffed type, not the one the client claimed", async () => {
     const response = await upload(PNG, "cat.jpg", "image/jpeg");
     expect(response.status).toBe(201);

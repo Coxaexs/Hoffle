@@ -94,6 +94,22 @@ export async function PATCH(
       ? normalizeChannelName(kind, channel.name)
       : "";
 
+  const nextName = name || channel.name;
+  if (nextName !== channel.name || kind !== channel.kind) {
+    const duplicate = await db
+      .prepare(
+        "SELECT id FROM channels WHERE server_id = ? AND kind = ? AND name = ? AND category_id IS ? AND id != ?",
+      )
+      .bind(channel.server_id, kind, nextName, channel.category_id ?? null, id)
+      .first();
+    if (duplicate) {
+      return Response.json(
+        { error: `There is already a ${kind} channel called ${nextName} in this category.` },
+        { status: 409 },
+      );
+    }
+  }
+
   const regionKnown =
     body.rtcRegion === "auto" ||
     (body.rtcRegion !== undefined &&

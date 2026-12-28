@@ -1,0 +1,347 @@
+/* Sealed envelopes on an event, and the ticket stub after it (app/components/event-night.tsx). */
+.event-night {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.event-night .night-muted,
+.night-stub .night-muted {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.night-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.night-head > div:last-child {
+  display: grid;
+  flex: 1 1 150px;
+}
+.night-pile {
+  display: flex;
+  align-items: center;
+  padding: 3px 0 3px 2px;
+}
+.night-pile b {
+  margin-left: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* Paper stays paper in every theme; only the wax takes the colour of what is inside. */
+.night-envelope {
+  position: relative;
+  width: 46px;
+  height: 32px;
+  border-radius: 4px;
+  background: #f3e7d1;
+  box-shadow: 0 0 0 1px rgb(80 55 25 / 0.22), 0 2px 5px rgb(0 0 0 / 0.22);
+  transform: rotate(var(--tilt));
+}
+.night-envelope + .night-envelope {
+  margin-left: -15px;
+}
+.night-envelope::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: #e5d3b3;
+  clip-path: polygon(0 0, 100% 0, 50% 62%);
+  content: "";
+}
+.night-envelope i {
+  position: absolute;
+  top: 9px;
+  left: 13px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--wax);
+}
+.night-envelope,
+.night-kind {
+  --wax: #a8323a;
+}
+.night-envelope.song,
+.night-kind.song {
+  --wax: #6a4bb0;
+}
+.night-envelope.game,
+.night-kind.game {
+  --wax: #1f7a5c;
+}
+.night-envelope.story,
+.night-kind.story {
+  --wax: #2c62a3;
+}
+.night-envelope.surprise,
+.night-kind.surprise {
+  --wax: #a35a12;
+}
+.night-here,
+.night-stub-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.night-people {
+  display: inline-flex;
+  gap: 3px;
+}
+.night-open {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.night-open li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  animation: night-unfold 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  animation-delay: calc(var(--order) * 0.16s);
+}
+.night-open li.leading {
+  border-color: color-mix(in srgb, var(--mint) 60%, transparent);
+}
+.night-open li > div {
+  flex: 1;
+  min-width: 0;
+}
+.event-night .night-open li strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.night-open small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.night-open small.right {
+  color: var(--mint);
+}
+.night-kind {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--wax);
+}
+@keyframes night-unfold {
+  from {
+    opacity: 0;
+    transform: perspective(500px) rotateX(-70deg);
+    transform-origin: top;
+  }
+}
+.night-vote {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 9px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.night-vote.chosen {
+  color: var(--coral);
+  border-color: currentColor;
+}
+.night-vote:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.night-suspects,
+.night-kinds,
+.night-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.night-buttons:empty {
+  display: none;
+}
+.night-suspects {
+  margin-top: 6px;
+}
+.night-suspects button,
+.night-kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 10px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.night-suspects button {
+  white-space: nowrap;
+}
+.night-suspects button:hover,
+.night-kinds button:hover {
+  border-color: var(--lavender);
+}
+.night-kinds button.chosen {
+  background: color-mix(in srgb, var(--lavender) 20%, transparent);
+  border-color: var(--lavender);
+}
+.night-link {
+  text-align: start;
+  padding: 2px 0;
+  color: var(--lavender);
+  background: none;
+  border: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.night-form {
+  display: grid;
+  gap: 9px;
+}
+.night-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 11px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 14px;
+}
+.night-form .night-link {
+  margin-left: auto;
+}
+.night-mine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.night-mine > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.night-mine small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The stub: a torn-off ticket, notched where it was pulled from the roll. */
+.night-stub {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 13px 20px;
+  color: #3b2a18;
+  background: #f3e7d1;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-mask: radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+.night-stub .night-muted {
+  color: #75603f;
+}
+.night-stub-winner {
+  display: grid;
+  gap: 1px;
+}
+.night-stub-winner small {
+  color: #75603f;
+  font-size: 12px;
+}
+.night-stub-winner strong {
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.night-tickets {
+  flex: none;
+  max-height: 45%;
+  padding: 12px 18px 16px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+.night-tickets summary {
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.night-tickets article {
+  margin-top: 14px;
+}
+.night-tickets header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+.night-tickets h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.night-tickets time {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.night-tickets .night-stub {
+  margin-top: 7px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-open li {
+    animation: none;
+  }
+}
+.night-picture {
+  display: grid;
+  gap: 9px;
+  justify-items: start;
+  margin-top: 9px;
+  font-size: 12.5px;
+}
+.night-picture img {
+  width: min(260px, 100%);
+  height: auto;
+  border-radius: 8px;
+}
+.night-picture a.events-secondary {
+  text-decoration: none;
+}

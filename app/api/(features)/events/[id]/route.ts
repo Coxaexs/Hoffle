@@ -1,5 +1,6 @@
 import { currentUser, unauthorized, type User } from "@/lib/auth";
 import { parseEventInput } from "@/lib/events";
+import { clearNightStatements } from "@/lib/event-night";
 import { publishEventsChanged, publishStructureChange } from "@/lib/hub-client";
 import { canAny, Permission } from "@/lib/permissions";
 import { ensureSchema } from "@/lib/schema";
@@ -77,6 +78,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     )
     .bind(input.title, input.description, input.startsAt, input.endsAt, input.channelId, id)
     .run();
+  // A new time is a new night: people arrive again, and the envelopes seal again.
+  if (moved) await db.batch(clearNightStatements(db, id, { keepEnvelopes: true }));
 
   await publishEventsChanged();
   await publishStructureChange(event.server_id);
@@ -98,6 +101,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   if (event instanceof Response) return event;
 
   await db.batch([
+    ...clearNightStatements(db, id),
     db.prepare("DELETE FROM event_rsvps WHERE event_id = ?").bind(id),
     db.prepare("DELETE FROM server_events WHERE id = ?").bind(id),
   ]);

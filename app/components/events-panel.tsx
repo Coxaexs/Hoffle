@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, CalendarPlus, Check, Clock, Copy, Download, HelpCircle, Pencil, Plus, RefreshCw, Trash2, Volume2, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, Check, Clock, Copy, Download, HelpCircle, Pencil, Plus, RefreshCw, Send, Trash2, Volume2, X } from "lucide-react";
 import type { PublicEvent, RsvpStatus } from "@/lib/events";
 import { buildIcs } from "@/lib/ics";
 import { apiFetch, basePath } from "../lib/client";
 import { Avatar } from "./avatar";
+import { EventNightSection, NightTickets } from "./event-night";
 import { useI18n } from "../lib/i18n-context";
 
 /** Upcoming events for a server, refetched whenever `refreshKey` changes. */
@@ -78,6 +79,8 @@ interface EventsPanelProps {
   canManage: boolean;
   voiceChannels: Array<{ id: string; name: string }>;
   onJoinVoice: (channelId: string) => void;
+  /** Posts the event as a card in the open channel; left out when none is open. */
+  onShare?: (file: File) => Promise<void>;
   onClose: () => void;
   onRequestConfirm: (options: {
     title: string;
@@ -111,8 +114,8 @@ function calendarLinks(token: string) {
   };
 }
 
-/** One event as an .ics file the browser downloads (Apple, Outlook and Google all import it). */
-function downloadEvent(event: PublicEvent, serverName: string) {
+/** One event as an .ics file (Apple, Outlook and Google import it; chat shows it as a card). */
+function eventFile(event: PublicEvent, serverName: string): File {
   const ics = buildIcs(
     [
       {
@@ -127,10 +130,16 @@ function downloadEvent(event: PublicEvent, serverName: string) {
     ],
     { name: event.title },
   );
-  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  const name = `${event.title.replace(/[^\w\s-]+/g, "").trim().slice(0, 60) || "event"}.ics`;
+  return new File([ics], name, { type: "text/calendar" });
+}
+
+function downloadEvent(event: PublicEvent, serverName: string) {
+  const file = eventFile(event, serverName);
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${event.title.replace(/[^\w\s-]+/g, "").trim().slice(0, 60) || "event"}.ics`;
+  link.download = file.name;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
@@ -201,6 +210,7 @@ export function EventsPanel({
   canManage,
   voiceChannels,
   onJoinVoice,
+  onShare,
   onClose,
   onRequestConfirm,
 }: EventsPanelProps) {
@@ -422,6 +432,21 @@ export function EventsPanel({
                       <Clock size={12} /> {eventWhen(event)}
                     </span>
                     <span className="events-card-tools">
+                      {onShare && (
+                        <button
+                          type="button"
+                          className="events-icon-btn"
+                          aria-label={`${t("events.share")}: ${event.title}`}
+                          title={t("events.share")}
+                          onClick={() => {
+                            void onShare(eventFile(event, serverName))
+                              .then(onClose)
+                              .catch((failure) => setError(failure instanceof Error ? failure.message : t("events.card.failed")));
+                          }}
+                        >
+                          <Send size={13} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="events-icon-btn"
@@ -506,8 +531,8 @@ export function EventsPanel({
                         </span>
                       ))}
                       <span className="events-muted">
-                        {event.counts.going} going
-                        {event.counts.maybe ? ` · ${event.counts.maybe} maybe` : ""}
+                        {t("events.card.going", { count: event.counts.going })}
+                        {event.counts.maybe ? ` · ${t("events.card.maybe", { count: event.counts.maybe })}` : ""}
                       </span>
                     </div>
                   )}
@@ -541,11 +566,13 @@ export function EventsPanel({
                       </button>
                     )}
                   </div>
+                  <EventNightSection eventId={event.id} title={event.title} startsAt={event.startsAt} refresh={event} />
                 </li>
               );
             })}
           </ul>
         )}
+        {!draft && <NightTickets serverId={serverId} />}
       </div>
     </div>
   );

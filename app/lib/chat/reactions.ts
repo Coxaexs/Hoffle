@@ -27,7 +27,9 @@ export function applyReaction(
       list.push({ emoji, count: 1, mine: isMine, users: me ? [me] : [] });
     }
   } else if (entry) {
-    if (alreadyThere) {
+    // Not knowing who took theirs back is no reason to keep counting it: that
+    // left a "1" on messages nobody had a reaction on any more.
+    if (alreadyThere || !me) {
       entry.count -= 1;
       if (isMine) entry.mine = false;
       if (me) entry.users = (entry.users || []).filter((u) => u.id !== me.id);

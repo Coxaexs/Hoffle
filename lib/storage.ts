@@ -39,7 +39,7 @@ export interface HuddleBindings {
   HUDDLE_PUSH_ALLOW_PRIVATE?: string;
   /** Optional: enables GIF and sticker search (Klipy) in the composer. */
   KLIPY_API_KEY?: string;
-  /** Optional: Turkish /tts and /say through PatientDesk Alania-2 instead of the in-browser model. */
+  /** Optional: Turkish /tts and /say through PatientDesk Alania instead of the in-browser model. */
   SPEECH_API_KEY?: string;
   /** Optional: answers /ask with Claude, falling back to Gemini when that is set too. */
   ANTHROPIC_API_KEY?: string;
@@ -97,6 +97,11 @@ export interface HuddleBindings {
   DISCORD_OAUTH_CLIENT_SECRET?: string;
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
+  /** Secret for encrypting personal media tokens and signing shared stream URLs. */
+  SESSION_SECRET?: string;
+  AUTH_SECRET?: string;
+  /** "1" allows non-admin users to connect LAN/private Jellyfin or Emby servers. */
+  ALLOW_PRIVATE_MEDIA_SERVERS?: string;
 }
 
 let testBindings: HuddleBindings | null = null;
