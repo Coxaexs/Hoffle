@@ -20,6 +20,10 @@ import { useLivingRoom } from "../use-living-room";
 import { usePlayer } from "../use-player";
 import { useVoice } from "../use-voice";
 import { apiFetch } from "../../lib/client";
+import { tNow } from "../../lib/i18n-context";
+import { hasPermission, memberPermissions, Permission } from "@/lib/permissions";
+import type { PublicServer } from "@/lib/servers";
+import { regionToFollow, type RtcRegion } from "@/lib/voice-regions";
 import { comboToAccelerator } from "../../lib/hotkeys";
 import { findCommand } from "../../lib/commands";
 import { useActivityDetector } from "../use-activity-detector";
@@ -40,7 +44,7 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
     setFormatOpen, setGamesOpen, setGifOpen, setGlobalSearchOpen, setKindMenu, setLightbox,
     setMembers, setMembersOpen, setMentionInbox, setMentionsOpen, setMobileActionsMoreId,
     setMobileComposerMenuOpen, setMobileNav, setMyCustomStatus, setMyStatus, setNotice,
-    setPinsOpen, setPipDismissed, setQuickSoundboardOpen, setRoomActivity, setSavedOpen,
+    setServers, setPinsOpen, setPipDismissed, setQuickSoundboardOpen, setRoomActivity, setSavedOpen,
     setServerMenuOpen, setShiftPressed, setStageChannelId, setStatusOpen, setTyping,
     showCustomConfirm, stageChannelId, statusOpen, typing, unread, user, userMenu, visibleDms,
     voiceChannelRef, voiceChannels, voiceEvictedRef, voiceMoveRef, voiceSignalRef,
@@ -112,11 +116,35 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
 
   useEffect(() => {
     if (!voice.channelId || !voice.isSfu || !voice.voiceRegion || !activeVoiceChannel) return;
-    const target = activeVoiceChannel.rtcRegion;
-    if (target && target !== "auto" && voice.voiceRegion !== target) {
-      void voice.switchRegion(target);
-    }
-  }, [voice.channelId, voice.isSfu, voice.voiceRegion, activeVoiceChannel, voice.switchRegion]);
+    const target = regionToFollow(voice.voiceRegions, activeVoiceChannel.rtcRegion, voice.voiceRegion);
+    if (target) void voice.switchRegion(target);
+  }, [voice.channelId, voice.isSfu, voice.voiceRegion, voice.voiceRegions, activeVoiceChannel, voice.switchRegion]);
+
+  // A call lives on one voice server, so moving it means changing the room's
+  // setting: the effect above then takes everyone in it along. Switching only
+  // your own connection would leave you unable to hear the others.
+  const moveCallToRegion = useCallback(
+    async (region: RtcRegion) => {
+      if (!activeVoiceChannel) return;
+      try {
+        const data = await apiFetch<{ servers: PublicServer[] }>(`/api/channels/${activeVoiceChannel.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ rtcRegion: region }),
+        });
+        setServers(data.servers);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : tNow("channelRegion.failed"));
+      }
+    },
+    [activeVoiceChannel, setNotice, setServers],
+  );
+  const canMoveCall = useMemo(() => {
+    const server = activeVoiceChannel && servers.find((one) => one.channels.includes(activeVoiceChannel));
+    return Boolean(
+      user && server &&
+        hasPermission(memberPermissions(user, server, membersById.get(user.id)?.roleIds?.[server.id]), Permission.MANAGE_CHANNELS),
+    );
+  }, [activeVoiceChannel, servers, user, membersById]);
   // Native apps: mirror the call into the Android notification + bubble or
   // the iOS call UI, and take Mute / Deafen / Leave presses back from them.
   useMobileShell({
@@ -1050,7 +1078,7 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
 
   return {
     ...s,
-    roomBitrates, isDevUser, voice, captions, activeVoiceChannel, nativeInVoiceRef, signedInId,
+    roomBitrates, isDevUser, voice, moveCallToRegion: canMoveCall ? moveCallToRegion : undefined, captions, activeVoiceChannel, nativeInVoiceRef, signedInId,
     currentRoom, mySeat, voiceSoundboardAllowed, voiceChannelName, nativeVoiceActionsRef,
     voiceRooms, voiceParticipants, livingRoom, floatingStream, activeScreenShare,
     userMenuVoiceJoinedAt, presenceOf, savePresence, typingNames, noteTyping, quickSwitcherOpen,

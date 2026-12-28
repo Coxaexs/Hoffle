@@ -86,6 +86,27 @@ export const ALL_PERMISSIONS = Object.values(Permission).reduce(
   0,
 );
 
+/**
+ * A member's permissions on a server from what the client already holds, so the
+ * UI can hide what they may not do. The server still checks every action.
+ */
+export function memberPermissions(
+  user: { id: string; isAdmin?: boolean },
+  server: {
+    ownerId?: string | null;
+    everyonePermissions?: number;
+    roles: readonly { id: string; permissions: number }[];
+  },
+  roleIds: readonly string[] = [],
+): number {
+  if (user.isAdmin || server.ownerId === user.id) return ALL_PERMISSIONS;
+  let mask = server.everyonePermissions || 0;
+  for (const role of server.roles) {
+    if (roleIds.includes(role.id)) mask |= role.permissions;
+  }
+  return mask & Permission.ADMINISTRATOR ? ALL_PERMISSIONS : mask;
+}
+
 /** Labels + descriptions for the role editor, in display order grouped by category. */
 export const PERMISSION_INFO: Array<{
   flag: PermissionFlag;

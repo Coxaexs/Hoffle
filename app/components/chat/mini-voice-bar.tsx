@@ -1,6 +1,6 @@
 "use client";
 
-import { regionLabel } from "@/lib/voice-regions";
+import { regionLabel, type RtcRegion } from "@/lib/voice-regions";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { AudioLines, Monitor, PhoneOff, Radio, Video, VideoOff, Volume2 } from "lucide-react";
 import { screenQualityLabel, type useVoice } from "../../hooks/use-voice";
@@ -20,6 +20,7 @@ import { SimpleCallButtons } from "./shell/simple-parts";
  */
 export function MiniVoiceBar({
   voice,
+  onSwitchRegion,
   roomName,
   soundboardServerId,
   quickSoundboardOpen,
@@ -31,6 +32,8 @@ export function MiniVoiceBar({
   stageOpen = false,
 }: {
   voice: ReturnType<typeof useVoice>;
+  /** Moves everyone in the call to another voice server; no button without it. */
+  onSwitchRegion?: (region: RtcRegion) => Promise<void>;
   /** The room's name, or the other person's in a DM call. */
   roomName: string;
   /** The server whose soundboard to offer, if the room belongs to one. */
@@ -203,7 +206,7 @@ export function MiniVoiceBar({
           isSfu={voice.isSfu ?? true}
           voiceRegion={voice.voiceRegion}
           voiceRegions={voice.voiceRegions}
-          onSwitchRegion={voice.switchRegion}
+          onSwitchRegion={onSwitchRegion}
           className="absolute bottom-[calc(100%+8px)] left-0 z-50 shadow-2xl"
         />
       )}

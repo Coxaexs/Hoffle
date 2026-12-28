@@ -110,4 +110,29 @@ describe("MiniVoiceBar", () => {
     const { container } = bar();
     await expectNoA11yViolations(container);
   });
+
+  it("moves the whole call from the connection details, never only this seat", async () => {
+    const onSwitchRegion = vi.fn().mockResolvedValue(undefined);
+    const switchRegion = vi.fn();
+    const voice = fakeVoice({
+      isSfu: true,
+      voiceRegion: "tr",
+      voiceRegions: [
+        { id: "tr", name: "Turkey" },
+        { id: "bg", name: "Bulgaria" },
+      ],
+      switchRegion,
+    });
+    bar({ voice, onSwitchRegion });
+    fireEvent.click(screen.getByLabelText(/^Voice Connection/i));
+    fireEvent.click(screen.getByText("Move call to Bulgaria"));
+    await vi.waitFor(() => expect(onSwitchRegion).toHaveBeenCalledWith("bg"));
+    expect(switchRegion).not.toHaveBeenCalled();
+    cleanup();
+
+    // Without the right to change the room (or in a DM call) there is no button.
+    bar({ voice });
+    fireEvent.click(screen.getByLabelText(/^Voice Connection/i));
+    expect(screen.queryByText(/^Move call to/)).toBeNull();
+  });
 });

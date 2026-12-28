@@ -13,9 +13,41 @@ export interface VoiceRegion {
   name: string;
   /** wss:// address (ws:// on a home network). */
   url: string;
+  /** Marks a server (e.g. home) as preferred for large 50+ audiences. */
+  highCapacity?: boolean;
+  /** Optional capacity hint, e.g. 200. */
+  maxPeople?: number;
 }
 /** What members see: never needs the address. */
-export type PublicVoiceRegion = Pick<VoiceRegion, "id" | "name">;
+export type PublicVoiceRegion = Pick<VoiceRegion, "id" | "name" | "highCapacity" | "maxPeople">;
+
+/** Strips the internal LiveKit URL while keeping public metadata. */
+export function toPublicVoiceRegion(region: VoiceRegion): PublicVoiceRegion {
+  return {
+    id: region.id,
+    name: region.name,
+    ...(region.highCapacity ? { highCapacity: true } : {}),
+    ...(typeof region.maxPeople === "number" ? { maxPeople: region.maxPeople } : {}),
+  };
+}
+
+/** Expected room audience size tiers for launch-time server & bitrate routing. */
+export type AudienceTier = "small" | "medium" | "large";
+export const AUDIENCE_TIERS: readonly AudienceTier[] = ["small", "medium", "large"];
+
+/** Viewer count threshold at which large-audience routing & 4.5 Mbps cap kick in. */
+export const LARGE_AUDIENCE_THRESHOLD = 50;
+/** Default screen-share bitrate ceiling (5 Mbps). */
+export const DEFAULT_MAX_BITRATE_BPS = 5_000_000;
+/** Mandatory bitrate ceiling for 50+ viewer streams (4.5 Mbps). */
+export const LARGE_AUDIENCE_MAX_BITRATE_BPS = 4_500_000;
+
+/** Representative audience size for a chosen tier. */
+export function audienceEstimateForTier(tier: AudienceTier): number {
+  if (tier === "large") return 100;
+  if (tier === "medium") return 35;
+  return 15;
+}
 
 /** A region's id. The list is the instance's own, so any well-formed id may exist. */
 export type RtcRegion = string;
@@ -48,8 +80,55 @@ export function envRegions(env: RegionEnv): VoiceRegion[] {
 }
 
 /** The wanted region, or the first one for "auto" and for a region that is gone. */
-export function resolveRegion(regions: VoiceRegion[], wanted: string | null | undefined): VoiceRegion | null {
+export function resolveRegion<T extends PublicVoiceRegion>(regions: T[], wanted: string | null | undefined): T | null {
   return regions.find((region) => region.id === wanted) ?? regions[0] ?? null;
+}
+
+/**
+ * Picks the best voice server for the expected audience size.
+ * For 50+ audiences, prefers a region flagged `highCapacity: true`, then falls
+ * back to any region whose id or name matches `/home/i`, else `resolveRegion`.
+ */
+export function pickRegionForAudience<T extends PublicVoiceRegion>(
+  regions: T[],
+  currentRegionId: string | null | undefined,
+  expectedAudience: number,
+): T | null {
+  if (!regions.length) return null;
+  if (Number.isFinite(expectedAudience) && expectedAudience >= LARGE_AUDIENCE_THRESHOLD) {
+    const flagged = regions.find((region) => region.highCapacity === true);
+    if (flagged) return flagged;
+    const home = regions.find((region) => /home/i.test(region.id) || /home/i.test(region.name));
+    if (home) return home;
+  }
+  return resolveRegion(regions, currentRegionId);
+}
+
+/**
+ * Effective screen-share bitrate ceiling in bps: 4.5 Mbps when expected or live
+ * participants reach 50+, otherwise 5 Mbps.
+ */
+export function effectiveMaxBitrateBps(expectedAudience: number, liveParticipants = 0): number {
+  const expected = Number.isFinite(expectedAudience) ? expectedAudience : 0;
+  const live = Number.isFinite(liveParticipants) ? liveParticipants : 0;
+  return Math.max(expected, live) >= LARGE_AUDIENCE_THRESHOLD
+    ? LARGE_AUDIENCE_MAX_BITRATE_BPS
+    : DEFAULT_MAX_BITRATE_BPS;
+}
+
+/**
+ * Where a live call should be, given its channel's setting; null to stay put.
+ * "auto" is the first region, as in the token route: newcomers are sent there,
+ * so people already in the call go too, or the room would split. A setting
+ * this list does not know (a server removed since) moves nobody.
+ */
+export function regionToFollow(
+  regions: PublicVoiceRegion[],
+  setting: string | null | undefined,
+  current: string | null | undefined,
+): RtcRegion | null {
+  const target = !setting || setting === "auto" ? regions[0] : regions.find((region) => region.id === setting);
+  return target && current && target.id !== current ? target.id : null;
 }
 
 /** The region after this one, for the "switch server" button; null with nowhere else to go. */
@@ -132,7 +211,21 @@ export function parseVoiceRegions(raw: unknown): { regions: VoiceRegion[] } | { 
       taken.add(id);
     }
     used.add(id);
-    regions.push({ id, name, url });
+    const highCapacity = entry.highCapacity === true ? true : undefined;
+    const rawMax =
+      typeof entry.maxPeople === "number"
+        ? entry.maxPeople
+        : typeof entry.maxPeople === "string" && entry.maxPeople.trim()
+          ? Number(entry.maxPeople)
+          : Number.NaN;
+    const maxPeople = Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(10_000, Math.round(rawMax)) : undefined;
+    regions.push({
+      id,
+      name,
+      url,
+      ...(highCapacity ? { highCapacity } : {}),
+      ...(maxPeople !== undefined ? { maxPeople } : {}),
+    });
   }
   return { regions };
 }
