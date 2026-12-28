@@ -278,7 +278,12 @@ export function validateMediaServerUrl(
   return { ok: true, url: `${parsed.origin}${cleanPath}` };
 }
 
-function mediaAuthHeaders(token?: string): Record<string, string> {
+/**
+ * How every request to a personal server signs in. The Authorization header is
+ * the one Jellyfin always takes: with legacy authorization switched off it
+ * refuses X-Emby-Token and `api_key`, which Emby still wants.
+ */
+export function mediaAuthHeaders(token?: string): Record<string, string> {
   const authParts = [
     'Client="Huddle"',
     'Device="Huddle Watch Together"',
@@ -513,10 +518,7 @@ export async function fetchMediaPoster(
   const res = await fetch(
     `${config.serverUrl}/Items/${encodeURIComponent(itemId)}/Images/Primary?maxWidth=${width}&quality=85`,
     {
-      headers: {
-        "X-Emby-Token": config.token,
-        "User-Agent": PARTY_USER_AGENT,
-      },
+      headers: { ...mediaAuthHeaders(config.token), Accept: "image/*" },
       signal: AbortSignal.timeout(10_000),
     },
   );
@@ -615,7 +617,8 @@ export async function verifyShareToken(
 /**
  * Builds the upstream Jellyfin/Emby HLS URL for a shared room session.
  * Uses a single `DeviceId` and `PlaySessionId` so the personal server only
- * transcodes once for all viewers in the room.
+ * transcodes once for all viewers in the room. The token is not in it: send
+ * mediaAuthHeaders along.
  */
 export function buildPersonalUpstreamUrl(
   config: PersonalMediaConfig,
@@ -635,7 +638,6 @@ export function buildPersonalUpstreamUrl(
       : CONVERSION_QUALITY[payload.quality];
 
   const params = new URLSearchParams({
-    api_key: config.token,
     MediaSourceId: mediaSource,
     PlaySessionId: partySession(payload.session, payload.quality),
     DeviceId: partyDevice(payload.session),

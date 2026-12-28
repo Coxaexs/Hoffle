@@ -1,8 +1,8 @@
 import { currentUser, unauthorized } from "@/lib/auth";
-import { PARTY_USER_AGENT } from "@/lib/jellyfin-proxy";
 import {
   buildPersonalUpstreamUrl,
   getDecryptedMediaConfig,
+  mediaAuthHeaders,
   rewriteHlsPlaylist,
   verifyShareToken,
 } from "@/lib/personal-media";
@@ -44,10 +44,7 @@ async function handleStream(
   try {
     upstream = await fetch(upstreamUrl, {
       method: request.method === "HEAD" ? "HEAD" : "GET",
-      headers: {
-        "User-Agent": PARTY_USER_AGENT,
-        "X-Emby-Token": config.token,
-      },
+      headers: { ...mediaAuthHeaders(config.token), Accept: "*/*" },
     });
   } catch {
     return new Response("Personal media server is unreachable", { status: 502 });

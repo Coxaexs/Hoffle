@@ -95,7 +95,7 @@ export async function subtitleTracks(url: string): Promise<SubtitleTrack[]> {
         index: s.Index!,
         label: extras.length ? `${name} (${extras.join(", ")})` : name,
         language,
-        url: `${link.base}/Videos/${link.itemId}/${mediaSourceId}/Subtitles/${s.Index}/0/Stream.vtt?api_key=${encodeURIComponent(link.apiKey)}`,
+        url: `${link.base}/Videos/${link.itemId}/${mediaSourceId}/Subtitles/${s.Index}/0/Stream.vtt?ApiKey=${encodeURIComponent(link.apiKey)}`,
       };
     });
   // Two tracks with the same name are told apart by number.

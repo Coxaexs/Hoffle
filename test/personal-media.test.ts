@@ -112,7 +112,9 @@ describe("Personal media encryption & tokens", () => {
 
     const url = buildPersonalUpstreamUrl(config, payload, "hls1/main/0.ts", new URLSearchParams("runtimeTicks=10000&api_key=attacker"));
     expect(url).toContain("https://media.example.com/jellyfin/Videos/item12345678/hls1/main/0.ts?");
-    expect(url).toContain("api_key=my-secret-token");
+    // The token goes in the Authorization header: Jellyfin may refuse it in the link.
+    expect(url).not.toContain("my-secret-token");
+    expect(url).not.toContain("attacker");
     expect(url).toContain("PlaySessionId=sess999-4");
     expect(url).toContain("DeviceId=huddle-party-sess999");
     expect(url).toContain("VideoBitrate=4000000");
@@ -216,7 +218,7 @@ describe.skipIf(!sqliteAvailable)("Personal media API routes", () => {
   it("connects, hides token on GET, mints signed stream URL, proxies HLS for another viewer, and disconnects", async () => {
     mockUser.current = { id: "owner-1", is_admin: 0 };
 
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === "https://media.example.com/System/Info") {
         return Response.json({ ServerName: "Alice's Jellyfin" });
@@ -225,6 +227,9 @@ describe.skipIf(!sqliteAvailable)("Personal media API routes", () => {
         return Response.json([{ Id: "jf-user-1", Policy: { IsAdministrator: true } }]);
       }
       if (url.includes("/Videos/movie123/master.m3u8")) {
+        // Jellyfin with legacy authorization off takes nothing but this header.
+        const auth = new Headers(init?.headers).get("authorization") ?? "";
+        if (!/^MediaBrowser .*Token="SECRET_API_KEY"/.test(auth)) return new Response(null, { status: 401 });
         return new Response(
           "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=4160000\nmain.m3u8?api_key=SECRET_API_KEY&MediaSourceId=movie123\n",
           { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } },

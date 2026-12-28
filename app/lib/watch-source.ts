@@ -153,7 +153,8 @@ function deviceId(): string {
 /** Jellyfin's HLS conversion of an item: H.264 + AAC stereo, up to 1080p. */
 export function jellyfinHlsUrl(link: JellyfinLink, mediaSourceId: string, session: { playSessionId: string; deviceId: string }): string {
   const params = new URLSearchParams({
-    api_key: link.apiKey,
+    // Not `api_key`: Jellyfin refuses that once legacy authorization is off.
+    ApiKey: link.apiKey,
     MediaSourceId: mediaSourceId,
     PlaySessionId: session.playSessionId,
     DeviceId: session.deviceId,
@@ -171,7 +172,7 @@ export function jellyfinHlsUrl(link: JellyfinLink, mediaSourceId: string, sessio
 
 /** The file itself, with seeking, for a browser that can play it. */
 export function jellyfinDirectUrl(link: JellyfinLink, mediaSourceId: string): string {
-  const params = new URLSearchParams({ static: "true", MediaSourceId: mediaSourceId, api_key: link.apiKey });
+  const params = new URLSearchParams({ static: "true", MediaSourceId: mediaSourceId, ApiKey: link.apiKey });
   return `${link.base}/Videos/${link.itemId}/stream?${params}`;
 }
 
@@ -193,7 +194,7 @@ export function jellyfinSource(link: JellyfinLink): Promise<MediaSourceInfo | "r
 async function fetchJellyfinSource(link: JellyfinLink): Promise<MediaSourceInfo | "refused" | null> {
   try {
     const response = await fetch(
-      `${link.base}/Items/${link.itemId}/PlaybackInfo?api_key=${encodeURIComponent(link.apiKey)}`,
+      `${link.base}/Items/${link.itemId}/PlaybackInfo?ApiKey=${encodeURIComponent(link.apiKey)}`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
     );
     if (response.status === 401 || response.status === 403) return "refused";
@@ -416,7 +417,7 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
     if (ownSession) {
       // Frees this viewer's own conversion rather than waiting for it to time out.
       // The shared one is the hub's to stop (when the film changes or the party ends).
-      const params = new URLSearchParams({ DeviceId: ownSession.deviceId, PlaySessionId: ownSession.playSessionId, api_key: link.apiKey });
+      const params = new URLSearchParams({ DeviceId: ownSession.deviceId, PlaySessionId: ownSession.playSessionId, ApiKey: link.apiKey });
       void fetch(`${link.base}/Videos/ActiveEncodings?${params}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
     }
   };
