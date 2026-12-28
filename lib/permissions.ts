@@ -350,6 +350,19 @@ export function canAccessServerSettings(
   return (permissions & SERVER_SETTINGS_PERMISSIONS) !== 0;
 }
 
+/** Who may always run a watch party they did not start: whoever manages the server, the channel or its members. */
+const WATCH_MODERATOR_PERMISSIONS =
+  Permission.ADMINISTRATOR |
+  Permission.MANAGE_SERVER |
+  Permission.MANAGE_CHANNELS |
+  Permission.MODERATE |
+  Permission.MUTE_MEMBERS |
+  Permission.MOVE_MEMBERS;
+
+export function moderatesWatch(permissions: number): boolean {
+  return (permissions & WATCH_MODERATOR_PERMISSIONS) !== 0;
+}
+
 export type MemberTagType = "owner" | "admin" | "mod" | "role";
 
 export interface MemberTagInfo {

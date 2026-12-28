@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { VideoTile } from "./types";
 import { EyeOff, Eye, Film, Monitor, Play } from "lucide-react";
 import type { WatchState } from "@/lib/lounge-shared";
-import { watchPosition } from "@/lib/lounge-shared";
+import { filmProgress, watchPosition } from "@/lib/lounge-shared";
 import { attachWatchSource } from "../../lib/watch-source";
 import { createRoomFollower, roomMoment } from "../../lib/watch-sync";
 import { partyPlayerOn } from "../../lib/tune-in";
@@ -25,6 +25,8 @@ export interface WatchPlayback {
   audible: boolean;
   /** The film reached its end: the room moves on to the queue. */
   onEnded?: () => void;
+  /** Player controls over the picture; `ready` is how many seconds of the film this player has (0: not known yet). */
+  controls?: (ready: number) => React.ReactNode;
 }
 
 /**
@@ -175,6 +177,7 @@ export function WatchSurface({
   volume,
   audible,
   onEnded,
+  controls,
 }: { url: string } & WatchPlayback) {
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -183,6 +186,7 @@ export function WatchSurface({
   const [problem, setProblem] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [buffering, setBuffering] = useState(false);
+  const [ready, setReady] = useState(0);
   const follower = useRef(createRoomFollower());
   const loadingFor = useRef(0);
 
@@ -191,6 +195,7 @@ export function WatchSurface({
     const element = videoRef.current;
     if (!element) return;
     setProblem(null);
+    setReady(0);
     follower.current = createRoomFollower();
     // Asking for CORS lets a frame be read for previews; watch-source asks
     // plainly instead when a site does not allow it.
@@ -219,13 +224,11 @@ export function WatchSurface({
       element.volume = Math.max(0, Math.min(1, level));
       element.muted = !loud || level <= 0;
       const duration = Number.isFinite(element.duration) ? element.duration : 0;
-      let expected = watchPosition(w, now());
-      let paused = w.paused;
-      if (duration && expected >= duration) {
-        expected = duration;
-        paused = true;
-        ended?.();
-      }
+      const film = filmProgress(w, now(), duration);
+      const expected = duration ? Math.min(film.at, duration) : film.at;
+      const paused = w.paused || film.over;
+      if (film.over) ended?.();
+      setReady(duration);
       const loading = element.readyState < 3;
       if (element.readyState >= 1) {
         const step = follower.current.next({
@@ -267,6 +270,7 @@ export function WatchSurface({
       <SubtitleOverlay url={url} time={() => { const video = videoRef.current; return video && video.readyState >= 2 ? video.currentTime : null; }} />
       {buffering && !problem && !blocked && <div className="watch-surface-note">{t("voice.tiles.loadingFilm")}</div>}
       {problem && <div className="watch-surface-problem">{problem}</div>}
+      {controls?.(ready)}
     </div>
   );
 }

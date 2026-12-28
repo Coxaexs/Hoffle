@@ -21,8 +21,9 @@ import { apiFetch, apiUrl } from "../lib/client";
 import type { MediaItem, MediaLibraryFolder, MediaServerKind } from "@/lib/personal-media";
 
 export interface WatchPersonalLibraryProps {
-  onPlay: (url: string, title: string) => void;
-  onQueue?: (url: string, title: string) => void;
+  /** `length` is the film's length in seconds, when the library knows it. */
+  onPlay: (url: string, title: string, length?: number) => void;
+  onQueue?: (url: string, title: string, length?: number) => void;
   maxQuality?: "4" | "8" | "original";
   disabled?: boolean;
 }
@@ -215,10 +216,11 @@ export function WatchPersonalLibrary({
         },
       );
       if (!res.streamUrl) throw new Error("Failed to start personal stream.");
+      const length = item.runTimeTicks ? Math.round(item.runTimeTicks / 10_000_000) : undefined;
       if (mode === "queue" && onQueue) {
-        onQueue(res.streamUrl, res.title || title);
+        onQueue(res.streamUrl, res.title || title, length);
       } else {
-        onPlay(res.streamUrl, res.title || title);
+        onPlay(res.streamUrl, res.title || title, length);
       }
     } catch (err) {
       setBrowserError(err instanceof Error ? err.message : "Could not start playback.");

@@ -90,7 +90,7 @@ export const TOOLBARS: Record<ToolbarId, { items: readonly string[]; hidden: rea
   call: {
     items: [
       "table", "living", "important", "priority", "sep1",
-      "mute", "deafen", "camera", "screen", "sep2",
+      "mute", "deafen", "camera", "screen", "watch", "sep2",
       "focus", "activities", "more", "qa", "sep3",
       "leave", "sep4", "popout", "fullscreen",
     ],

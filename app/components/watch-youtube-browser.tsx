@@ -29,6 +29,8 @@ export interface WatchYouTubeBrowserProps {
   onPlay: (selection: WatchYouTubeSelection) => void;
   /** Optional callback to add a video to the room's watch queue. */
   onQueue?: (selection: WatchYouTubeSelection) => void;
+  /** What the main button says when it does not start the video straight away. */
+  playLabel?: string;
   /** Optional callback to close or go back from the YouTube browser. */
   onBack?: () => void;
   /** Optional cap for HLS video bitrate (in Mbps). */
@@ -54,6 +56,7 @@ const CATEGORY_CHIPS: readonly CategoryChip[] = [
 export function WatchYouTubeBrowser({
   onPlay,
   onQueue,
+  playLabel,
   onBack,
   maxBitrateMbps,
   disabled = false,
@@ -462,7 +465,7 @@ export function WatchYouTubeBrowser({
                     ) : (
                       <Play size={13} />
                     )}
-                    Play Now
+                    {playLabel ?? "Play Now"}
                   </button>
                   {onQueue && (
                     <button

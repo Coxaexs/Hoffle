@@ -48,7 +48,7 @@ export function renderChatMain(v: ShellRenderState) {
     handleMessageTouchEnd, handleMessageTouchMove, handleMessageTouchStart, handleMessagesScroll,
     handleOpenReactionPicker, handleOpenReactionViewer, handleUnblockUser, hasOlder, hasUnmounted, mountedMessages, showCustomPrompt,
     hiddenServerEmojiIds, hideServerEmoji, hub, inDmHome, incomingDmCall, isDmBlocked, isSelfDm,
-    joinServerDirect, jumpToFirstUnread, jumpToLatest, jumpToMessage, leaveGroupDm, livingRoom,
+    joinServerDirect, jumpToFirstUnread, jumpToLatest, jumpToMessage, leaveGroupDm, livingRoom, watchParty,
     loadEmojis, loadOlder, loadSaved, longPressTriggeredRef, membersById, membersOpen,
     mentionActive, mentionInbox, mentionMatches, mentionsOpen, mentionsTab, messageEndRef,
     messageFont, messages, messagesScrollRef, mobileActionsMoreId, mobileComposerMenuOpen,
@@ -242,6 +242,7 @@ export function renderChatMain(v: ShellRenderState) {
               voice={voice}
               captions={voice.channelId === stageChannel.id ? captions : undefined}
               livingRoom={voice.channelId === stageChannel.id ? livingRoom : undefined}
+              party={voice.channelId === stageChannel.id ? watchParty : undefined}
               nowPlaying={voice.channelId === stageChannel.id ? roomPlayer : null}
               joined={voice.channelId === stageChannel.id}
               onJoin={() => void openVoiceChannel(stageChannel)}

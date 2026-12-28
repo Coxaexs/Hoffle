@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useI18n } from "../lib/i18n-context";
 import { Radio, Server, ShieldAlert, Users } from "lucide-react";
 import {
   audienceEstimateForTier,
@@ -23,11 +24,11 @@ export interface AudienceLaunchPickerProps {
 const TIER_OPTIONS: ReadonlyArray<{
   tier: AudienceTier;
   range: string;
-  label: string;
+  label: "wp.audSmall" | "wp.audMedium" | "wp.audLarge";
 }> = [
-  { tier: "small", range: "≤15", label: "Small" },
-  { tier: "medium", range: "15–50", label: "Medium" },
-  { tier: "large", range: "50–150+", label: "Large / Event" },
+  { tier: "small", range: "≤15", label: "wp.audSmall" },
+  { tier: "medium", range: "15–50", label: "wp.audMedium" },
+  { tier: "large", range: "50–150+", label: "wp.audLarge" },
 ];
 
 function formatMbps(bps: number): string {
@@ -48,6 +49,7 @@ export function AudienceLaunchPicker({
   onRegionSelect,
   liveCount = 0,
 }: AudienceLaunchPickerProps) {
+  const { t } = useI18n();
   const lockedLarge = liveCount >= LARGE_AUDIENCE_THRESHOLD;
   const effectiveTier: AudienceTier = lockedLarge ? "large" : value;
   const expectedCount = Math.max(audienceEstimateForTier(effectiveTier), liveCount);
@@ -76,17 +78,17 @@ export function AudienceLaunchPicker({
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
           <Users size={13} className="text-zinc-400" />
-          İzleyici sayısı
+          {t("wp.audience")}
         </span>
         {lockedLarge && (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 ring-1 ring-amber-400/30">
             <ShieldAlert size={11} />
-            50+ izleyici: 4.5 Mbps tavanı aktif
+            {t("wp.audCap")}
           </span>
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Expected audience size">
+      <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={t("wp.audience")}>
         {TIER_OPTIONS.map((opt) => {
           const active = effectiveTier === opt.tier;
           const disabled = lockedLarge && opt.tier !== "large";
@@ -109,7 +111,7 @@ export function AudienceLaunchPicker({
               ].join(" ")}
             >
               <span className="text-xs font-semibold leading-tight">{opt.range}</span>
-              <span className="text-[10px] text-zinc-400 leading-tight">{opt.label}</span>
+              <span className="text-[10px] text-zinc-400 leading-tight">{t(opt.label)}</span>
             </button>
           );
         })}
@@ -121,7 +123,7 @@ export function AudienceLaunchPicker({
           <span>Max {maxMbps} Mbps</span>
           <span className="text-zinc-500">·</span>
           <Server size={12} className="text-zinc-400" />
-          <span className="truncate">Sunucu: {recommended ? recommended.name : "Varsayılan"}</span>
+          <span className="truncate">{t("wp.audServer", { name: recommended ? recommended.name : t("wp.audServerDefault") })}</span>
         </span>
         {recommended?.highCapacity && (
           <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">

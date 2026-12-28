@@ -14,9 +14,10 @@ import type { DirectoryTab } from "../../components/onboarding-directory-dialog"
 import { type MentionEntry } from "../../lib/chat/types";
 import { DM_HOME } from "../../lib/chat/constants";
 import { hasLiveVideo } from "../../components/voice-stage/tiles";
-import { awaitingScreen, subscribeTuneIn, tuneInVersion, watchingParty } from "../../lib/tune-in";
+import { awaitingScreen, subscribeTuneIn, tuneInVersion, watchingParty, watchTileKey } from "../../lib/tune-in";
 import { useLiveCaptions } from "../use-live-captions";
 import { useLivingRoom } from "../use-living-room";
+import { useWatchParty } from "../use-watch-party";
 import { usePlayer } from "../use-player";
 import { useVoice } from "../use-voice";
 import { apiFetch } from "../../lib/client";
@@ -268,6 +269,18 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
     participants: voiceParticipants,
     send: hub.send,
   });
+  /** What this person may do in the server the call is in, which need not be the one on screen. */
+  const voicePermissions = useMemo(() => {
+    const server = servers.find((entry) => entry.channels.some((channel) => channel.id === voice.channelId));
+    return user && server ? memberPermissions(user, server, membersById.get(user.id)?.roleIds?.[server.id]) : 0;
+  }, [servers, voice.channelId, user, membersById]);
+  const watchParty = useWatchParty({
+    room: livingRoom,
+    participants: voiceParticipants,
+    userId: user?.id ?? null,
+    permissions: voicePermissions,
+    hubNow: hub.serverNow,
+  });
 
   // Real viewer counts: tell the hub whose screen shares this tab is receiving
   // (tuned in, not hidden) and whether a player is showing the watch party.
@@ -377,6 +390,8 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
   /** Stream currently focused or active in screenshare for the unified top header */
   const activeScreenShare = useMemo(() => {
     if (focusedStreamInfo?.isScreen) {
+      // A film brings its own bar: volume, quality and who has the controls.
+      if (voice.channelId && focusedStreamInfo.streamId === watchTileKey(voice.channelId)) return null;
       return focusedStreamInfo;
     }
     if (floatingStream?.kind === "screen") {
@@ -389,7 +404,7 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
       };
     }
     return null;
-  }, [focusedStreamInfo, floatingStream]);
+  }, [focusedStreamInfo, floatingStream, voice.channelId]);
 
   /** When the person in the open member menu took their voice seat, if any. */
   const userMenuVoiceJoinedAt = useMemo(() => {
@@ -1080,7 +1095,7 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
     ...s,
     roomBitrates, isDevUser, voice, moveCallToRegion: canMoveCall ? moveCallToRegion : undefined, captions, activeVoiceChannel, nativeInVoiceRef, signedInId,
     currentRoom, mySeat, voiceSoundboardAllowed, voiceChannelName, nativeVoiceActionsRef,
-    voiceRooms, voiceParticipants, livingRoom, floatingStream, activeScreenShare,
+    voiceRooms, voiceParticipants, livingRoom, watchParty, floatingStream, activeScreenShare,
     userMenuVoiceJoinedAt, presenceOf, savePresence, typingNames, noteTyping, quickSwitcherOpen,
     setQuickSwitcherOpen, shortcutsOpen, setShortcutsOpen, tutorial, setTutorial, directoryOpen,
     setDirectoryOpen, holdEmailPrompt, closeTutorial, pollDialogOpen, setPollDialogOpen, activeSlashCommand,

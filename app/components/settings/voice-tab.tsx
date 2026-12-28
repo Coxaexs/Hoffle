@@ -10,6 +10,7 @@ import { useI18n } from "../../lib/i18n-context";
 import { VoiceInput } from "./voice-input";
 import { ComboButton } from "./roles-tab";
 import { Tab } from "./types";
+import { setWatchPrefs, useWatchPrefs } from "../../lib/watch-prefs";
 
 export function VoiceTab({
   tab,
@@ -106,6 +107,7 @@ export function VoiceTab({
 }) {
   const { t } = useI18n();
   const [capturingWhisper, setCapturingWhisper] = useState(false);
+  const watch = useWatchPrefs();
   return (
     <>
       {tab === "voice" && (
@@ -162,6 +164,26 @@ export function VoiceTab({
                 checked={screenShareAudio}
                 onChange={(event) => onScreenShareAudioChange?.(event.target.checked)}
               />
+            </label>
+          </section>
+
+          <section className="vs-section" data-settings-anchor="films" data-settings-label={t("wp.setTitle")}>
+            <h3 className="field-label">{t("wp.setTitle")}</h3>
+            <label htmlFor="settings-watch-control">{t("wp.setControl")}</label>
+            <select
+              id="settings-watch-control"
+              value={watch.control}
+              onChange={(event) => setWatchPrefs({ control: event.target.value === "everyone" ? "everyone" : "host" })}
+            >
+              <option value="host">{t("wp.setControlHost")}</option>
+              <option value="everyone">{t("wp.everyone")}</option>
+            </select>
+            <label className="appearance-switch">
+              <span>
+                <strong>{t("wp.setPopup")}</strong>
+                <small>{t("wp.setPopupDesc")}</small>
+              </span>
+              <input type="checkbox" checked={watch.popup} onChange={(event) => setWatchPrefs({ popup: event.target.checked })} />
             </label>
           </section>
 

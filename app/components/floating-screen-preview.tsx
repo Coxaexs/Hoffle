@@ -6,7 +6,10 @@ import { useI18n } from "../lib/i18n-context";
 
 export interface FloatingScreenPreviewProps {
   channelName: string;
-  stream: MediaStream;
+  /** The call's video; leave it out when `media` brings its own player. */
+  stream?: MediaStream | null;
+  /** What to show instead of a stream (the watch party's film). */
+  media?: React.ReactNode;
   streamerName: string;
   streamKind?: "screen" | "camera";
   viewerCount?: number;
@@ -19,11 +22,18 @@ export interface FloatingScreenPreviewProps {
   onVolumeChange?: (volume: number) => void;
   onToggleMute?: () => void;
   isSelf?: boolean;
+  size?: { width: number; height: number };
+  /** Where this window's place on the screen is remembered. */
+  positionKey?: string;
+  className?: string;
 }
+
+const DEFAULT_SIZE = { width: 300, height: 175 };
 
 export function FloatingScreenPreview({
   channelName,
-  stream,
+  stream = null,
+  media,
   streamerName,
   streamKind = "screen",
   viewerCount = 1,
@@ -36,20 +46,23 @@ export function FloatingScreenPreview({
   onVolumeChange,
   onToggleMute,
   isSelf = false,
+  size = DEFAULT_SIZE,
+  positionKey = "huddle_screen_preview_pos",
+  className = "",
 }: FloatingScreenPreviewProps) {
   const { t } = useI18n();
   const cardRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Card dimensions
-  const cardWidth = 300;
-  const cardHeight = 175;
+  const cardWidth = size.width;
+  const cardHeight = size.height;
 
   // Initialize position synchronously (clamped to screen or saved in localStorage)
   const [pos, setPos] = useState<{ x: number; y: number }>(() => {
     if (typeof window !== "undefined") {
       try {
-        const saved = localStorage.getItem("huddle_screen_preview_pos");
+        const saved = localStorage.getItem(positionKey);
         if (saved) {
           const parsed = JSON.parse(saved);
           if (typeof parsed.x === "number" && typeof parsed.y === "number") {
@@ -142,7 +155,7 @@ export function FloatingScreenPreview({
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     // Don't intercept button clicks (back, close, maximize buttons)
-    if (target.closest("button") || target.closest("a")) return;
+    if (target.closest("button, a, input, .watch-bar")) return;
 
     const currentX = pos.x;
     const currentY = pos.y;
@@ -193,7 +206,7 @@ export function FloatingScreenPreview({
 
         setPos((latestPos) => {
           try {
-            localStorage.setItem("huddle_screen_preview_pos", JSON.stringify(latestPos));
+            localStorage.setItem(positionKey, JSON.stringify(latestPos));
           } catch {
             // Ignore
           }
@@ -222,13 +235,13 @@ export function FloatingScreenPreview({
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  }, [cardWidth, cardHeight]);
 
   return (
     <aside
       ref={cardRef}
       aria-label={`${streamerName}'s screen preview`}
-      className={`floating-screen-preview ${isDragging ? "is-dragging" : ""}`}
+      className={`floating-screen-preview ${isDragging ? "is-dragging" : ""} ${className}`}
       style={{
         transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
         width: `${cardWidth}px`,
@@ -238,7 +251,7 @@ export function FloatingScreenPreview({
     >
       {/* Video Content */}
       <div className="preview-video-box">
-        <video
+        {media ?? <video
           ref={bindVideoRef}
           autoPlay
           playsInline
@@ -254,7 +267,7 @@ export function FloatingScreenPreview({
             void el.play().catch(() => undefined);
           }}
           className="preview-video"
-        />
+        />}
       </div>
 
       {/* Top Header Overlay */}

@@ -42,6 +42,21 @@ In the top right of the Watch Together panel:
 
 If you click **Watch together** inside the [3D Living Room](/en/help/living-room), the same video plays on the living room TV or the cinema screen.
 
+## Films in the call
+
+You don't need the music bot to watch a film together. In a voice room, press the **film button** in the bottom bar (**Watch** in the Simple interface), pick a YouTube video, a film from your own library, a link or a file, and it plays right on the call for everyone who presses **Go Ahead**. The living room TV and the cinema show the same film.
+
+**Who has the controls.** Everyone sees the bar with the timeline and has their own volume. Playing, pausing, seeking, changing the film and stopping belong to whoever started it, and to moderators (people who can manage the server or its channels, or moderate members). Before you start, or later from the gear on the bar, you can:
+
+- pick **Everyone**, so anyone in the call can use the controls,
+- or keep it on **Host** and tick the people you want to hand the controls to.
+
+If the person who started the film leaves the call, anyone can use the controls until someone takes over.
+
+**Queue.** Anyone can add a film to the queue and vote for one, even without the controls.
+
+**In another channel.** Go to another channel and the film stays with you in a small window. Drag it where you like; the arrow takes you back to the call and **×** closes it. You can turn this off, and choose who gets the controls of films you start, in **Settings → Voice & Video → Watching films together**.
+
 ## Reels Together
 
 Reels Together lets your group swipe through short vertical videos (YouTube Shorts) together. Everyone sees the same clip at the same time, and swiping moves the whole group to the next one. Over time, the feed learns what the room likes.

@@ -11,7 +11,7 @@ import { apiFetch } from "../../client";
 import { BOT_ACTIVITY_NAMES, type RoomActivity } from "@/lib/activities";
 import type { PostBotMessage } from "./types";
 import { needsYouTubeDownload, resolveVideo } from "../../watch-video";
-import type { WatchQuality } from "@/lib/lounge-shared";
+import type { WatchControl, WatchQuality } from "@/lib/lounge-shared";
 
 export interface WatchContext {
   voiceChannelId: string | null;
@@ -22,7 +22,11 @@ export interface WatchContext {
   onActivity: (activity: RoomActivity, voiceChannelId: string) => void;
   /** /watch <this> or /reels <these topics>. */
   what?: string;
-  sendLoungeSet?: (key: "watch", value: unknown) => void;
+  sendLoungeSet?: (key: "watch" | "queue", value: unknown) => void;
+  /** Who has the controls of a film you start. */
+  control?: WatchControl;
+  /** Someone else has the controls of the film that is on: what you ask for is queued. */
+  screenTaken?: boolean;
   /** The film is on the room's screen. */
   onWatchStarted?: (voiceChannelId: string) => void;
 }
@@ -60,7 +64,12 @@ async function playOnScreen(what: string, ctx: WatchContext, voiceChannelId: str
     await postBotMessage(failed(error, "That video could not be played."));
     return;
   }
-  sendLoungeSet!("watch", { url: video.url, title: video.title, position: 0, paused: false, ...(quality ? { quality } : {}) });
+  if (ctx.screenTaken) {
+    sendLoungeSet!("queue", { op: "add", url: video.url, title: video.title, ...(quality ? { quality } : {}) });
+    await postBotMessage(`Added **${video.title}** to the queue. It plays when its turn comes; whoever started the film has the controls.`);
+    return;
+  }
+  sendLoungeSet!("watch", { url: video.url, title: video.title, position: 0, paused: false, ...(ctx.control ? { control: ctx.control } : {}), ...(quality ? { quality } : {}) });
   onWatchStarted?.(voiceChannelId);
   await postBotMessage(
     `Now playing **${video.title}** for everyone in the voice room. It's on the stage, and on the living room's screen.`,
