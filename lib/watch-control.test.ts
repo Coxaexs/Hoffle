@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { HuddleHub } from "./hub";
-import type { WatchState } from "./lounge-shared";
+import { watchPosition, type WatchState } from "./lounge-shared";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class { constructor(public ctx: unknown) {} },
@@ -98,4 +98,48 @@ it("lets anyone queue, but only starts the next film when one ends or a controll
   // guest already said so once, before anyone was watching; two of three is enough.
   await set("other", "queue", { op: "next", from: A });
   expect(watch()).toMatchObject({ url: B, hostId: "host", by: "guest" });
+});
+
+it("holds the clock until the first player has a picture", async () => {
+  const { set, watch } = call(["host", "guest"]);
+  await set("host", "watch", film());
+  const started = watch()!;
+  expect(started.waiting).toBe(true);
+  expect(watchPosition(started, started.at + 75_000)).toBe(0);
+  // About an earlier moment: ignored.
+  await set("guest", "watchplayer", { is: "ready", at: started.at - 1, position: 0 });
+  expect(watch()?.waiting).toBe(true);
+  // Anyone watching may say so, controls or not; the film starts from there.
+  await set("guest", "watchplayer", { is: "ready", at: started.at, position: 0 });
+  expect(watch()).toMatchObject({ position: 0, hostId: "host", session: started.session });
+  expect(watch()?.waiting).toBeUndefined();
+  expect(watch()!.at).toBeGreaterThan(started.at);
+
+  // A pause does not wait for anyone; a jump does, also through a pause.
+  const now = () => watchPosition(watch()!, Date.now() + 500);
+  await set("host", "watch", film(A, { paused: true, position: now() }));
+  expect(watch()?.waiting).toBeUndefined();
+  await set("host", "watch", film(A, { position: 900 }));
+  await set("host", "watch", film(A, { paused: true, position: 900 }));
+  expect(watch()).toMatchObject({ waiting: true, paused: true, position: 900 });
+});
+
+it("waits for a player that ran dry only when nobody else is watching", async () => {
+  const { send, set, watch } = call(["host", "guest"]);
+  await send("host", { t: "watching", screens: [], party: true });
+  await set("host", "watch", film());
+  await set("host", "watchplayer", { is: "ready", at: watch()!.at, position: 0 });
+  const playing = watch()!;
+  vi.advanceTimersByTime(20_000);
+  await send("guest", { t: "watching", screens: [], party: true });
+  await set("host", "watchplayer", { is: "stalled", at: playing.at, position: 12 });
+  expect(watch()).toEqual(playing);
+  await send("guest", { t: "watching", screens: [], party: false });
+  await set("host", "watchplayer", { is: "stalled", at: playing.at, position: 12 });
+  expect(watch()).toMatchObject({ waiting: true, position: 12 });
+  // Never forward, and not back to the start of a long film.
+  await set("host", "watchplayer", { is: "ready", at: watch()!.at, position: 12 });
+  vi.advanceTimersByTime(600_000);
+  await set("host", "watchplayer", { is: "stalled", at: watch()!.at, position: 0 });
+  expect(watch()!.position).toBeGreaterThan(400);
 });

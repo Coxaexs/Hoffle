@@ -36,7 +36,9 @@ import {
   type TablePawn,
   type TablePing,
   type WatchActor,
+  applyPlayerReport,
   type WatchControlPatch,
+  type WatchPlayerReport,
   type WatchQueue,
   type WatchState,
 } from "./lounge-shared";
@@ -1204,7 +1206,7 @@ export class HuddleHub extends DurableObject {
         if (!room) return;
         const key = event.key;
         if (
-          key !== "watch" && key !== "watchcontrol" && key !== "queue" && key !== "initiative" && key !== "gm" && key !== "card" &&
+          key !== "watch" && key !== "watchcontrol" && key !== "watchplayer" && key !== "queue" && key !== "initiative" && key !== "gm" && key !== "card" &&
           key !== "character" && key !== "hiddenroll" && key !== "house" && key !== "tablemap" &&
           key !== "pawn" && key !== "area" && key !== "grid" && key !== "fog" && key !== "ping" &&
           key !== "spellfx" && key !== "lounge" && key !== "loungefx"
@@ -1374,6 +1376,15 @@ export class HuddleHub extends DurableObject {
           if (clean) {
             this.tellCompanion(attachment.userId, { type: "character", value: clean as Record<string, unknown> });
           }
+          return;
+        }
+        if (key === "watchplayer") {
+          // The film waits for a picture; anyone watching may say theirs is there.
+          const next = clean ? applyPlayerReport(watchBefore, clean as WatchPlayerReport, this.viewersOf(room, null).length, now) : null;
+          if (!next) return;
+          bag.watch = next;
+          await this.saveLoungeShared();
+          send("watch", next, true);
           return;
         }
         if (key === "watchcontrol") {

@@ -61,6 +61,7 @@ import { createRoomFollower, roomMoment } from "../lib/watch-sync";
 import { OPEN_WATCH_PANEL, partyPlayerOn, tunedWatch, watchTileKey } from "../lib/tune-in";
 import { WatchBar } from "./watch-bar";
 import type { WatchParty } from "../hooks/use-watch-party";
+import { FilmLoading } from "./film-loading";
 import { SubtitleOverlay } from "./watch-subtitles";
 import { apiFetch } from "../lib/client";
 import { playCriticalFumbleSound, playCriticalSuccessSound, playDiceRollSound } from "../lib/dice-sounds";
@@ -1798,6 +1799,10 @@ export function LivingRoomView({ room, film, participants, connectionId, speakin
     /** Since when the film has had too little to play on (a moment's wait is not worth a message). */
     let watchLoadingSince: number | null = null;
     let watchInfoAt = 0;
+    /** The hub hears from this player at most once a second. */
+    let watchReportAt = 0;
+    /** This source has shown a picture, so where it stands means something. */
+    let watchHasPlayed = false;
     const dropWatch = () => {
       if (watchVideo) { watchVideo.pause(); watchDetach?.(); watchDetach = null; watchVideo.removeAttribute("src"); watchVideo.load(); }
       watchCounted?.(); watchCounted = null;
@@ -1832,6 +1837,7 @@ export function LivingRoomView({ room, film, participants, connectionId, speakin
         dropWatch();
         watchFollower = createRoomFollower();
         watchLoadingSince = null;
+        watchHasPlayed = false;
         const element = document.createElement("video");
         // A link has to allow this site to read it, or the browser will not hand its picture to the screen.
         element.crossOrigin = "anonymous";
@@ -1864,17 +1870,29 @@ export function LivingRoomView({ room, film, participants, connectionId, speakin
       const duration = Number.isFinite(element.duration) ? element.duration : 0;
       const progress = filmProgress(w, (live.current.serverNow ?? Date.now)(), duration);
       const expected = duration ? Math.min(progress.at, duration) : progress.at;
-      const paused = w.paused || progress.over;
       // Over: start the next film in the queue.
       if (progress.over) live.current.film?.ended();
       const now = performance.now();
       const loading = element.readyState < 3;
+      // Loaded before the room's clock runs: stand on the first frame.
+      const paused = w.paused || progress.over || Boolean(w.waiting && !loading);
       if (element.readyState >= 1) {
         const step = watchFollower.next({ current: element.currentTime, expected, paused, loading, seeking: element.seeking, moment: roomMoment(w), now });
         if (step.seekTo !== null) element.currentTime = step.seekTo;
         element.playbackRate = step.rate;
       }
       watchLoadingSince = loading && !paused ? watchLoadingSince ?? now : null;
+      const report = (is: "ready" | "stalled", position: number) => {
+        if (now - watchReportAt < 1000) return;
+        watchReportAt = now;
+        live.current.film?.report({ is, at: w.at, position });
+      };
+      if (!loading && !element.seeking) {
+        watchHasPlayed = true;
+        if (w.waiting && Math.abs(element.currentTime - expected) < 1) report("ready", expected);
+      } else if (!w.waiting && !watchError && watchLoadingSince !== null && now - watchLoadingSince > 3000) {
+        report("stalled", watchHasPlayed ? element.currentTime : expected);
+      }
       if (paused && !element.paused) element.pause();
       else if (!paused && element.paused && !watchBlocked) tryPlay();
       if (parts.screenMaterial.map !== watchTexture) {
@@ -1887,7 +1905,7 @@ export function LivingRoomView({ room, film, participants, connectionId, speakin
       parts.cinemaLights?.setScreenActive(!paused);
       if (now - watchInfoAt > 500) {
         watchInfoAt = now;
-        const buffering = watchLoadingSince !== null && now - watchLoadingSince > 2000;
+        const buffering = watchLoadingSince !== null && (Boolean(w.waiting) || now - watchLoadingSince > 2000);
         setWatchInfo((old) => (old.duration === duration && Math.abs(old.current - element.currentTime) < 0.4 && old.blocked === watchBlocked && old.error === watchError && old.buffering === buffering
           ? old : { duration, current: element.currentTime, blocked: watchBlocked, error: watchError, buffering }));
       }
@@ -3134,7 +3152,7 @@ export function LivingRoomView({ room, film, participants, connectionId, speakin
       )}
       {subtitlesEnabled && room.shared.watch?.url && <SubtitleOverlay url={room.shared.watch.url} time={() => watchApi.current.time()} className="watch-subtitles-room" />}
       {watchInfo.error && <div className="watch-surface-problem watch-room-note">{watchInfo.error}</div>}
-      {watchInfo.buffering && !watchInfo.error && <div className="watch-surface-note watch-room-note">{tNow("livingRoom.loadingFilm")}</div>}
+      {watchInfo.buffering && !watchInfo.error && <FilmLoading room />}
       {!controlsHidden && venueId === "meadow" && (canFish || fishing.phase !== "idle" || lastCatch) && (
         <FishingPanel
           phase={fishing} canFish={canFish} lastCatch={lastCatch} tackle={tackle}

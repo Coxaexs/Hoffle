@@ -44,6 +44,7 @@ export function WatchPopup({ party, channelName, viewers, volume, muted, deafene
           volume={deafened || muted ? 0 : volume / 100}
           audible
           onEnded={party.ended}
+          onPlayer={party.report}
           controls={(ready) => <WatchBar party={party} ready={ready} compact />}
         />
       )}

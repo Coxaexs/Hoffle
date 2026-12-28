@@ -235,7 +235,6 @@ export const features = {
   "livingRoom.fullScreen": "Full screen",
   "livingRoom.exitFullScreen": "Exit full screen",
   "livingRoom.hideControls": "Hide controls (H)",
-  "livingRoom.loadingFilm": "Loading the film…",
   "livingRoom.leaveDecks": "Leave the decks",
   "livingRoom.standUp": "Stand up",
   "livingRoom.sitHere": "Sit here",

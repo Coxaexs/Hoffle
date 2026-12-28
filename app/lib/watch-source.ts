@@ -58,6 +58,13 @@ export const NO_H264 = "This browser cannot play H.264 video, so it cannot show 
 const BLANK_SECONDS = 6;
 
 /**
+ * How long hls.js waits for a playlist or a piece of film. Its own limit is 10
+ * seconds, after which it asks again from scratch: a busy home server that
+ * needs 20 to start a conversion then never gets to finish one.
+ */
+const PATIENCE = { maxTimeToFirstByteMs: 55_000, maxLoadTimeMs: 120_000 };
+
+/**
  * Whether to hand HLS to the browser itself. Only Apple's player earns that:
  * Chromium browsers now say they can too, but theirs loads slowly and cannot
  * step down to a lower quality, so hls.js plays there (Edge, Opera, the
@@ -66,6 +73,8 @@ const BLANK_SECONDS = 6;
 export function playsHlsItself(video: Pick<HTMLVideoElement, "canPlayType">): boolean {
   return Boolean(video.canPlayType("application/vnd.apple.mpegurl")) && !/(Chrome|Chromium|Firefox)\//.test(navigator.userAgent);
 }
+
+const patient = <T extends { default: object }>(policy: T): T => ({ ...policy, default: { ...policy.default, ...PATIENCE } });
 
 /** Frames decoded so far, or null where the browser cannot say (or its count is not to be trusted). */
 function framesDecoded(video: HTMLVideoElement): number | null {
@@ -303,6 +312,9 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
       const player = new Hls({
         startPosition: options.startAt && options.startAt > 1 ? options.startAt : -1,
         maxBufferLength: 30,
+        manifestLoadPolicy: patient(Hls.DefaultConfig.manifestLoadPolicy),
+        playlistLoadPolicy: patient(Hls.DefaultConfig.playlistLoadPolicy),
+        fragLoadPolicy: patient(Hls.DefaultConfig.fragLoadPolicy),
       });
       // Start on the room's conversion; a lower one only starts if this viewer needs it.
       player.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
@@ -318,6 +330,7 @@ export function attachWatchSource(video: HTMLVideoElement, url: string, options:
         const refused = code >= 400 && code < 500;
         if (!refused && recoveries++ < 3) {
           if (data.type === Hls.ErrorTypes.MEDIA_ERROR) player.recoverMediaError();
+          else if (data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR || data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT) player.loadSource(ladderUrl);
           else player.startLoad();
           return;
         }

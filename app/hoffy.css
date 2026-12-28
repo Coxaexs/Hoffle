@@ -32,8 +32,33 @@
 /* Hidden until it starts to fall, so it doesn't hang over Hoffy's head during the delay. */
 @keyframes hoffy-hat { 0% { transform: translateY(-300px); opacity: 0; } 1% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
 
+/* A film on its way: Hoffy, a bucket, and popcorn popping out of it. */
+.film-loading {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 12px; background: rgba(12, 8, 24, .55); color: #fff; text-align: center; pointer-events: none; animation: hoffy-fade .3s both;
+}
+.film-loading-art { position: relative; width: clamp(64px, 34%, 168px); aspect-ratio: 1; flex: 0 1 auto; }
+.film-loading strong { font-size: 15px; }
+.film-loading small { max-width: 320px; font-size: 12px; opacity: .85; }
+.film-popcorn { position: absolute; left: 50%; bottom: -2%; width: 38%; translate: -50% 0; overflow: visible; }
+.film-pops path { transform-box: fill-box; transform-origin: 50% 50%; animation: film-pop 1.5s cubic-bezier(.3, 0, .6, 1) infinite; }
+.film-pops path:nth-child(1) { --dx: -26px; --up: -62px; }
+.film-pops path:nth-child(2) { --dx: -12px; --up: -92px; animation-delay: -.9s; }
+.film-pops path:nth-child(3) { --dx: 6px; --up: -74px; animation-delay: -.4s; }
+.film-pops path:nth-child(4) { --dx: 16px; --up: -98px; animation-delay: -1.2s; }
+.film-pops path:nth-child(5) { --dx: 28px; --up: -58px; animation-delay: -.65s; }
+@keyframes film-pop {
+  0%, 100% { transform: none; }
+  45% { transform: translate(var(--dx), var(--up)) rotate(200deg); }
+  80% { transform: translate(0, 0) rotate(360deg); }
+}
+.film-loading-room {
+  inset: auto auto 220px 50%; translate: -50% 0; width: min(260px, calc(100% - 24px)); border-radius: 16px; background: rgba(12, 8, 24, .72); animation: none;
+}
+.film-loading-room .film-loading-art { width: 96px; }
+
 @media (prefers-reduced-motion: reduce) {
-  .hoffy, .hoffy * { animation: none !important; }
+  .hoffy, .hoffy *, .film-loading, .film-pops path { animation: none !important; }
 }
 
 /* The opening screen. The chat layout's 3-column rule is !important, which

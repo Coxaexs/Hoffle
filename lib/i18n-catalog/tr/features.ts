@@ -236,7 +236,6 @@ export const features: Record<keyof typeof en, string> = {
   "livingRoom.fullScreen": "Tam ekran",
   "livingRoom.exitFullScreen": "Tam ekrandan çık",
   "livingRoom.hideControls": "Kontrolleri gizle (H)",
-  "livingRoom.loadingFilm": "Film yükleniyor…",
   "livingRoom.leaveDecks": "Kabinlerden ayrıl",
   "livingRoom.standUp": "Ayağa kalk",
   "livingRoom.sitHere": "Buraya otur",

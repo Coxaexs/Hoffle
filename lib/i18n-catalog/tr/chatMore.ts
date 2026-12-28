@@ -415,6 +415,7 @@ export const chatMore: Record<keyof typeof enChatMore, string> = {
   "voice.tiles.hide": "Gizle",
   "voice.tiles.clickToPlay": "Oynatmak için tıkla",
   "voice.tiles.loadingFilm": "Video yükleniyor…",
+  "voice.tiles.loadingFilmSlow": "Sunucu filmi hazırlıyor. Hazır olunca kendiliğinden başlar.",
 
   // Forum Panosu
   "chat.forum.editTags": "Etiketleri düzenle",

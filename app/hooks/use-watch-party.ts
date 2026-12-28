@@ -8,6 +8,7 @@ import {
   type QueueOp,
   type WatchActor,
   type WatchControl,
+  type WatchPlayerReport,
   type WatchQueue,
   type WatchState,
 } from "@/lib/lounge-shared";
@@ -42,6 +43,8 @@ export interface WatchParty {
   setControl: (control: WatchControl) => void;
   toggleHelper: (userId: string) => void;
   sendQueue: (op: QueueOp) => void;
+  /** This player has a picture, or has run dry: the film's clock waits for the first one (applyPlayerReport). */
+  report: (report: WatchPlayerReport) => void;
   /** This player reached the end: ask for the next film in the queue. */
   ended: () => void;
 }
@@ -104,6 +107,7 @@ export function useWatchParty({ room, participants, userId, permissions, hubNow 
         });
       },
       sendQueue: (op) => setShared("queue", op),
+      report: (report) => setShared("watchplayer", report),
       ended: () => {
         const top = queue?.films[0];
         if (!watch || !top) return;

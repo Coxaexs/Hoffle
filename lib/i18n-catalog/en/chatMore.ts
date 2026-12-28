@@ -417,6 +417,7 @@ export const chatMore = {
   "voice.tiles.hide": "Hide",
   "voice.tiles.clickToPlay": "Click to play",
   "voice.tiles.loadingFilm": "Loading the film…",
+  "voice.tiles.loadingFilmSlow": "The server is getting it ready. It starts by itself.",
 
   // Forum Board
   "chat.forum.editTags": "Edit tags",

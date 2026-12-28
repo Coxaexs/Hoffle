@@ -9,7 +9,7 @@ import { CLASSES, type AreaShape } from "./dnd-spells";
 import { sanitizeV5Sheet, type V5Sheet } from "./v5-sheet";
 import { AUDIENCE_TIERS, LARGE_AUDIENCE_THRESHOLD, type AudienceTier } from "./voice-regions";
 
-export type LoungeSharedKey = "watch" | "watchcontrol" | "queue" | "initiative" | "gm" | "card" | "character" | "hiddenroll" | "house" | "tablemap" | "pawn" | "area" | "grid" | "fog" | "ping" | "spellfx" | "lounge" | "loungefx";
+export type LoungeSharedKey = "watch" | "watchcontrol" | "watchplayer" | "queue" | "initiative" | "gm" | "card" | "character" | "hiddenroll" | "house" | "tablemap" | "pawn" | "area" | "grid" | "fog" | "ping" | "spellfx" | "lounge" | "loungefx";
 
 /** A video everyone watches in step. `position` is seconds into it at hub time `at`. */
 /**
@@ -29,6 +29,12 @@ export interface WatchState {
   /** Hub clock (ms) when `position` was true; the hub stamps it. */
   at: number;
   paused: boolean;
+  /**
+   * Nobody has a picture yet (a new film, or a jump to a part that is not
+   * loaded): the clock stands at `position` until the first player is ready.
+   * Only the hub sets it.
+   */
+  waiting?: true;
   by: string;
   /** Jellyfin films: as picked by whoever started it (absent: the player decides). */
   quality?: WatchQuality;
@@ -60,10 +66,42 @@ export interface WatchState {
 
 export const WATCH_HELPERS_MAX = 50;
 
+/** A change of position past this is somebody jumping, not the time a message takes. */
+const JUMP_SECONDS = 2;
+
 /** What a client asks for under the "watchcontrol" key; what is left out stays as it is. */
 export interface WatchControlPatch {
   control?: WatchControl;
   helpers?: string[];
+}
+
+/** What a viewer's player tells the hub under the "watchplayer" key. `at` is the watch state it is about. */
+export interface WatchPlayerReport {
+  /** "ready": it can play from where the clock stands. "stalled": it ran dry at `position`. */
+  is: "ready" | "stalled";
+  at: number;
+  position: number;
+}
+
+/** A stalled player may hold the film back this far (seconds), no further. */
+const STALL_BACK_MAX = 180;
+
+/**
+ * Starts the clock once the first player has a picture, or stops it when the
+ * only viewer's player has run dry. Null when it changes nothing.
+ */
+export function applyPlayerReport(watch: WatchState | null | undefined, report: WatchPlayerReport, viewers: number, now: number): WatchState | null {
+  // About a film, pause or jump that has since been replaced.
+  if (!watch || watch.at !== report.at) return null;
+  if (report.is === "ready") {
+    if (!watch.waiting) return null;
+    const { waiting: _waiting, ...rest } = watch;
+    return { ...rest, at: now };
+  }
+  // With company, a slow viewer catches up by themselves (watch-sync.ts) and nobody else waits.
+  if (watch.waiting || watch.paused || viewers !== 1) return null;
+  const clock = watchPosition(watch, now);
+  return { ...watch, position: Math.min(clock, Math.max(0, clock - STALL_BACK_MAX, report.position)), at: now, waiting: true };
 }
 
 /** The people a film's rules are weighed against. */
@@ -145,6 +183,8 @@ export function continueWatch(
       : { hostId: starter.userId, hostName: starter.name, control: next.control ?? "host", helpers: [] };
   if (same) {
     const quality = next.quality ?? same.quality;
+    const sameConversion = quality === same.quality && Boolean(same.session);
+    const jumped = Math.abs(next.position - watchPosition(same, next.at)) > JUMP_SECONDS;
     return {
       ...next,
       // Pausing a film does not make it yours, nor forget how it was started.
@@ -155,10 +195,11 @@ export function continueWatch(
       length: next.length ?? same.length,
       ...party,
       quality,
-      session: quality === same.quality && same.session ? same.session : newSession(),
+      session: sameConversion ? same.session : newSession(),
+      ...(same.waiting || jumped || !sameConversion ? { waiting: true as const } : {}),
     };
   }
-  return { ...next, ...party, session: newSession() };
+  return { ...next, ...party, session: newSession(), waiting: true };
 }
 
 /** A film waiting its turn on the screen. The room votes it up the queue. */
@@ -748,6 +789,11 @@ export function sanitizeShared(key: LoungeSharedKey, raw: unknown, by: string, n
       }
       return patch.control || patch.helpers ? patch : null;
     }
+    case "watchplayer": {
+      if (value.is !== "ready" && value.is !== "stalled") return null;
+      if (typeof value.at !== "number" || !Number.isFinite(value.at)) return null;
+      return { is: value.is, at: value.at, position: num(value.position, 0, 60 * 60 * 24) } satisfies WatchPlayerReport;
+    }
     case "house":
       return { level: num(value.level, 0, 1, 1), auto: value.auto !== false, at: now, by } satisfies HouseLights;
     case "initiative": {
@@ -1091,7 +1137,7 @@ export function applyQueue(
 
 /** Seconds into a shared video right now, given the hub clock. */
 export function watchPosition(watch: WatchState, hubNow: number): number {
-  return watch.paused ? watch.position : watch.position + Math.max(0, hubNow - watch.at) / 1000;
+  return watch.paused || watch.waiting ? watch.position : watch.position + Math.max(0, hubNow - watch.at) / 1000;
 }
 
 /**

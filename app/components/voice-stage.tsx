@@ -555,6 +555,7 @@ export function VoiceStage({
     volume: voice.deafened || watchPref.muted ? 0 : watchPref.volume / 100,
     audible,
     onEnded: party?.ended,
+    onPlayer: party?.report,
   } : null;
 
   // The film picker: over the stage, or the living room's own panel while that is open.
