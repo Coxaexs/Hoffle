@@ -113,7 +113,8 @@ export function renderChatOverlays(v: ShellRenderState) {
           listenerId={hub.connectionId}
           audibleSongs={voice.audibleSongs}
           quiet={voice.sideTalk.quiet}
-          tableLevel={voice.sideTalk.tableLevel / 100}
+          quietLevel={voice.sideTalk.quietLevel / 100}
+          turned={voice.sideTalk.away}
           enabled={voice.tableMode}
           hostId={voice.tableHostId}
           seatOrder={voice.tableSeatOrder}

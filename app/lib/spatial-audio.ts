@@ -55,6 +55,24 @@ export function tableLayout(ids: string[], hostId?: string | null): Map<string, 
   return seats;
 }
 
+/** How far round the table goes while you are leaning in: beside you to behind you, 0 being straight ahead. */
+const BEHIND_FROM = 115 * Math.PI / 180;
+const BEHIND_STEP = 12 * Math.PI / 180;
+
+/**
+ * A voice's place while you are turned to someone else: from its own seat (or
+ * straight ahead, without one) round to the side and behind, `turn` 0 to 1 of
+ * the way. It keeps to its own side, and never goes to dead centre behind you,
+ * which headphones make sound just like in front.
+ */
+export function turnedSeat(index: number, seat: TableSeat | null, turn: number): TableSeat {
+  const start = seat ? Math.atan2(seat.x, -seat.z) : 0;
+  const side = seat && Math.abs(seat.x) > 0.1 ? Math.sign(seat.x) : index % 2 ? 1 : -1;
+  const end = side * (BEHIND_FROM + BEHIND_STEP * Math.min(3, Math.floor(Math.max(0, index) / 2)));
+  const angle = start + (end - start) * Math.max(0, Math.min(1, turn));
+  return { pan: MAX_TABLE_PAN * Math.sin(angle), x: TABLE_RADIUS * Math.sin(angle), y: 0, z: -TABLE_RADIUS * Math.cos(angle) };
+}
+
 export const IMPORTANT_VOLUME_BOOST = 1.08;
 export const MAX_TABLE_PAN = 0.65;
 

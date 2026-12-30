@@ -47,6 +47,7 @@ import { CLUB_CHEERS, CLUB_CROWD_KINDS, cleanClubBatch, type ClubCrowdKind } fro
 import { CLUB_DECKS_SEAT, DEFAULT_DESK, cleanClubDesk, cleanClubFx, type ClubDesk } from "./club-desk";
 import { collectDueEventNotices, nextEventAlarm } from "./events";
 import { can, hasPermission, moderatesWatch, Permission } from "./permissions";
+import { isServerDm } from "./dnd-rules";
 import {
   applyOverwrites,
   loadOverwrites,
@@ -152,6 +153,10 @@ export interface Attachment {
   handRaised?: boolean;
   /** When the hand went up (hub clock), so hosts can take hands in order. */
   handRaisedAt?: number | null;
+  /** Runs the table in this room's server (Game Master); decided on join. */
+  runsTable?: boolean;
+  /** Hub-clock ms this seat last called everyone back to the table. */
+  gatheredAt?: number | null;
   /** Side talk as last set; read through sideStates, which drops what no longer holds. */
   sideTalk?: string | null;
   leaningTo?: string | null;
@@ -1553,7 +1558,9 @@ export class HuddleHub extends DurableObject {
         if (!sameSeat) {
           attachment.sideTalk = null;
           attachment.leaningTo = null;
+          attachment.gatheredAt = null;
         }
+        attachment.runsTable = info.kind !== "stage" && await this.seatRunsTable(info.serverId, attachment.userId);
         // Like the floor, decided from the database rather than the client.
         attachment.priorityAllowed = await this.seatMayPrioritySpeak(info.serverId, attachment.userId);
         attachment.prioritySpeaker = sameSeat && attachment.prioritySpeaker === true && attachment.priorityAllowed;
@@ -1830,8 +1837,8 @@ export class HuddleHub extends DurableObject {
           const target = inRoom.find((entry) => entry.attachment.connectionId === event.to)?.attachment;
           if (!changes.size || !target) return;
           const asked = `${attachment.userId}>${target.userId}`;
-          if (changes.size > 1) {
-            // Answered, by whoever it was: neither has been ignoring the other.
+          if (changes.get(attachment.connectionId)?.leaningTo == null) {
+            // Together now, however it came about: neither has been ignoring the other.
             for (const key of this.leansAsked.keys()) {
               if (key === asked || key.startsWith(`${target.userId}>`)) this.leansAsked.delete(key);
             }
@@ -1844,6 +1851,19 @@ export class HuddleHub extends DurableObject {
           for (const entry of inRoom) {
             const change = changes.get(entry.attachment.connectionId);
             if (change) this.saveAttachment(entry.socket, { ...entry.attachment, ...change });
+          }
+          this.broadcastVoice(room);
+          return;
+        }
+        if (event.action === "gather") {
+          // Asked again here rather than read off the seat: a role may have been taken away since.
+          if (!(await this.seatRunsTable((await this.channelInfo(room)).serverId, attachment.userId))) return;
+          for (const entry of this.sockets()) {
+            const seat = entry.attachment;
+            if (seat.voiceChannelId !== room) continue;
+            const self = seat.connectionId === attachment.connectionId;
+            if (!self && !seat.sideTalk && !seat.leaningTo) continue;
+            this.saveAttachment(entry.socket, { ...seat, sideTalk: null, leaningTo: null, leaningAt: null, ...(self && { gatheredAt: Date.now() }) });
           }
           this.broadcastVoice(room);
           return;
@@ -2420,6 +2440,12 @@ export class HuddleHub extends DurableObject {
     return can(this.db, userId, serverId, Permission.PRIORITY_SPEAKER).catch(() => false);
   }
 
+  /** Whether this member is a Game Master there: the configured role, or whoever manages the channels. */
+  private async seatRunsTable(serverId: string, userId: string): Promise<boolean> {
+    if (!this.db || !serverId) return false;
+    return isServerDm(this.db, userId, serverId).catch(() => false);
+  }
+
   /** Whether this seat is in a stage and not allowed to be heard. */
   private async seatIsSilenced(attachment: Attachment): Promise<boolean> {
     if (!attachment.voiceChannelId) return false;
@@ -2523,6 +2549,8 @@ export class HuddleHub extends DurableObject {
           screenViewers: attachment.screenStreamId ? this.viewersOf(channelId, attachment.connectionId) : undefined,
           sfu: attachment.sfu || undefined,
           karaokeLead: attachment.karaokeLead || undefined,
+          runsTable: attachment.runsTable || undefined,
+          gatheredAt: attachment.gatheredAt || undefined,
           sideTalk: side.get(attachment.connectionId)?.sideTalk || undefined,
           leaningTo: side.get(attachment.connectionId)?.leaningTo || undefined,
           leaningAt: side.get(attachment.connectionId)?.leaningAt || undefined,

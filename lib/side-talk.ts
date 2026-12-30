@@ -4,9 +4,10 @@
  *
  * Unlike a whisper nothing here is private: every microphone still reaches the
  * whole room, everyone can see who is in a side talk, and each listener's own
- * app does the lowering. The one rule everything follows: nobody changes what
- * you hear but you. Leaning in to someone changes only your own sound (and how
- * loud you are to the rest); theirs changes once they lean back.
+ * app does the lowering. The one rule everything follows: nobody can pull you
+ * away from the table but you. Leaning in to someone there changes only your
+ * own sound (and how loud you are to the rest); theirs changes once they lean
+ * back. A side talk already going is open: anyone may walk up and join it.
  */
 
 /** How long an unanswered lean lasts, and how long its light shows. */
@@ -19,8 +20,10 @@ export const LEAN_AGAIN_MS = 30_000;
 export const SIDE_TALK_QUIET_MS = 25_000;
 /** With fewer people than this there is no table left to lean away from. */
 export const SIDE_TALK_MIN_PEOPLE = 3;
-/** How loud the rest of the table sounds, in percent of its usual loudness. */
+/** From a side talk: how loud the rest of the table sounds, in percent of its usual loudness. */
 export const TABLE_LEVEL_DEFAULT = 60;
+/** From the table: how loud other people's side talks sound. A murmur, so the table keeps its thread. */
+export const MURMUR_LEVEL_DEFAULT = 35;
 
 /** The part of a seat side talk cares about; both the hub's and the clients' seats fit. */
 export interface SideSeat {
@@ -63,9 +66,10 @@ export function sideStates(seats: readonly SideSeat[], now: number, window = LEA
 }
 
 /**
- * `from` leans in to `to`. When `to` (or the side talk they belong to) was
- * already leaning this way it is the answer, and they are in a side talk
- * together; otherwise it is only a lean. Returns the seats that change.
+ * `from` leans in to `to`. Someone in a side talk is simply joined there. When
+ * `to` was already leaning this way it is the answer, and they are in a side
+ * talk together; otherwise it is only a lean, and `to` stays as they were.
+ * Returns the seats that change.
  */
 export function leanIn(
   seats: readonly SideSeat[], from: string, to: string, now: number, newId: () => string,
@@ -81,14 +85,17 @@ export function leanIn(
   const them = states.get(to)!;
   if (me.sideTalk && me.sideTalk === them.sideTalk) return changes;
 
+  // A side talk is open to whoever walks up to it.
+  if (them.sideTalk) {
+    changes.set(from, { sideTalk: them.sideTalk, leaningTo: null, leaningAt: null });
+    return changes;
+  }
+
   // They asked me, or they asked someone in my side talk: any of us may let them in.
   const askedMe = them.leaningTo === from;
   const askedUs = Boolean(me.sideTalk && them.leaningTo && states.get(them.leaningTo)?.sideTalk === me.sideTalk);
   if (askedMe || askedUs) {
-    // Asked by someone already in a side talk, I go to theirs; the people
-    // there gain me because one of them asked for it.
-    const id = (askedMe && them.sideTalk) || me.sideTalk || newId();
-    const joined = { sideTalk: id, leaningTo: null, leaningAt: null };
+    const joined = { sideTalk: me.sideTalk || newId(), leaningTo: null, leaningAt: null };
     changes.set(from, joined);
     changes.set(to, joined);
   } else {
@@ -113,7 +120,7 @@ export function leaningIn<T extends SideSeat>(seats: readonly T[], id: string | 
 }
 
 /**
- * Whose voices this listener hears at table level instead of in full.
+ * Whose voices this listener hears turned down instead of in full.
  *
  * Leaning in or in a side talk: everyone but the people it is with. At the
  * table: only those who have turned away to talk to someone else.

@@ -82,6 +82,10 @@ export const voice = {
   "sideTalk.cancel": "Cancel",
   "sideTalk.table": "Table",
   "sideTalk.tableLevelHint": "How loud the rest of the table is",
+  "sideTalk.murmurLevelHint": "How loud side talks are while you are at the table",
+  "sideTalk.gather": "Gather the table",
+  "sideTalk.gatherHint": "Ends every side talk and brings everyone back to the table",
+  "sideTalk.gatheredBy": "{name} gathered the table",
   "sideTalk.refuseLean": "Don't let them lean in to me",
   "sideTalk.allowLean": "Let them lean in to me",
 } as const;

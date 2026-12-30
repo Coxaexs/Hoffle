@@ -31707,6 +31707,7 @@ a.listen-along-button {
 }
 .side-talk-seats > .stage-tile { flex: none; width: 250px; max-width: 100%; }
 .side-talk-seats:has(> :nth-child(3)) > .stage-tile { width: 190px; }
+.side-talk-seats .tile-lean-why { display: none; }
 .side-talk-seats .avatar-tile-inner { transform: translateY(-12px); }
 .side-talk-seats .stage-avatar { width: 64px; height: 64px; font-size: 26px; }
 .side-talk-level {
@@ -31808,6 +31809,7 @@ a.listen-along-button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.side-talk-who:last-child { padding-right: 6px; }
 .side-talk-mini {
   display: flex;
   align-items: center;
@@ -31826,7 +31828,10 @@ a.listen-along-button {
 @media (max-width: 720px) {
   .side-talk-bubble { width: 100%; min-width: 0; padding: 10px; border-radius: 22px; }
   .side-talk-seats { gap: 8px; }
-  .side-talk-seats:has(> *) > .stage-tile { width: 100%; }
+  .side-talk-seats:has(> :nth-child(1)) > .stage-tile { width: 100%; }
+  /* The slider gets the second row to itself, wide enough for a finger. */
+  .side-talk-bubble .side-talk-level { order: 1; flex: 1 1 100%; }
+  .side-talk-bubble .side-talk-level input { flex: 1; min-width: 0; }
   .side-talk-seats .avatar-tile-inner { transform: none; }
   .tile-lean-why { display: none; }
 }

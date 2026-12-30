@@ -113,11 +113,49 @@ function bubble(seats: VoiceParticipant[]) {
   return { ...hook, container: view.container, again: () => view.rerender(ui()) };
 }
 
-it("asks to join when someone else's bubble is clicked", () => {
+it("joins when someone else's bubble is clicked, and has their volume from the table", () => {
   const { send } = bubble([person("a"), person("b", { sideTalk: "1" }), person("c", { sideTalk: "1" })]);
   fireEvent.click(screen.getByText("people"));
   expect(send.mock.calls).toEqual([[{ t: "side-talk", action: "lean", to: "b" }]]);
-  expect(screen.queryByRole("slider")).toBeNull();
+  expect((screen.getByRole("slider") as HTMLInputElement).value).toBe("35");
+});
+
+it("turns side talks down further than a side talk turns the table down", () => {
+  const table = setup([person("a"), person("b", { sideTalk: "1" }), person("c", { sideTalk: "1" })]);
+  expect([...table.result.current.quiet]).toEqual(["b", "c"]);
+  expect(table.result.current.quietLevel).toBe(35);
+  const away = setup([person("a", { sideTalk: "1" }), person("b", { sideTalk: "1" }), person("c")]);
+  expect(away.result.current.quietLevel).toBe(60);
+});
+
+it("keeps someone you refused at a distance when they walk into your side talk", () => {
+  const { result } = setup([person("a", { sideTalk: "1" }), person("b", { sideTalk: "1" }), person("c", { sideTalk: "1" })]);
+  expect(result.current.quiet.size).toBe(0);
+  act(() => setNoLean("u-b", true));
+  expect([...result.current.quiet]).toEqual(["b"]);
+});
+
+it("offers to gather the table only to whoever runs it, and only while there is a side talk", () => {
+  const talk = [person("b", { sideTalk: "1" }), person("c", { sideTalk: "1" })];
+  expect(setup([person("a"), ...talk]).result.current.canGather).toEqual([]);
+  expect(setup([person("a", { runsTable: true }), person("b"), person("c")]).result.current.canGather).toEqual([]);
+  const { result, send } = setup([person("a", { runsTable: true }), ...talk]);
+  render(<SideTalkBar sideTalk={result.current} />);
+  fireEvent.click(screen.getByText("Gather the table"));
+  expect(send).toHaveBeenLastCalledWith({ t: "side-talk", action: "gather" });
+});
+
+it("tells the people called back who did it, and nobody else", () => {
+  const boss = (at?: number) => person("b", { runsTable: true, gatheredAt: at });
+  // Joining a room where it happened earlier says nothing.
+  const { result, rerender } = setup([person("a", { sideTalk: "1" }), boss(500), person("c", { sideTalk: "1" })]);
+  expect(result.current.gatheredBy).toBe("");
+  rerender({ seats: [person("a"), boss(900), person("c")] });
+  expect(result.current.gatheredBy).toBe("B");
+  act(() => { vi.advanceTimersByTime(6000); });
+  expect(result.current.gatheredBy).toBe("");
+  rerender({ seats: [person("a"), boss(1200), person("c")] });
+  expect(result.current.gatheredBy).toBe("");
 });
 
 it("carries the table's level and the way back in your own bubble", async () => {

@@ -26,7 +26,7 @@ it("fades the table down and back, and leaves the side talk, music and important
   const streams = people.slice(1).map((p) => ({ connectionId: p.connectionId, stream: stream(p.connectionId) }));
   const props = {
     streams, participants: people, listenerId: "me", enabled: false, hostId: "", seatOrder: [], seatPositions: {}, selfPosition: { x: 0, y: 0 },
-    deafened: false, headTracking: false, preferenceFor: () => ({ volume: 1, muted: false }), tableLevel: 0.6,
+    deafened: false, headTracking: false, preferenceFor: () => ({ volume: 1, muted: false }), quietLevel: 0.6,
   };
   const heard = () => Object.fromEntries(update.mock.calls.at(-1)![0].map((input: { key: string; volume: number; cutoff?: number }) => [input.key.split(":")[0], input]));
   const { rerender } = render(<RemoteVoiceAudio {...props} />);
@@ -49,4 +49,43 @@ it("fades the table down and back, and leaves the side talk, music and important
   rerender(<RemoteVoiceAudio {...props} />);
   for (let i = 0; i < 40; i++) act(() => { vi.advanceTimersByTime(40); });
   expect(heard().c).toMatchObject({ volume: 1, cutoff: undefined });
+});
+
+it("brings the table round behind you on headphones, and puts it back", () => {
+  const people = [person("me"), person("ali"), person("c"), person("d")];
+  const props = {
+    streams: people.slice(1).map((p) => ({ connectionId: p.connectionId, stream: stream(p.connectionId) })),
+    participants: people, listenerId: "me", enabled: false, hostId: "", seatOrder: ["ali", "c", "d"], seatPositions: {}, selfPosition: { x: 0, y: 0.3 },
+    deafened: false, headTracking: false, preferenceFor: () => ({ volume: 1, muted: false }), quietLevel: 0.6,
+  };
+  const settle = () => { for (let i = 0; i < 40; i++) act(() => { vi.advanceTimersByTime(40); }); };
+  const heard = () => {
+    const [inputs, spatial] = update.mock.calls.at(-1)!;
+    type Heard = { pan: number; volume: number; seat: { z: number } };
+    const voices: Record<string, Heard> = Object.fromEntries(inputs.map((input: { key: string }) => [input.key.split(":")[0], input]));
+    return { spatial, ali: voices.ali, c: voices.c, d: voices.d };
+  };
+  const { rerender } = render(<RemoteVoiceAudio {...props} />);
+  expect(heard()).toMatchObject({ spatial: false, c: { pan: null } });
+
+  const quiet = new Set(["c", "d"]);
+  rerender(<RemoteVoiceAudio {...props} quiet={quiet} turned />);
+  settle();
+  // Behind, one to each side; the person you are talking to is left as they were.
+  expect(heard().spatial).toBe(true);
+  expect(heard().c.seat.z).toBeGreaterThan(0.5);
+  expect(heard().d.seat.z).toBeGreaterThan(0.5);
+  expect(Math.sign(heard().c.pan)).toBe(-Math.sign(heard().d.pan));
+  expect(heard().ali).toMatchObject({ pan: null, seat: null, volume: 1 });
+
+  rerender(<RemoteVoiceAudio {...props} />);
+  settle();
+  expect(heard()).toMatchObject({ spatial: false, c: { pan: null, volume: 1 } });
+
+  // From the table, and on speakers, nobody moves.
+  for (const still of [{ turned: false }, { turned: true, headphones: false }]) {
+    rerender(<RemoteVoiceAudio {...props} quiet={quiet} {...still} />);
+    settle();
+    expect(heard()).toMatchObject({ spatial: false, c: { pan: null } });
+  }
 });

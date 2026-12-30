@@ -25,7 +25,7 @@ describe("who is heard quietly", () => {
     expect(quiet(table, "e")).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("leaves a third person at table level for a side talk that has not let them in", () => {
+  it("leaves someone still leaning in quiet for a side talk that began meanwhile", () => {
     const table = [seat("a", { sideTalk: "1" }), seat("b", { sideTalk: "1" }), seat("c", { leaningTo: "a", leaningAt: 1 }), seat("d")];
     expect(quiet(table, "a")).toEqual(["c", "d"]);
     expect(quiet(table, "c")).toEqual(["d"]);
@@ -52,6 +52,15 @@ describe("leanIn", () => {
     const table = [seat("a", { sideTalk: "1" }), seat("b", { sideTalk: "1" }), seat("c", { leaningTo: "a", leaningAt: 0 })];
     expect(leanIn(table, "b", "c", 1, id).get("c")?.sideTalk).toBe("1");
   });
+  it("lets anyone walk into a side talk, but pulls nobody out of the table", () => {
+    const table = [seat("a", { sideTalk: "1" }), seat("b", { sideTalk: "1" }), seat("c"), seat("d", { sideTalk: "2" }), seat("e", { sideTalk: "2" })];
+    const joined = { sideTalk: "1", leaningTo: null, leaningAt: null };
+    expect([...leanIn(table, "c", "a", 1, id)]).toEqual([["c", joined]]);
+    // Straight from one side talk to the other.
+    expect([...leanIn(table, "d", "a", 1, id)]).toEqual([["d", joined]]);
+    // Asking someone at the table over only asks.
+    expect([...leanIn(table, "a", "c", 1, id)]).toEqual([["a", { sideTalk: "1", leaningTo: "c", leaningAt: 1 }]]);
+  });
   it("takes someone invited by a side talk into it", () => {
     const table = [seat("a", { sideTalk: "1", leaningTo: "c", leaningAt: 0 }), seat("b", { sideTalk: "1" }), seat("c")];
     expect(leanIn(table, "c", "a", 1, id).get("c")?.sideTalk).toBe("1");
@@ -77,7 +86,21 @@ describe("side talk in the hub", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-  function room(...names: string[]) {
+  /** `db` answers the Game Master lookup: whoever is in `gms` holds the configured role. */
+  function room(...names: string[]) { return tableWith([], ...names); }
+  function tableWith(gms: string[], ...names: string[]) {
+    const db = {
+      prepare: (sql: string) => {
+        let args: unknown[] = [];
+        const statement = {
+          bind: (...values: unknown[]) => { args = values; return statement; },
+          first: async () => /FROM channels/.test(sql) ? { kind: "voice", server_id: "srv" }
+            : /gm_role_id/.test(sql) && gms.some((gm) => args.includes(`u-${gm}`)) ? { ok: 1 } : null,
+          all: async () => ({ results: [] }), run: async () => ({}),
+        };
+        return statement;
+      },
+    };
     vi.stubGlobal("WebSocketRequestResponsePair", class {});
     vi.stubGlobal("WebSocket", { OPEN: 1 });
     const sockets = names.map((name) => {
@@ -87,7 +110,7 @@ describe("side talk in the hub", () => {
     const hub = new HuddleHub({
       setWebSocketAutoResponse: vi.fn(), getWebSockets: () => sockets,
       storage: { get: vi.fn(async () => undefined), put: vi.fn(async () => undefined) },
-    } as unknown as DurableObjectState, {});
+    } as unknown as DurableObjectState, (gms.length ? { DB: db } : {}) as never);
     const say = (name: string, event: object) => hub.webSocketMessage(sockets[names.indexOf(name)] as unknown as WebSocket, JSON.stringify(event));
     const lean = (from: string, to: string) => say(from, { t: "side-talk", action: "lean", to });
     const sent = () => sockets[0].send.mock.calls.length;
@@ -137,16 +160,33 @@ describe("side talk in the hub", () => {
     expect(seats().a.leaningTo).toBe("b");
   });
 
-  it("counts as answered when someone else in the side talk lets them in", async () => {
+  it("lets someone join, leave and join again without being let in", async () => {
     const { lean, say, seats } = room("a", "b", "c", "d");
     await lean("a", "b");
     await lean("b", "a");
     await lean("c", "a");
-    await lean("b", "c");
     expect(seats().c.sideTalk).toBe(seats().a.sideTalk);
     await say("c", { t: "side-talk", action: "leave" });
     await lean("c", "a");
-    expect(seats().c.leaningTo).toBe("a");
+    expect(seats().c.sideTalk).toBe(seats().a.sideTalk);
+    // Bringing someone in from the table still waits for them.
+    await lean("a", "d");
+    expect(seats().d.sideTalk).toBeUndefined();
+  });
+
+  it("lets only a Game Master gather the table", async () => {
+    const { lean, say, sockets } = tableWith(["dm"], "dm", "a", "b", "c", "d");
+    const stored = () => sockets.map((socket) => socket.deserializeAttachment() as SideSeat & { gatheredAt?: number });
+    await lean("a", "b");
+    await lean("b", "a");
+    await lean("c", "d");
+    const gather = { t: "side-talk", action: "gather" };
+    await say("c", gather);
+    expect(stored().filter((one) => one.sideTalk).map((one) => one.connectionId)).toEqual(["a", "b"]);
+    expect(stored()[3].leaningTo).toBe("d");
+    await say("dm", gather);
+    expect(stored().filter((one) => one.sideTalk || one.leaningTo)).toEqual([]);
+    expect(stored()[0].gatheredAt).toBe(1_000_000);
   });
 
   it("does not carry a side talk into another room", async () => {

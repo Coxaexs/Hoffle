@@ -61,6 +61,10 @@ export interface VoiceParticipant extends PresenceUser {
   prioritySpeaker?: boolean;
   /** This seat holds PRIORITY_SPEAKER here, so its client may offer the toggle. */
   priorityAllowed?: boolean;
+  /** This seat is a Game Master here, so its client may offer to gather the table. */
+  runsTable?: boolean;
+  /** Hub-clock ms this seat last gathered the table, ending every side talk. */
+  gatheredAt?: number;
   /**
    * MediaStream ids for this person's video, so receivers can tell a camera
    * from a screen share without inspecting the tracks.
@@ -449,11 +453,12 @@ export type ClientEvent =
    */
   | { t: "voice-whisper"; to: string | string[]; active: boolean }
   /**
-   * Side talk: lean in to a seat (or answer one leaning in to you), take an
-   * unanswered lean back, or go back to the table.
+   * Side talk: lean in to a seat (or answer one leaning in to you, or join the
+   * side talk it is in), take an unanswered lean back, or go back to the table.
+   * "gather" ends every side talk in the room; Game Masters only.
    */
   | { t: "side-talk"; action: "lean"; to: string }
-  | { t: "side-talk"; action: "unlean" | "leave" }
+  | { t: "side-talk"; action: "unlean" | "leave" | "gather" }
   /** Text whisper: a line only the sender and the people named see, never stored. */
   | { t: "text-whisper"; channelId: string; toUserId?: string; toUserIds?: string[]; text: string; id: string }
   | {
