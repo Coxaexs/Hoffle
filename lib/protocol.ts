@@ -92,6 +92,15 @@ export interface VoiceParticipant extends PresenceUser {
    * time, so listeners play that instead of the bot. One seat per room.
    */
   karaokeLead?: boolean;
+  /**
+   * Side talk (lib/side-talk.ts): seats with the same id are in one together,
+   * and `leaningTo` is a seat this one has leaned in to that has not leaned
+   * back yet. Everyone sees both; each listener's app does its own lowering.
+   */
+  sideTalk?: string;
+  leaningTo?: string;
+  /** Hub-clock ms of that lean. */
+  leaningAt?: number;
 }
 
 export type RecordingStatus =
@@ -439,6 +448,12 @@ export type ClientEvent =
    * the audio itself is kept private by the media path (see lib/whisper.ts).
    */
   | { t: "voice-whisper"; to: string | string[]; active: boolean }
+  /**
+   * Side talk: lean in to a seat (or answer one leaning in to you), take an
+   * unanswered lean back, or go back to the table.
+   */
+  | { t: "side-talk"; action: "lean"; to: string }
+  | { t: "side-talk"; action: "unlean" | "leave" }
   /** Text whisper: a line only the sender and the people named see, never stored. */
   | { t: "text-whisper"; channelId: string; toUserId?: string; toUserIds?: string[]; text: string; id: string }
   | {

@@ -2,6 +2,7 @@
 
 import type { PublicVoiceRegion } from "@/lib/voice-regions";
 import type { CaptureChoice } from "../../lib/capture-card";
+import type { SideTalk } from "../../hooks/use-side-talk";
 import type { SpeakingStore } from "../../lib/speaking-store";
 import { type BackgroundMode } from "../../lib/virtual-background";
 import { type ScreenShareQuality } from "../../hooks/use-voice";
@@ -76,6 +77,8 @@ export interface VoiceApi extends TableControls {
   whisperLatched?: string[];
   whisperLatch?: (connectionId: string) => void;
   whisperStop?: () => void;
+  /** Leaning in to someone at the table (lib/side-talk.ts). */
+  sideTalk?: SideTalk;
   toggleDeafen: () => void;
   /** Deafen for the length of a mic check, then put back what was there. */
   holdForMicTest?: (active: boolean) => void;

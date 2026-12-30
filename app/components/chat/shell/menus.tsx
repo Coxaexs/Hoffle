@@ -1,5 +1,7 @@
 "use client";
 
+import type { SideTalk } from "@/app/hooks/use-side-talk";
+import { setNoLean, useNoLean } from "@/app/lib/no-lean";
 import { useVoiceRegions } from "../../../lib/use-voice-regions";
 import { regionLabel, type PublicVoiceRegion } from "@/lib/voice-regions";
 import type { PlayerState } from "@/lib/protocol";
@@ -80,6 +82,8 @@ export function UserMenuLayer({
   canManageNicknames,
   editNickname,
   setServerAvatar,
+  sideTalk,
+  callSeats = [],
 }: {
   userMenu: UserMenuTarget | null;
   user: PublicUser;
@@ -117,8 +121,19 @@ export function UserMenuLayer({
   canManageNicknames: boolean;
   editNickname: (userId: string) => void;
   setServerAvatar: (userId: string, clear: boolean) => Promise<void>;
+  sideTalk?: SideTalk;
+  /** Everyone in the call you are in. */
+  callSeats?: VoiceParticipant[];
 }) {
   const { t } = useI18n();
+  const noLean = useNoLean();
+  const theirSeat = userMenu && sideTalk?.available
+    ? callSeats.find((seat) => seat.id === userMenu.member.id && sideTalk.canLean(seat.connectionId))
+    : undefined;
+  const canLeanIn = Boolean(theirSeat && sideTalk
+    && !sideTalk.withPeople.includes(theirSeat)
+    && sideTalk.target !== theirSeat
+    && !sideTalk.askedLately(theirSeat.connectionId));
   // The voice room the menu's person sits in: one of this server's, or for
   // yourself any room at all (another server, a DM call).
   const sitsIn = (id: string) => (roomId: string) =>
@@ -243,6 +258,13 @@ export function UserMenuLayer({
           onVolume={(volume) => {
             void saveVoicePref(userMenu.member.id, { volume });
           }}
+          onLeanIn={canLeanIn ? () => sideTalk!.lean(theirSeat!.connectionId) : undefined}
+          noLean={noLean.has(userMenu.member.id)}
+          onNoLean={
+            userMenu.member.id !== user.id && (theirSeat || noLean.has(userMenu.member.id))
+              ? (refuse) => setNoLean(userMenu.member.id, refuse)
+              : undefined
+          }
           onServerMute={(muted) => {
             void saveVoicePref(userMenu.member.id, { serverMuted: muted });
             setUserMenu(null);

@@ -112,6 +112,8 @@ export function renderChatOverlays(v: ShellRenderState) {
           participants={voiceParticipants}
           listenerId={hub.connectionId}
           audibleSongs={voice.audibleSongs}
+          quiet={voice.sideTalk.quiet}
+          tableLevel={voice.sideTalk.tableLevel / 100}
           enabled={voice.tableMode}
           hostId={voice.tableHostId}
           seatOrder={voice.tableSeatOrder}
@@ -205,6 +207,8 @@ export function renderChatOverlays(v: ShellRenderState) {
       )}
 
       <UserMenuLayer
+        sideTalk={voice.sideTalk}
+        callSeats={voiceParticipants}
         userMenu={userMenu}
         user={user}
         msnTheme={msnTheme}
@@ -417,6 +421,8 @@ export function renderChatOverlays(v: ShellRenderState) {
           onPttKey={voice.setPttKey}
           whisperKey={voice.whisperKey}
           onWhisperKey={voice.setWhisperKey}
+          leanKey={voice.sideTalk.leanKey}
+          onLeanKey={voice.sideTalk.setLeanKey}
           muteKey={voice.muteKey}
           deafenKey={voice.deafenKey}
           onMuteKey={voice.setMuteKey}

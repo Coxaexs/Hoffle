@@ -146,7 +146,7 @@ export interface PlaybackInput {
   attenuation?: number;
   /** Living room gain that applies under HRTF too (the quiet nook). */
   hrtfAttenuation?: number;
-  /** Living room: low-pass cutoff in Hz (distance, a turned head, a wall). */
+  /** Low-pass cutoff in Hz: distance, a turned head or a wall in the living room; the table during a side talk. */
   cutoff?: number;
   /** Living room: this voice's reverb send, instead of the table's fixed ROOM_SEND. */
   wet?: number;
@@ -172,7 +172,7 @@ type Entry = {
   source?: MediaStreamAudioSourceNode;
   panner?: StereoPannerNode | PannerNode;
   gain?: GainNode;
-  /** Living room voices only: tone and reverb are shaped per voice. */
+  /** Tone (and in the living room, reverb) is shaped per voice. */
   shaped?: boolean;
   filter?: BiquadFilterNode;
   send?: GainNode;
@@ -445,7 +445,7 @@ export class SpatialAudioPlayback {
 
   update(inputs: PlaybackInput[], enabled: boolean) {
     this.enabled = enabled;
-    this.needsContext = enabled || inputs.some((input) => (input.important && input.pan !== null) || needsBoost(input.volume) || input.eq || input.tap);
+    this.needsContext = enabled || inputs.some((input) => (input.important && input.pan !== null) || needsBoost(input.volume) || input.cutoff !== undefined || input.eq || input.tap);
     if (this.needsContext && !this.context) {
       try {
         this.context = new AudioContext({ latencyHint: "interactive" });
@@ -524,7 +524,7 @@ export class SpatialAudioPlayback {
       ? spatialMode === "hrtf" && !this.hrtfAllowed.has(input.key) ? "stereo" : spatialMode
       // A tap waits for a running context: until then the element plays the
       // stream, and a second reader beside it would silence it on Safari.
-      : needsBoost(input.volume) || input.eq || (input.tap && context.state === "running") ? "boost" : undefined;
+      : needsBoost(input.volume) || input.cutoff !== undefined || input.eq || (input.tap && context.state === "running") ? "boost" : undefined;
     if (!wanted) {
       // Back to the element alone (a karaoke lead ended): let the stream's reader go too.
       if (entry.mode === "boost") {
@@ -533,7 +533,7 @@ export class SpatialAudioPlayback {
       }
       return;
     }
-    const shaped = wanted !== "boost" && (input.cutoff !== undefined || input.wet !== undefined);
+    const shaped = input.cutoff !== undefined || (wanted !== "boost" && input.wet !== undefined);
     if (entry.mode === wanted && Boolean(entry.shaped) === shaped && Boolean(entry.eq) === Boolean(input.eq)) return;
     if (entry.mode) this.detach(entry);
     let source: MediaStreamAudioSourceNode | undefined;
@@ -673,7 +673,7 @@ export class SpatialAudioPlayback {
       // Web Audio carries the stream when it is spatial or boosted; otherwise the element does.
       // A karaoke tap is played by Web Audio alone too: the tap and the element both
       // reading the remote stream is what Safari will not do.
-      const routed = live && !!gain && (spatial ? !!panner : (needsBoost(input.volume) || !!input.eq || !!input.tap) && entry.mode === "boost");
+      const routed = live && !!gain && (spatial ? !!panner : (needsBoost(input.volume) || input.cutoff !== undefined || !!input.eq || !!input.tap) && entry.mode === "boost");
       const volume = Math.max(0, Math.min(MAX_VOLUME, input.volume)) * (input.important ? IMPORTANT_VOLUME_BOOST : 1)
         * (spatial && !input.important ? Math.max(0, Math.min(1, (entry.mode === "hrtf" ? input.hrtfAttenuation : input.attenuation) ?? 1)) : 1);
       element.volume = Math.min(1, volume);

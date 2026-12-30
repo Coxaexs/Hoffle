@@ -7165,7 +7165,10 @@ body:not([data-theme=light]):not([data-theme=legacy]):not([data-theme=dark]) *:h
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  align-content: center;
+  /* Full rows that scroll when there are too many; auto rows shrank and slid
+     under each other, and plain centring put the first one out of reach. */
+  grid-auto-rows: max-content;
+  align-content: safe center;
   justify-content: center;
 }
 
@@ -31630,6 +31633,7 @@ a.listen-along-button {
   z-index: 20;
   display: flex;
   align-items: center;
+  flex: none;
   gap: 8px;
   width: fit-content;
   max-width: calc(100% - 16px);
@@ -31654,6 +31658,184 @@ a.listen-along-button {
 }
 .whisper-stop:hover,
 .whisper-stop:focus-visible { background: rgba(0, 0, 0, 0.5); }
+/* Side talk: a few people leaning in while the table carries on, quieter. */
+.side-talk-0 { --side-talk: #e0a458; }
+.side-talk-1 { --side-talk: #6ea8d9; }
+.side-talk-2 { --side-talk: #d98aa8; }
+/* The bubble takes a row of its own, so its people sit together and apart from the table. */
+.side-talk-bubble {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 10px 14px 14px;
+  border: 2px solid var(--side-talk);
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--side-talk) 13%, transparent);
+  animation: side-talk-in .28s ease-out;
+}
+@keyframes side-talk-in {
+  from { opacity: 0; transform: scale(.96); }
+}
+.side-talk-bubble.can-join { cursor: pointer; }
+.side-talk-bubble.can-join:hover { background: color-mix(in srgb, var(--side-talk) 22%, transparent); }
+.side-talk-bubble header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.side-talk-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  font-weight: 700;
+}
+.side-talk-name svg { color: var(--side-talk); }
+/* Side by side and a little closer than at the table. */
+.side-talk-seats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.side-talk-seats > .stage-tile { flex: none; width: 250px; max-width: 100%; }
+.side-talk-seats:has(> :nth-child(3)) > .stage-tile { width: 190px; }
+.side-talk-seats .avatar-tile-inner { transform: translateY(-12px); }
+.side-talk-seats .stage-avatar { width: 64px; height: 64px; font-size: 26px; }
+.side-talk-level {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.side-talk-level input { width: 96px; accent-color: var(--side-talk, #e0a458); cursor: pointer; }
+.side-talk-leave,
+.side-talk-mini button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.side-talk-leave:hover,
+.side-talk-mini button:hover { background: color-mix(in srgb, currentColor 26%, transparent); }
+
+/* The one button on a person. Out of the way until you point at them. */
+.tile-lean {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #2b2d36;
+  color: #f5f3ee;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity .12s ease, background .12s ease;
+}
+.tile-lean:hover:not(:disabled) { background: #444754; }
+.tile-lean:disabled { opacity: .55; cursor: default; }
+.tile-lean.is-asking,
+.tile-lean.is-asking:hover:not(:disabled) {
+  background: #e0a458;
+  color: #1c1c22;
+  animation: lean-light 1.6s ease-in-out infinite;
+}
+.stage-tile:has(.tile-lean.is-asking) { box-shadow: 0 0 0 3px #e0a458; }
+.tile-lean.is-compact { top: 6px; right: 6px; padding: 6px; }
+@keyframes lean-light {
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, #e0a458 35%, transparent); }
+}
+@media (hover: hover) {
+  .tile-lean:not(.is-asking, .is-waiting, :focus-visible) { opacity: 0; }
+  .stage-tile:hover .tile-lean:not(:disabled) { opacity: 1; }
+  .stage-tile:hover .tile-lean:disabled { opacity: .55; }
+}
+
+/* Beside a stream there is no room for a bubble: an outline, and a bar on top. */
+.in-side-talk {
+  outline: 2px solid var(--side-talk);
+  outline-offset: 2px;
+}
+.side-talk-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin: 8px auto 0;
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
+  background: #2b2d36;
+  color: #f5f3ee;
+  font-size: 13px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+/* The bubble has these controls itself, unless an activity is covering it. */
+.voice-stage:not(.activity-takeover) .side-talk-bar.bubble-shown { display: none; }
+.side-talk-bar > svg,
+.side-talk-mini > svg { flex: none; color: #e0a458; }
+.side-talk-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-talk-mini {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 4px 4px 9px;
+  border-radius: 999px;
+  background: #2b2d36;
+  color: #f5f3ee;
+  font-size: 12px;
+}
+.side-talk-mini > span { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .side-talk-bubble, .tile-lean.is-asking { animation: none; }
+}
+@media (max-width: 720px) {
+  .side-talk-bubble { width: 100%; min-width: 0; padding: 10px; border-radius: 22px; }
+  .side-talk-seats { gap: 8px; }
+  .side-talk-seats:has(> *) > .stage-tile { width: 100%; }
+  .side-talk-seats .avatar-tile-inner { transform: none; }
+  .tile-lean-why { display: none; }
+}
+@media (pointer: coarse) {
+  .tile-lean { min-height: 40px; padding: 6px 14px; }
+  .side-talk-leave, .side-talk-mini button { min-height: 38px; padding: 6px 14px; }
+  .side-talk-level input { min-height: 38px; }
+}
+
 /* A finger needs a bigger target than a cursor. */
 @media (pointer: coarse) {
   .tile-whisper { min-width: 40px; min-height: 40px; }

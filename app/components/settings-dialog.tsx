@@ -103,6 +103,8 @@ interface SettingsDialogProps {
   onPttKey?: (code: string) => void;
   whisperKey?: string;
   onWhisperKey?: (code: string) => void;
+  leanKey?: string;
+  onLeanKey?: (code: string) => void;
   /** Mute / deafen toggle shortcuts. */
   muteKey?: string;
   deafenKey?: string;
@@ -171,6 +173,8 @@ export function SettingsDialog({
   onPttKey,
   whisperKey = "",
   onWhisperKey,
+  leanKey = "",
+  onLeanKey,
   muteKey = "Ctrl+Shift+KeyM",
   deafenKey = "Ctrl+Shift+KeyD",
   onMuteKey,
@@ -1392,6 +1396,8 @@ export function SettingsDialog({
         pttKey={pttKey}
         whisperKey={whisperKey}
         onWhisperKey={onWhisperKey}
+        leanKey={leanKey}
+        onLeanKey={onLeanKey}
         screenShareAudio={screenShareAudio}
         onScreenShareAudioChange={onScreenShareAudioChange}
         muteKey={muteKey}

@@ -17,6 +17,7 @@ import { webcamHeadTrackingPossible } from "../lib/webcam-head-tracking";
 import { privateAddress, turnOnly } from "../lib/ice";
 import type { SfuVoice, SfuPublishKind, SfuRemoteStream, SfuStreamKind } from "../lib/sfu-voice";
 import { MAX_WHISPER_TARGETS } from "@/lib/whisper";
+import { useSideTalk } from "./use-side-talk";
 
 export type HeadTrackingSource = "airpods" | "webcam";
 export type SpatialOutput = "headphones" | "speakers";
@@ -194,6 +195,8 @@ interface UseVoiceOptions {
   send: (event: ClientEvent) => boolean;
   /** Each voice channel's bitrate ceiling, keyed by channel id. */
   roomBitrates?: Record<string, number>;
+  /** Stage channels, by id: an audience has no side talks. */
+  stageRooms?: ReadonlySet<string>;
   /** Whether the active user is a developer who sees verbose LiveKit logs. */
   isDev?: boolean;
   /**
@@ -315,6 +318,7 @@ export function useVoice({
   rooms,
   send,
   roomBitrates,
+  stageRooms,
   isDev,
   signedIn = true,
 }: UseVoiceOptions) {
@@ -527,6 +531,7 @@ export function useVoice({
   }, [channelId, muted, deafened, forcedMute, important, send]);
   // Not state: the 200ms level poll would re-render every consumer of this hook.
   const [speakingStore] = useState(createSpeakingStore);
+  const sideTalk = useSideTalk({ channelId, connectionId, stage: Boolean(channelId && stageRooms?.has(channelId)), seats: channelId ? rooms[channelId] : undefined, send, speakingStore });
   const [remoteStreams, setRemoteStreams] = useState<
     Array<{ connectionId: string; stream: MediaStream }>
   >([]);
@@ -3552,6 +3557,8 @@ export function useVoice({
     whisperLatch,
     whisperStop,
     handleWhisper,
+    /** Leaning in to someone at the table (see lib/side-talk.ts). */
+    sideTalk,
     /** /say: speaks synthesized audio into the call as this seat. */
     speakIntoCall,
     /** Cuts off this seat's /say mid-sentence (an admin's /ttsstop). */

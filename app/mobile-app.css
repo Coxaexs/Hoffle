@@ -257,6 +257,11 @@
     margin-left: auto;
   }
 
+  .voice-stage .voice-grid .avatar-tile .tile-lean {
+    position: static;
+    flex: none;
+  }
+
   /* The bar floats over the bottom so it can slide away. */
   .voice-stage .voice-stage-bottom-bar {
     position: absolute;

@@ -325,3 +325,33 @@ it("builds a decaying, decorrelated room impulse", () => {
   expect(energy(100, 600)).toBeGreaterThan(energy(3000, 3500) * 100);
   expect(data[0].some((v, i) => v !== data[1][i])).toBe(true);
 });
+
+it("dulls a voice at table level without table mode, and hands it back to the element after", async () => {
+  const { elements, gains } = environment();
+  const filters: { type: string; frequency: { value: number; setTargetAtTime: ReturnType<typeof vi.fn> } }[] = [];
+  const Base = AudioContext as unknown as new () => object;
+  vi.stubGlobal("AudioContext", class extends Base {
+    createBiquadFilter() {
+      const filter = {
+        type: "", Q: { value: 0 }, connect: (next: unknown) => next, disconnect: vi.fn(),
+        frequency: { value: 0, cancelAndHoldAtTime: vi.fn(), cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() },
+      };
+      filters.push(filter);
+      return filter;
+    }
+  });
+  const playback = new SpatialAudioPlayback();
+  const input = { key: "a", stream: {} as MediaStream, volume: 0.43, muted: false, pan: null, cutoff: 6500 };
+  playback.update([input], false);
+  await Promise.resolve();
+  expect(filters).toHaveLength(1);
+  expect(filters[0].type).toBe("lowpass");
+  expect(filters[0].frequency.setTargetAtTime).toHaveBeenLastCalledWith(6500, 0, 0.08);
+  expect(gains[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(0.43, 0, 0.025);
+  // One path only: the element must not play the same voice underneath.
+  expect(elements[0].muted).toBe(true);
+  playback.update([{ ...input, volume: 1, cutoff: undefined }], false);
+  expect(elements[0].muted).toBe(false);
+  expect(elements[0].volume).toBe(1);
+  playback.dispose();
+});

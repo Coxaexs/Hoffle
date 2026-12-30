@@ -32,6 +32,11 @@ interface UserMenuProps {
   onMessage: () => void;
   onLocalMute: (muted: boolean) => void;
   onVolume: (volume: number) => void;
+  /** Lean in to them at the table; absent when they are not in your call. */
+  onLeanIn?: () => void;
+  /** Whether you do not want to see them leaning in to you, and the switch for it. */
+  noLean?: boolean;
+  onNoLean?: (refuse: boolean) => void;
   onServerMute: (muted: boolean) => void;
   /** Moderation affordances, shown only when the viewer has the permission. */
   canModerate?: boolean;
@@ -91,6 +96,9 @@ export function UserMenu({
   onMessage,
   onLocalMute,
   onVolume,
+  onLeanIn,
+  noLean = false,
+  onNoLean,
   onServerMute,
   canModerate = false,
   canManage = false,
@@ -269,6 +277,23 @@ export function UserMenu({
               onChange={(event) => onVolume(Number(event.target.value))}
             />
           </label>
+          {onLeanIn && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onLeanIn();
+                onClose();
+              }}
+            >
+              {t("sideTalk.leanIn")}
+            </button>
+          )}
+          {onNoLean && (
+            <button type="button" role="menuitem" onClick={() => onNoLean(!noLean)}>
+              {noLean ? t("sideTalk.allowLean") : t("sideTalk.refuseLean")}
+            </button>
+          )}
 
           {(canModerate || canManage) && <div className="user-menu-divider" />}
           {canModerate && (

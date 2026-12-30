@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { VoiceParticipant } from "@/lib/protocol";
+import { tableCutoff, tableGain } from "@/lib/side-talk";
 import { SpatialAudioPlayback, personalTableLayout, type MapPoint, type RoomShapeName } from "../lib/spatial-audio";
 import type { HeardFrom } from "../lib/living-room";
 import { HEAD_RECENTER_EVENT, HeadTracker, type HeadTrackingStatus } from "../lib/head-tracking";
@@ -11,7 +12,11 @@ import { PRIORITY_DUCK, talkingPriorityKey } from "../lib/priority-speaker";
 import { setHeardEq, setKaraokeTap, setMusicOutputLatency, setMusicStream } from "../lib/music-tap";
 import { useMusicEq } from "../lib/winamp-eq-store";
 
-export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, hostId, seatOrder, seatPositions, selfPosition, deafened, headTracking, headTrackingSource = "airpods", headphones = true, onHeadTracking, preferenceFor, streamPreferenceFor, livingRoom = null, tv = null, roomShape = "table", spatialOff = false, speakingStore, audibleSongs = "" }: {
+/** How fast a voice moves to and from table level in a side talk: the whole way in this many ms. */
+const SIDE_FADE_MS = 900;
+const NOBODY: ReadonlySet<string> = new Set();
+
+export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, hostId, seatOrder, seatPositions, selfPosition, deafened, headTracking, headTrackingSource = "airpods", headphones = true, onHeadTracking, preferenceFor, streamPreferenceFor, livingRoom = null, tv = null, roomShape = "table", spatialOff = false, speakingStore, audibleSongs = "", quiet = NOBODY, tableLevel = 1 }: {
   streams: Array<{ connectionId: string; stream: MediaStream; kind?: "voice" | "camera" | "screen" | "tts" | "karaoke" }>;
   participants: VoiceParticipant[];
   listenerId: string | null;
@@ -37,6 +42,9 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
   spatialOff?: boolean;
   /** Who is talking, so a Priority Speaker can lower everyone else. */
   speakingStore?: SpeakingStore;
+  /** Side talk: whose voices are at table level for you, and how loud that is (0 to 1). */
+  quiet?: ReadonlySet<string>;
+  tableLevel?: number;
   /** Connections whose karaoke song has had sound in the last few seconds (comma-joined). */
   audibleSongs?: string;
 }) {
@@ -54,6 +62,11 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
   // The Winamp theme's equalizer, on the music bot only.
   const musicEq = useMusicEq();
   const playback = useRef<SpatialAudioPlayback | null>(null);
+  // Voices drift to and from table level instead of jumping: where each one is
+  // now, and a counter that brings the effect below back until all have arrived.
+  const levels = useRef(new Map<string, number>());
+  const levelsAt = useRef(0);
+  const [fade, setFade] = useState(0);
   const status = useRef(onHeadTracking);
   status.current = onHeadTracking;
   useEffect(() => {
@@ -107,6 +120,18 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
     // We are the lead: the bot's song, as we hear it, goes out on our song track.
     const leadHere = Boolean(participants.find((p) => p.connectionId === listenerId)?.karaokeLead);
     const botPref = preferenceFor("bot:music");
+    const now = performance.now();
+    // Only time spent fading counts; the first step after a quiet spell is a small one.
+    const step = (levelsAt.current ? now - levelsAt.current : 40) / SIDE_FADE_MS;
+    let fading = false;
+    const levelOf = (id: string): number => {
+      const target = quiet.has(id) && !priority.has(id) ? tableLevel : 1;
+      const from = levels.current.get(id) ?? 1;
+      const level = Math.abs(target - from) <= step ? target : from + Math.sign(target - from) * step;
+      if (level !== target) fading = true;
+      return level;
+    };
+    const reached = new Map<string, number>();
     playback.current?.update(streams.filter(({ stream }) => stream.getAudioTracks().length > 0).map(({ connectionId, stream, kind }) => {
       const person = participants.find((p) => p.connectionId === connectionId);
       const pref = person ? preferenceFor(person.id) : { volume: 1, muted: false };
@@ -146,6 +171,17 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
       // Everyone but the Priority Speakers themselves steps back while they talk.
       if (priority.size && !priority.has(connectionId)) volume *= PRIORITY_DUCK;
 
+      // Side talk: the rest of the table is further away, their typed speech too.
+      let cutoff = seat?.cutoff;
+      if ((voice && !person?.important) || (kind === "tts" && person)) {
+        const level = reached.get(connectionId) ?? levelOf(connectionId);
+        reached.set(connectionId, level);
+        if (level < 1) {
+          volume *= tableGain(level);
+          cutoff = Math.min(cutoff ?? Infinity, tableCutoff(level));
+        }
+      }
+
       return {
         key: `${connectionId}:${stream.id}`, stream,
         important: Boolean(voice && person?.important && !person?.muted && !person?.serverMuted),
@@ -155,13 +191,18 @@ export function RemoteVoiceAudio({ streams, participants, listenerId, enabled, h
         seat: seat ? { x: seat.x, y: seat.y, z: seat.z } : null,
         attenuation: seat?.attenuation,
         hrtfAttenuation: seat?.privacy,
-        cutoff: seat?.cutoff,
+        cutoff,
         wet: seat?.wet,
         eq: music || song ? musicEq : null,
         tap: music && leadHere,
       };
     }), !spatialOff && (enabled || Boolean(livingRoom)) || Boolean(tv));
     setKaraokeTap(leadHere ? playback.current?.tapStream() ?? null : null);
-  }, [streams, participants, listenerId, enabled, hostId, seatOrder, seatPositions, selfPosition, deafened, preferenceFor, streamPreferenceFor, livingRoom, tv, spatialOff, talkingPriority, musicEq, audibleSongs]);
+    levels.current = reached;
+    levelsAt.current = fading ? now : 0;
+    if (!fading) return;
+    const timer = window.setTimeout(() => setFade((n) => n + 1), 40);
+    return () => window.clearTimeout(timer);
+  }, [fade, quiet, tableLevel, streams, participants, listenerId, enabled, hostId, seatOrder, seatPositions, selfPosition, deafened, preferenceFor, streamPreferenceFor, livingRoom, tv, spatialOff, talkingPriority, musicEq, audibleSongs]);
   return null;
 }

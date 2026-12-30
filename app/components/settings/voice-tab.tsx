@@ -51,6 +51,8 @@ export function VoiceTab({
   pttKey,
   whisperKey,
   onWhisperKey,
+  leanKey,
+  onLeanKey,
   screenShareAudio,
   onScreenShareAudioChange,
   muteKey,
@@ -97,6 +99,8 @@ export function VoiceTab({
   pttKey: string;
   whisperKey: string;
   onWhisperKey: ((code: string) => void) | undefined;
+  leanKey: string;
+  onLeanKey: ((code: string) => void) | undefined;
   screenShareAudio: boolean;
   onScreenShareAudioChange: ((enabled: boolean) => void) | undefined;
   muteKey: string;
@@ -107,6 +111,7 @@ export function VoiceTab({
 }) {
   const { t } = useI18n();
   const [capturingWhisper, setCapturingWhisper] = useState(false);
+  const [capturingLean, setCapturingLean] = useState(false);
   const watch = useWatchPrefs();
   return (
     <>
@@ -218,6 +223,24 @@ export function VoiceTab({
                   : whisperKey
                     ? t("settings.voice.whisperKey", { key: whisperKey.replace(/^Key/, "") })
                     : t("settings.voice.setWhisperKey")}
+              </button>
+              <button
+                type="button"
+                className="ptt-key-button"
+                title={t("settings.voice.leanTitle")}
+                onClick={() => setCapturingLean(true)}
+                onKeyDown={(event) => {
+                  if (!capturingLean) return;
+                  event.preventDefault();
+                  onLeanKey?.(event.code === "Escape" ? "" : event.code);
+                  setCapturingLean(false);
+                }}
+              >
+                {capturingLean
+                  ? t("settings.voice.pressKeyClear")
+                  : leanKey
+                    ? t("settings.voice.leanKey", { key: leanKey.replace(/^Key/, "") })
+                    : t("settings.voice.setLeanKey")}
               </button>
             </div>
           </details>

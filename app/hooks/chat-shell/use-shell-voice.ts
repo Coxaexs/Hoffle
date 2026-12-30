@@ -61,6 +61,10 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
     }
     return map;
   }, [servers]);
+  const stageRooms = useMemo(
+    () => new Set(servers.flatMap((server) => server.channels.filter((channel) => channel.kind === "stage").map((channel) => channel.id))),
+    [servers],
+  );
   const isDevUser = Boolean(user?.isDev || user?.username === "kiwi" || user?.username === "flo");
   const voice = useVoice({
     connectionId: hub.connectionId,
@@ -68,6 +72,7 @@ export function useShellVoice(s: ReturnType<typeof useShellRealtime>) {
     rooms: hub.voice,
     send: hub.send,
     roomBitrates,
+    stageRooms,
     isDev: isDevUser,
     signedIn: Boolean(user),
   });

@@ -8,6 +8,7 @@ import { ScreenShareSetup } from "../screen-share-setup";
 import { SoundboardDrawer } from "../voice-stage/soundboard-drawer";
 import { VoiceConnectionModal } from "./voice-connection-modal";
 import { VoiceChangerPopover } from "../voice-changer";
+import { SideTalkMini } from "../side-talk-parts";
 import { useI18n } from "@/app/lib/i18n-context";
 import { useUiMode } from "@/app/lib/ui-mode";
 import { SimpleCallButtons } from "./shell/simple-parts";
@@ -154,6 +155,7 @@ export function MiniVoiceBar({
           </button>
         </div>
       </div>
+      {!stageOpen && <SideTalkMini sideTalk={voice.sideTalk} />}
       {simpleUi && !stageOpen && (
         <SimpleCallButtons
           voice={voice}

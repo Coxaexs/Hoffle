@@ -86,6 +86,7 @@ import {
 import { publicMessage } from "../app/api/messages/route";
 import { isBlockedBetween } from "./friends";
 import { MAX_WHISPER_TARGETS } from "./whisper";
+import { LEAN_AGAIN_MS, leanIn, sideStates } from "./side-talk";
 import { DEFAULT_SERVER_ID, DM_SERVER_ID } from "./schema";
 import { bridgedVoiceRooms } from "./discord-bridge";
 import { companionInitiative, layCompanionPawns, notifyDndTable, placeCompanionPawn, tableInitiative, tableView, type CompanionInitiative, type CompanionPawn, type DndTableOp } from "./dnd-table";
@@ -151,6 +152,10 @@ export interface Attachment {
   handRaised?: boolean;
   /** When the hand went up (hub clock), so hosts can take hands in order. */
   handRaisedAt?: number | null;
+  /** Side talk as last set; read through sideStates, which drops what no longer holds. */
+  sideTalk?: string | null;
+  leaningTo?: string | null;
+  leaningAt?: number | null;
   /**
    * Stage rooms: this seat may be heard. Absent means "not yet decided", which
    * for a stage is the same as no: the floor is granted, never assumed.
@@ -289,6 +294,8 @@ export class HuddleHub extends DurableObject {
   /** Who has said each room's film is over (see filmEnded). */
   private readonly endedBy = new Map<string, { session: string | undefined; users: Set<string> }>();
   private readonly streamPreviews = new Map<string, { image: string; title: string | null; at: number }>();
+  /** Leans nobody answered, "user>user" to when, so the same person is not asked over and over. */
+  private readonly leansAsked = new Map<string, number>();
   /** userId -> when they last rang someone, to stop push-notification spam. */
   private readonly lastRing = new Map<string, number>();
   /**
@@ -1493,6 +1500,8 @@ export class HuddleHub extends DurableObject {
             other.cameraStreamId = null;
             other.screenStreamId = null;
             other.screenStartedAt = null;
+            other.sideTalk = null;
+            other.leaningTo = null;
             this.streamPreviews.delete(other.connectionId);
             delete other.watching;
             this.saveAttachment(entry.socket, other);
@@ -1541,6 +1550,10 @@ export class HuddleHub extends DurableObject {
           attachment.speakAllowed = await this.seatMaySpeak(info.serverId, attachment.userId);
         }
         if (!sameSeat) attachment.handRaised = false;
+        if (!sameSeat) {
+          attachment.sideTalk = null;
+          attachment.leaningTo = null;
+        }
         // Like the floor, decided from the database rather than the client.
         attachment.priorityAllowed = await this.seatMayPrioritySpeak(info.serverId, attachment.userId);
         attachment.prioritySpeaker = sameSeat && attachment.prioritySpeaker === true && attachment.priorityAllowed;
@@ -1604,6 +1617,8 @@ export class HuddleHub extends DurableObject {
         attachment.important = false;
         attachment.karaokeLead = false;
         attachment.prioritySpeaker = false;
+        attachment.sideTalk = null;
+        attachment.leaningTo = null;
         const previous = attachment.voiceChannelId;
         const joinedAt = attachment.voiceJoinedAt;
         attachment.voiceChannelId = null;
@@ -1798,6 +1813,47 @@ export class HuddleHub extends DurableObject {
             serverNow: Date.now(),
           } satisfies ServerEvent),
         );
+        return;
+      }
+
+      case "side-talk": {
+        const room = attachment.voiceChannelId;
+        if (!room) return;
+        const before = `${attachment.sideTalk ?? ""}|${attachment.leaningTo ?? ""}`;
+        if (event.action === "lean") {
+          if (typeof event.to !== "string") return;
+          // On a stage everyone is there to hear the same people.
+          if ((await this.channelInfo(room)).kind === "stage") return;
+          const now = Date.now();
+          const inRoom = this.sockets().filter((entry) => entry.attachment.voiceChannelId === room);
+          const changes = leanIn(inRoom.map((entry) => entry.attachment), attachment.connectionId, event.to, now, () => crypto.randomUUID().slice(0, 8));
+          const target = inRoom.find((entry) => entry.attachment.connectionId === event.to)?.attachment;
+          if (!changes.size || !target) return;
+          const asked = `${attachment.userId}>${target.userId}`;
+          if (changes.size > 1) {
+            // Answered, by whoever it was: neither has been ignoring the other.
+            for (const key of this.leansAsked.keys()) {
+              if (key === asked || key.startsWith(`${target.userId}>`)) this.leansAsked.delete(key);
+            }
+          } else {
+            // Nobody gets to keep lighting up the same person who is ignoring them.
+            for (const [key, at] of this.leansAsked) if (now - at >= LEAN_AGAIN_MS) this.leansAsked.delete(key);
+            if (this.leansAsked.has(asked)) return;
+            this.leansAsked.set(asked, now);
+          }
+          for (const entry of inRoom) {
+            const change = changes.get(entry.attachment.connectionId);
+            if (change) this.saveAttachment(entry.socket, { ...entry.attachment, ...change });
+          }
+          this.broadcastVoice(room);
+          return;
+        }
+        attachment.leaningTo = null;
+        attachment.leaningAt = null;
+        if (event.action === "leave") attachment.sideTalk = null;
+        if (before === `${attachment.sideTalk ?? ""}|`) return;
+        this.saveAttachment(socket, attachment);
+        this.broadcastVoice(room);
         return;
       }
 
@@ -2436,8 +2492,9 @@ export class HuddleHub extends DurableObject {
   }
 
   private participantsIn(channelId: string): VoiceParticipant[] {
-    const participants: VoiceParticipant[] = this.sockets()
-      .filter((entry) => entry.attachment.voiceChannelId === channelId)
+    const seated = this.sockets().filter((entry) => entry.attachment.voiceChannelId === channelId);
+    const side = sideStates(seated.map((entry) => entry.attachment), Date.now());
+    const participants: VoiceParticipant[] = seated
       .map(({ socket, attachment }) => {
         // A socket that entered voice before this field existed gets seeded
         // once here, so its timer starts now instead of reading as zero.
@@ -2466,6 +2523,9 @@ export class HuddleHub extends DurableObject {
           screenViewers: attachment.screenStreamId ? this.viewersOf(channelId, attachment.connectionId) : undefined,
           sfu: attachment.sfu || undefined,
           karaokeLead: attachment.karaokeLead || undefined,
+          sideTalk: side.get(attachment.connectionId)?.sideTalk || undefined,
+          leaningTo: side.get(attachment.connectionId)?.leaningTo || undefined,
+          leaningAt: side.get(attachment.connectionId)?.leaningAt || undefined,
           bot: attachment.bot || undefined,
           recorder: attachment.recorder || undefined,
           discord: attachment.discord || undefined,

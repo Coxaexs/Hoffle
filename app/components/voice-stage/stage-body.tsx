@@ -11,6 +11,7 @@ import type { WatchParty } from "../../hooks/use-watch-party";
 import { useRef } from "react";
 import { ringColor, useProfileStyles, voiceTileLook } from "../../lib/profile-look";
 import { StyledName, VoiceAura } from "../profile-style-parts";
+import { LeanButton, SideTalkBar, SideTalkBubble, sideTalkClass, sideTalks } from "../side-talk-parts";
 import { useI18n } from "../../lib/i18n-context";
 
 /** A seat younger than this still gets its join flourish when the stage opens. */
@@ -265,8 +266,109 @@ export function StageBody({
         )}
     </>
   );
+  const gridVideo = (tile: VideoTile) => {
+    const person = cameraPerson(tile);
+    return (
+    <figure
+      key={tile.key}
+      className={`stage-tile video-tile ${tile.connecting ? "tile-connecting" : ""} ${person && selfSpeaking(person) ? "is-speaking" : ""}`}
+      onContextMenu={(event) => {
+        if (!person || person.connectionId === connectionId) return;
+        onOpenParticipantMenu?.(event, person);
+      }}
+      onClick={() => {
+        if (tile.hidden) return;
+        if (needsTuneIn(tile)) onTuneIn(tile);
+        else setFocusedKey(tile.key);
+      }}
+      title={tile.hidden ? undefined : needsTuneIn(tile) ? "Click to watch" : "Click to focus"}
+    >
+      <TileVideo
+        tile={tile}
+        onHide={hideTile}
+        needsTuneIn={needsTuneIn(tile)}
+        onTuneIn={onTuneIn}
+        preview={previewFor(tile)}
+        watch={watchPlayback(true)}
+      />
+      {(tile.videoKind === "screen" || tile.videoKind === "watch") && (
+        <span className="film-viewers-pill" title={`${viewersOfTile(tile).length} watching`}>
+          <Eye size={10} />
+          <span>{viewersOfTile(tile).length}</span>
+        </span>
+      )}
+      <figcaption>
+        {person ? (
+          <>
+            <span className="tile-live">
+              <span className="live-dot" />{" "}
+              {tile.self ? t("voiceStage.you") : <StyledName name={person.displayName} style={styleOf(person.id)} live />}
+            </span>
+            {personBadges(person)}
+          </>
+        ) : (
+          <span className="tile-live">
+            <span className="live-dot" /> {tile.label}
+          </span>
+        )}
+      </figcaption>
+      {person && <LeanButton sideTalk={voice.sideTalk} person={person} />}
+    </figure>
+    );
+  };
+  const gridAvatar = (person: VoiceParticipant) => {
+    const speaking = selfSpeaking(person);
+    const look = voiceLook(person);
+    return (
+      <figure
+        key={person.connectionId}
+        className={`stage-tile avatar-tile ${speaking ? "is-speaking" : ""} ${look.tile.className}`}
+        style={look.tile.style}
+        onContextMenu={(event) => {
+          if (person.connectionId === connectionId) return;
+          onOpenParticipantMenu?.(event, person);
+        }}
+      >
+        <div className="avatar-tile-inner">
+          <VoiceAura ring={look.ring} color={look.color} speaking={speaking} join={look.join} joinKey={`${person.connectionId}:${person.joinedAt}`}>
+            <Avatar
+              className="stage-avatar"
+              avatar={person.avatar}
+              avatarUrl={person.avatarUrl}
+              color={person.color}
+            />
+          </VoiceAura>
+        </div>
+        <figcaption>
+          <span>
+            {person.connectionId === connectionId
+              ? t("voiceStage.you")
+              : <StyledName name={person.displayName} style={look.style} live />}
+          </span>
+          {personBadges(person)}
+        </figcaption>
+        <LeanButton sideTalk={voice.sideTalk} person={person} />
+      </figure>
+    );
+  };
+  const talks = sideTalks(participants, connectionId);
+  const myTalk = participants.find((person) => person.connectionId === connectionId)?.sideTalk;
+  /** The side talk a camera belongs to. A shared screen or a film is the whole room's. */
+  const talkOf = (tile: VideoTile) => cameraPerson(tile)?.sideTalk;
+  const bubble = (id: string) => {
+    const cameras = videoTiles.filter((tile) => talkOf(tile) === id);
+    const seats = avatarPeople.filter((person) => person.sideTalk === id);
+    if (!cameras.length && !seats.length && id !== myTalk) return null;
+    return (
+      <SideTalkBubble key={`talk:${id}`} id={id} sideTalk={voice.sideTalk} participants={participants} connectionId={connectionId}>
+        {cameras.map(gridVideo)}
+        {seats.map(gridAvatar)}
+      </SideTalkBubble>
+    );
+  };
   return (
-    <div className="voice-stage-body">
+    <>
+      <SideTalkBar sideTalk={voice.sideTalk} bubbleShown={Boolean(joined) && viewMode !== "table" && !focused} />
       {(voice.whisperRouted?.length || voice.whisperLatched?.length) && voice.whisperStop ? (
         <div className="whisper-banner" role="status">
           <Ear size={15} />
@@ -286,6 +388,7 @@ export function StageBody({
           </button>
         </div>
       ) : null}
+    <div className="voice-stage-body">
       {!joined ? (
         <div className="voice-join-prompt">
           <div className="voice-join-icon"><Volume2 size={30} /></div>
@@ -681,7 +784,7 @@ export function StageBody({
               const look = voiceLook(person);
               return (
                 <div
-                  className={`film-tile avatar-film ${isSpeaking ? "is-speaking" : ""} ${look.tile.className}`}
+                  className={`film-tile avatar-film ${isSpeaking ? "is-speaking" : ""} ${look.tile.className} ${sideTalkClass(participants, person)}`}
                   style={look.tile.style}
                   key={`a:${person.connectionId}`}
                   onContextMenu={(event) => {
@@ -707,6 +810,7 @@ export function StageBody({
                       {person.connectionId === connectionId ? t("voiceStage.you") : <StyledName name={person.displayName} style={look.style} live />}
                     </span>
                   </div>
+                  <LeanButton sideTalk={voice.sideTalk} person={person} compact />
                   {seatTime(person, "film-voice-time")}
                 </div>
               );
@@ -721,92 +825,13 @@ export function StageBody({
             6,
           )}`}
         >
-          {videoTiles.map((tile) => {
-            const person = cameraPerson(tile);
-            return (
-            <figure
-              key={tile.key}
-              className={`stage-tile video-tile ${tile.connecting ? "tile-connecting" : ""} ${person && selfSpeaking(person) ? "is-speaking" : ""}`}
-              onContextMenu={(event) => {
-                if (!person || person.connectionId === connectionId) return;
-                onOpenParticipantMenu?.(event, person);
-              }}
-              onClick={() => {
-                if (tile.hidden) return;
-                if (needsTuneIn(tile)) onTuneIn(tile);
-                else setFocusedKey(tile.key);
-              }}
-              title={tile.hidden ? undefined : needsTuneIn(tile) ? "Click to watch" : "Click to focus"}
-            >
-              <TileVideo
-                tile={tile}
-                onHide={hideTile}
-                needsTuneIn={needsTuneIn(tile)}
-                onTuneIn={onTuneIn}
-                preview={previewFor(tile)}
-                watch={watchPlayback(true)}
-              />
-              {(tile.videoKind === "screen" || tile.videoKind === "watch") && (
-                <span className="film-viewers-pill" title={`${viewersOfTile(tile).length} watching`}>
-                  <Eye size={10} />
-                  <span>{viewersOfTile(tile).length}</span>
-                </span>
-              )}
-              <figcaption>
-                {person ? (
-                  <>
-                    <span className="tile-live">
-                      <span className="live-dot" />{" "}
-                      {tile.self ? t("voiceStage.you") : <StyledName name={person.displayName} style={styleOf(person.id)} live />}
-                    </span>
-                    {personBadges(person)}
-                  </>
-                ) : (
-                  <span className="tile-live">
-                    <span className="live-dot" /> {tile.label}
-                  </span>
-                )}
-              </figcaption>
-            </figure>
-            );
-          })}
-
-          {avatarPeople.map((person) => {
-            const speaking = selfSpeaking(person);
-            const look = voiceLook(person);
-            return (
-              <figure
-                key={person.connectionId}
-                className={`stage-tile avatar-tile ${speaking ? "is-speaking" : ""} ${look.tile.className}`}
-                style={look.tile.style}
-                onContextMenu={(event) => {
-                  if (person.connectionId === connectionId) return;
-                  onOpenParticipantMenu?.(event, person);
-                }}
-              >
-                <div className="avatar-tile-inner">
-                  <VoiceAura ring={look.ring} color={look.color} speaking={speaking} join={look.join} joinKey={`${person.connectionId}:${person.joinedAt}`}>
-                    <Avatar
-                      className="stage-avatar"
-                      avatar={person.avatar}
-                      avatarUrl={person.avatarUrl}
-                      color={person.color}
-                    />
-                  </VoiceAura>
-                </div>
-                <figcaption>
-                  <span>
-                    {person.connectionId === connectionId
-                      ? t("voiceStage.you")
-                      : <StyledName name={person.displayName} style={look.style} live />}
-                  </span>
-                  {personBadges(person)}
-                </figcaption>
-              </figure>
-            );
-          })}
+          {talks.filter((id) => id === myTalk).map(bubble)}
+          {videoTiles.filter((tile) => !talkOf(tile)).map(gridVideo)}
+          {avatarPeople.filter((person) => !person.sideTalk).map(gridAvatar)}
+          {talks.filter((id) => id !== myTalk).map(bubble)}
         </div>
       )}
     </div>
+    </>
   );
 }
